@@ -3,6 +3,7 @@ use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ServerProfile {
     pub id: Uuid,
     pub name: String,
@@ -22,7 +23,7 @@ pub struct ServerProfile {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum AuthType {
     Password,
     PrivateKey,
@@ -30,6 +31,7 @@ pub enum AuthType {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct TerminalPrefs {
     pub font_family: Option<String>,
     pub font_size: Option<u16>,
@@ -38,12 +40,14 @@ pub struct TerminalPrefs {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct SftpPrefs {
     pub default_remote_path: Option<String>,
     pub show_hidden: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct ConnectionPrefs {
     pub keepalive_enabled: Option<bool>,
     pub keepalive_interval_secs: Option<u32>,
@@ -56,6 +60,7 @@ pub struct ConnectionPrefs {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Folder {
     pub id: Uuid,
     pub name: String,
@@ -65,6 +70,7 @@ pub struct Folder {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProfileExport {
     pub format_version: u32,
     pub exported_at: DateTime<Utc>,
@@ -72,6 +78,7 @@ pub struct ProfileExport {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ExportedProfile {
     pub name: String,
     pub hostname: String,
@@ -83,5 +90,25 @@ pub struct ExportedProfile {
     pub startup_command: Option<String>,
     pub terminal_prefs: TerminalPrefs,
     pub sftp_prefs: SftpPrefs,
+    pub connection_prefs: ConnectionPrefs,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateProfileInput {
+    pub name: String,
+    pub hostname: String,
+    pub port: u16,
+    pub username: String,
+    pub auth_type: AuthType,
+    pub private_key_path: Option<String>,
+    pub credential_id: Option<String>,
+    pub folder_id: Option<Uuid>,
+    pub startup_command: Option<String>,
+    #[serde(default)]
+    pub terminal_prefs: TerminalPrefs,
+    #[serde(default)]
+    pub sftp_prefs: SftpPrefs,
+    #[serde(default)]
     pub connection_prefs: ConnectionPrefs,
 }

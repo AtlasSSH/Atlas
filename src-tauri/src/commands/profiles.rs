@@ -29,11 +29,27 @@ pub async fn get_server_profile(app: AppHandle, id: String) -> Result<ServerProf
 }
 
 #[tauri::command]
-pub async fn create_server_profile(app: AppHandle, profile: serde_json::Value) -> Result<ServerProfile, IpcError> {
-    let profile: ServerProfile = serde_json::from_value(profile)
-        .map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?;
+pub async fn create_server_profile(app: AppHandle, profile: CreateProfileInput) -> Result<ServerProfile, IpcError> {
+    let now = Utc::now();
+    let new_profile = ServerProfile {
+        id: Uuid::new_v4(),
+        name: profile.name,
+        hostname: profile.hostname,
+        port: profile.port,
+        username: profile.username,
+        auth_type: profile.auth_type,
+        credential_id: profile.credential_id,
+        private_key_path: profile.private_key_path,
+        folder_id: profile.folder_id,
+        startup_command: profile.startup_command,
+        terminal_prefs: profile.terminal_prefs,
+        sftp_prefs: profile.sftp_prefs,
+        connection_prefs: profile.connection_prefs,
+        created_at: now,
+        updated_at: now,
+    };
     let pool = get_pool(&app)?;
-    ProfileService::create_profile(&pool, &profile).await.map_err(|e| IpcError::new("DB_ERROR", e.to_string()))
+    ProfileService::create_profile(&pool, &new_profile).await.map_err(|e| IpcError::new("DB_ERROR", e.to_string()))
 }
 
 #[tauri::command]
