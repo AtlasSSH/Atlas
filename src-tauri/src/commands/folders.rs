@@ -1,6 +1,6 @@
 use crate::error::ipc::IpcError;
 use crate::domain::connection::models::Folder;
-use crate::application::folder_service::FolderService;
+use crate::application::folder_service::{FolderService, MoveFolderError};
 use crate::state::AppState;
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
@@ -64,6 +64,70 @@ pub async fn move_profile_to_folder(
     };
     let pool = get_pool(&app)?;
     FolderService::move_profile_to_folder(&pool, &profile_id, folder_uuid)
+        .await
+        .map_err(|e| IpcError::new("DB_ERROR", e.to_string()))
+}
+
+#[tauri::command]
+pub async fn move_folder(
+    app: AppHandle,
+    id: String,
+    parent_id: Option<String>,
+) -> Result<(), IpcError> {
+    let parent_uuid = match parent_id {
+        Some(ref pid) if !pid.is_empty() => {
+            Some(Uuid::parse_str(pid).map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?)
+        }
+        _ => None,
+    };
+    let pool = get_pool(&app)?;
+    FolderService::move_folder(&pool, &id, parent_uuid)
+        .await
+        .map_err(|e| match e {
+            MoveFolderError::NotFound => IpcError::new("NOT_FOUND", "Folder not found"),
+            MoveFolderError::InvalidMove => IpcError::new("INVALID_MOVE", "Cannot move a folder into itself or a descendant"),
+            MoveFolderError::Db(e) => IpcError::new("DB_ERROR", e.to_string()),
+        })
+}
+
+#[tauri::command]
+pub async fn reorder_folder(
+    app: AppHandle,
+    id: String,
+    parent_id: Option<String>,
+    sort_order: i32,
+) -> Result<(), IpcError> {
+    let parent_uuid = match parent_id {
+        Some(ref pid) if !pid.is_empty() => {
+            Some(Uuid::parse_str(pid).map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?)
+        }
+        _ => None,
+    };
+    let pool = get_pool(&app)?;
+    FolderService::reorder_folder(&pool, &id, parent_uuid, sort_order)
+        .await
+        .map_err(|e| match e {
+            MoveFolderError::NotFound => IpcError::new("NOT_FOUND", "Folder not found"),
+            MoveFolderError::InvalidMove => IpcError::new("INVALID_MOVE", "Cannot move a folder into itself or a descendant"),
+            MoveFolderError::Db(e) => IpcError::new("DB_ERROR", e.to_string()),
+        })
+}
+
+#[tauri::command]
+pub async fn reorder_profile(
+    app: AppHandle,
+    id: String,
+    folder_id: Option<String>,
+    sort_order: i32,
+) -> Result<(), IpcError> {
+    let folder_uuid = match folder_id {
+        Some(ref id) if !id.is_empty() => {
+            Some(Uuid::parse_str(id).map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?)
+        }
+        _ => None,
+    };
+    let pool = get_pool(&app)?;
+    FolderService::reorder_profile(&pool, &id, folder_uuid, sort_order)
         .await
         .map_err(|e| IpcError::new("DB_ERROR", e.to_string()))
 }

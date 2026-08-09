@@ -16,11 +16,11 @@ export const Route = createFileRoute('/')({
 function WorkspacePage() {
     return (
         <ResizablePanelGroup orientation='horizontal' className='flex-1'>
-            <ResizablePanel defaultSize='30%' minSize='15%' maxSize='35%'>
+            <ResizablePanel defaultSize='18%' minSize='15%' maxSize='35%'>
                 <Sidebar />
             </ResizablePanel>
             <ResizableHandle withHandle />
-            <ResizablePanel defaultSize='70%' minSize='65%'>
+            <ResizablePanel minSize='65%'>
                 <div className='flex h-full flex-col'>
                     <TabBar />
                     <PaneLayout />
