@@ -1,0 +1,63 @@
+Server Atlas Personal Use License
+
+Copyright (c) 2026 Snake Studios. All rights reserved.
+
+This Server Atlas Personal Use License ("License") governs your access to, installation, and use of the Software. By downloading, installing, compiling, copying, or using the Software, you agree to be bound by the terms of this License. If you do not agree to these terms, do not download, install, copy, or use the Software.
+
+1. Definitions
+
+   "Software" means the Server Atlas (Atlas) source code, compiled binaries, documentation, assets, and associated files contained in this repository or distributed under this License, including any updates or modifications provided by Licensor.
+
+   "Licensor" means Snake Studios.
+
+   "Individual" means a single natural person acting strictly in their own private, personal capacity, and not on behalf of, for the benefit of, or in connection with any Organization.
+
+   "Organization" means any business, corporation, limited liability company, partnership, sole proprietorship operating commercially, legal entity, government agency, non-profit organization, educational or research institution, association, club, or any group or team of two or more individuals collaborating or sharing infrastructure.
+
+   "Commercial Use" means any use of the Software directly or indirectly intended for or directed toward commercial advantage, monetary compensation, revenue generation, paid client work, freelance or consulting services, employer infrastructure management, or business operations of any kind.
+
+   "Personal Use" means private, non-commercial use solely by a single Individual for their own personal purposes, such as personal learning, hobby projects, or managing personal hardware or homelab environments.
+
+2. Grant of License (Personal, Private, Non-Commercial Individual Use Only)
+
+   Subject to your strict compliance with all terms and conditions of this License, Licensor grants to you, if and only if you are an Individual, a limited, non-exclusive, non-transferable, non-sublicensable, revocable, royalty-free license to download, install, run, view, compile, and modify the Software solely for your own private Personal Use on devices owned or personally controlled by you.
+
+3. Restrictions and Prohibited Uses
+
+   3.1 No Organizational Use.
+       Organizations are strictly prohibited from downloading, installing, running, copying, modifying, compiling, deploying, or using the Software in any capacity—including for internal tooling, testing, evaluation, non-profit, academic, or government purposes—without first obtaining a separate written commercial or organizational license from Licensor.
+
+   3.2 No Commercial Use.
+       Neither an Individual nor an Organization may use the Software for any Commercial Use without a separate written commercial license from Licensor. This prohibition includes, without limitation, using the Software in the course of employment, managing employer or client servers, performing freelance or consulting work, offering hosted or managed services, or bundling the Software with any commercial product or service.
+
+   3.3 No Redistribution or Sublicensing.
+       You may not redistribute, republish, mirror, sell, rent, lease, lend, sublicense, or otherwise make the Software or any modified or derivative version of the Software publicly or privately available to any third party, except:
+       (a) by submitting patches, bug fixes, or pull requests directly to the official Server Atlas repository; or
+       (b) with the express prior written consent of Licensor.
+
+   3.4 Preservation of Notices.
+       You must retain all copyright, trademark, attribution, and license notices in any copy or modification of the Software you retain for Personal Use.
+
+4. Commercial and Organizational Licensing
+
+   If you are an Organization, or if you wish to use the Software for Commercial Use or team/multi-user deployment, you must obtain a Business or Enterprise license from Licensor. To inquire about licensing, contact:
+
+   - Business Licensing: business@snakestudios.net
+   - Enterprise Licensing: enterprise@snakestudios.net
+   - Website: https://atlas.snakestudios.net
+
+5. Contributions
+
+   If you intentionally submit any pull request, patch, feedback, or other contribution to the official Server Atlas repository, you grant Licensor a perpetual, worldwide, non-exclusive, irrevocable, royalty-free, transferable, and sublicensable license to use, reproduce, modify, adapt, publish, distribute, and relicense your contribution under this License as well as under any commercial or proprietary license terms.
+
+6. Termination
+
+   This License and all rights granted hereunder terminate automatically and without notice if you breach any term or condition of this License, or if you become an Organization or engage in Commercial Use without an applicable license. Upon termination, you must immediately cease all use of the Software and destroy all copies and modifications of the Software in your possession or control.
+
+7. Disclaimer of Warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND NON-INFRINGEMENT. LICENSOR DOES NOT WARRANT THAT THE SOFTWARE WILL BE UNINTERRUPTED, ERROR-FREE, SECURE, OR FREE OF HARMFUL COMPONENTS. YOU ASSUME ALL RISKS ASSOCIATED WITH DOWNLOADING, INSTALLING, AND USING THE SOFTWARE.
+
+8. Limitation of Liability
+
+   TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL LICENSOR OR ITS AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY, OR PUNITIVE DAMAGES, OR ANY LOSS OF DATA, PROFITS, REVENUE, BUSINESS, OR GOODWILL, ARISING OUT OF OR IN CONNECTION WITH THE USE OF OR INABILITY TO USE THE SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.

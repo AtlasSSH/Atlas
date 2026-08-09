@@ -1,0 +1,101 @@
+import type {
+    ServerProfile,
+    Folder,
+    FileEntry,
+    KeyMetadata,
+    ExportResult,
+    ImportResult,
+    WslDistribution,
+    TransferMeta,
+} from './domain';
+
+export interface CreateServerProfileInput {
+    name: string;
+    hostname: string;
+    port: number;
+    username: string;
+    authType: string;
+    privateKeyPath: string | null;
+    credentialId: string | null;
+    folderId: string | null;
+    startupCommand: string | null;
+    terminalPrefs: string;
+    sftpPrefs: string;
+    connectionPrefs: string;
+}
+
+export interface UpdateServerProfileInput {
+    name?: string;
+    hostname?: string;
+    port?: number;
+    username?: string;
+    authType?: string;
+    privateKeyPath?: string | null;
+    credentialId?: string | null;
+    folderId?: string | null;
+    startupCommand?: string | null;
+    terminalPrefs?: string;
+    sftpPrefs?: string;
+    connectionPrefs?: string;
+}
+
+export interface CreateFolderInput {
+    name: string;
+    parentId: string | null;
+}
+
+export interface AppSettings {
+    terminal: TerminalSettings;
+    ssh: SshSettings;
+    sftp: SftpSettings;
+    appearance: AppearanceSettings;
+}
+
+export interface TerminalSettings {
+    fontFamily: string;
+    fontSize: number;
+    cursorStyle: string;
+    cursorBlink: boolean;
+    scrollback: number;
+    copyOnSelect: boolean;
+    bellStyle: string;
+    webglRendering: boolean;
+}
+
+export interface SshSettings {
+    connectionTimeoutSecs: number;
+    keepaliveEnabled: boolean;
+    keepaliveIntervalSecs: number;
+    keepaliveTimeoutSecs: number;
+    autoReconnect: boolean;
+    maxReconnectAttempts: number;
+    reconnectBackoffInitialMs: number;
+    reconnectBackoffMaxMs: number;
+    defaultAuthMethod: string;
+    defaultUsername: string;
+    keysDirectory: string;
+}
+
+export interface SftpSettings {
+    showHiddenFiles: boolean;
+    defaultDownloadDir: string;
+    transferConcurrency: number;
+    confirmBeforeDelete: boolean;
+    confirmBeforeOverwrite: boolean;
+}
+
+export interface AppearanceSettings {
+    theme: 'light' | 'dark' | 'system';
+    terminalTheme: string;
+}
+
+export type {
+    ServerProfile,
+    Folder,
+    FileEntry,
+    KeyMetadata,
+    ExportResult,
+    ImportResult,
+    WslDistribution,
+    TransferMeta,
+};

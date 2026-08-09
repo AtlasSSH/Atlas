@@ -1,0 +1,133 @@
+export type AuthType = 'password' | 'private_key' | 'ssh_agent';
+
+export interface ServerProfile {
+    id: string;
+    name: string;
+    hostname: string;
+    port: number;
+    username: string;
+    authType: AuthType;
+    credentialId: string | null;
+    privateKeyPath: string | null;
+    folderId: string | null;
+    startupCommand: string | null;
+    terminalPrefs: TerminalPrefs;
+    sftpPrefs: SftpPrefs;
+    connectionPrefs: ConnectionPrefs;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface TerminalPrefs {
+    fontFamily: string | null;
+    fontSize: number | null;
+    shell: string | null;
+    terminalType: string | null;
+}
+
+export interface SftpPrefs {
+    defaultRemotePath: string | null;
+    showHidden: boolean | null;
+}
+
+export interface ConnectionPrefs {
+    keepaliveEnabled: boolean | null;
+    keepaliveIntervalSecs: number | null;
+    keepaliveTimeoutSecs: number | null;
+    autoReconnect: boolean | null;
+    maxReconnectAttempts: number | null;
+    reconnectBackoffInitialMs: number | null;
+    reconnectBackoffMaxMs: number | null;
+    connectionTimeoutSecs: number | null;
+}
+
+export interface Folder {
+    id: string;
+    name: string;
+    parentId: string | null;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export type ConnectionState =
+    | 'disconnected'
+    | 'connecting'
+    | 'authenticating'
+    | 'host_key_verification'
+    | 'connected'
+    | 'reconnecting'
+    | 'disconnecting'
+    | 'failed';
+
+export type TerminalType = 'ssh' | 'local_pty' | 'wsl';
+
+export interface SessionMeta {
+    sessionId: string;
+    profileId: string | null;
+    state: ConnectionState;
+    terminalType: TerminalType;
+    error: string | null;
+}
+
+export interface FileEntry {
+    name: string;
+    path: string;
+    isDir: boolean;
+    size: number | null;
+    modified: string | null;
+    permissions: string | null;
+    isHidden: boolean;
+    isSymlink: boolean;
+}
+
+export type TransferDirection = 'upload' | 'download';
+export type TransferStatus =
+    'queued' | 'running' | 'paused' | 'completed' | 'failed' | 'cancelled';
+
+export interface TransferMeta {
+    id: string;
+    direction: TransferDirection;
+    localPath: string;
+    remotePath: string;
+    totalBytes: number | null;
+    transferredBytes: number;
+    speedBps: number | null;
+    etaSecs: number | null;
+    status: TransferStatus;
+    error: string | null;
+}
+
+export interface KeyMetadata {
+    filename: string;
+    managedPath: string;
+    originalPath: string | null;
+    keyType: KeyType;
+    bitSize: number | null;
+    fingerprint: string;
+    hasPassphrase: boolean;
+    publicKeyComment: string | null;
+    importedAt: string | null;
+}
+
+export type KeyType = 'ed25519' | 'rsa' | 'ecdsa' | 'dsa' | 'unknown';
+
+export interface ExportResult {
+    folderPath: string;
+    exportedCount: number;
+    skippedCount: number;
+    errors: string[];
+}
+
+export interface ImportResult {
+    importedCount: number;
+    skippedCount: number;
+    errors: string[];
+    importedProfiles: ServerProfile[];
+}
+
+export interface WslDistribution {
+    name: string;
+    isDefault: boolean;
+    state: number;
+    version: number;
+}

@@ -1,0 +1,87 @@
+use serde::{Deserialize, Serialize};
+use chrono::{DateTime, Utc};
+use uuid::Uuid;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ServerProfile {
+    pub id: Uuid,
+    pub name: String,
+    pub hostname: String,
+    pub port: u16,
+    pub username: String,
+    pub auth_type: AuthType,
+    pub credential_id: Option<String>,
+    pub private_key_path: Option<String>,
+    pub folder_id: Option<Uuid>,
+    pub startup_command: Option<String>,
+    pub terminal_prefs: TerminalPrefs,
+    pub sftp_prefs: SftpPrefs,
+    pub connection_prefs: ConnectionPrefs,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum AuthType {
+    Password,
+    PrivateKey,
+    SshAgent,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct TerminalPrefs {
+    pub font_family: Option<String>,
+    pub font_size: Option<u16>,
+    pub shell: Option<String>,
+    pub terminal_type: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct SftpPrefs {
+    pub default_remote_path: Option<String>,
+    pub show_hidden: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ConnectionPrefs {
+    pub keepalive_enabled: Option<bool>,
+    pub keepalive_interval_secs: Option<u32>,
+    pub keepalive_timeout_secs: Option<u32>,
+    pub auto_reconnect: Option<bool>,
+    pub max_reconnect_attempts: Option<u32>,
+    pub reconnect_backoff_initial_ms: Option<u64>,
+    pub reconnect_backoff_max_ms: Option<u64>,
+    pub connection_timeout_secs: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Folder {
+    pub id: Uuid,
+    pub name: String,
+    pub parent_id: Option<Uuid>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProfileExport {
+    pub format_version: u32,
+    pub exported_at: DateTime<Utc>,
+    pub profile: ExportedProfile,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExportedProfile {
+    pub name: String,
+    pub hostname: String,
+    pub port: u16,
+    pub username: String,
+    pub auth_type: AuthType,
+    pub private_key_path: Option<String>,
+    pub folder_name: Option<String>,
+    pub startup_command: Option<String>,
+    pub terminal_prefs: TerminalPrefs,
+    pub sftp_prefs: SftpPrefs,
+    pub connection_prefs: ConnectionPrefs,
+}

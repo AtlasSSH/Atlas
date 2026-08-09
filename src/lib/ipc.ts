@@ -1,0 +1,260 @@
+import { invoke } from '@tauri-apps/api/core';
+import type {
+    ServerProfile,
+    Folder,
+    FileEntry,
+    KeyMetadata,
+    ExportResult,
+    ImportResult,
+    WslDistribution,
+} from '@/types/domain';
+import type {
+    CreateServerProfileInput,
+    UpdateServerProfileInput,
+    CreateFolderInput,
+    AppSettings,
+} from '@/types/ipc';
+import type { TerminalSearchResult } from '@/types/terminal';
+
+// --- Connection commands ---
+
+export const connectSsh = (profileId: string): Promise<string> =>
+    invoke<string>('connect_ssh', { profileId });
+
+export const connectSshInline = (params: {
+    hostname: string;
+    port: number;
+    username: string;
+    authType: string;
+    privateKeyPath: string | null;
+}): Promise<string> => invoke<string>('connect_ssh_inline', params);
+
+export const disconnectSession = (sessionId: string): Promise<void> =>
+    invoke<void>('disconnect_session', { sessionId });
+
+export const reconnectSession = (sessionId: string): Promise<void> =>
+    invoke<void>('reconnect_session', { sessionId });
+
+export const createLocalTerminal = (shell: string | null): Promise<string> =>
+    invoke<string>('create_local_terminal', { shell });
+
+export const createWslTerminal = (
+    distribution: string | null,
+): Promise<string> => invoke<string>('create_wsl_terminal', { distribution });
+
+// --- Terminal commands ---
+
+export const writeTerminal = (sessionId: string, data: string): Promise<void> =>
+    invoke<void>('write_terminal', { sessionId, data });
+
+export const resizeTerminal = (
+    sessionId: string,
+    cols: number,
+    rows: number,
+): Promise<void> => invoke<void>('resize_terminal', { sessionId, cols, rows });
+
+export const closeTerminal = (sessionId: string): Promise<void> =>
+    invoke<void>('close_terminal', { sessionId });
+
+export const searchTerminal = (
+    sessionId: string,
+    query: string,
+    options?: { caseSensitive?: boolean; regex?: boolean },
+): Promise<TerminalSearchResult> =>
+    invoke<TerminalSearchResult>('search_terminal', {
+        sessionId,
+        query,
+        options,
+    });
+
+// --- SFTP commands ---
+
+export const listSftpDirectory = (
+    sessionId: string,
+    path: string,
+): Promise<FileEntry[]> =>
+    invoke<FileEntry[]>('list_sftp_directory', { sessionId, path });
+
+export const statRemoteFile = (
+    sessionId: string,
+    path: string,
+): Promise<FileEntry> =>
+    invoke<FileEntry>('stat_remote_file', { sessionId, path });
+
+export const createRemoteDirectory = (
+    sessionId: string,
+    path: string,
+): Promise<void> =>
+    invoke<void>('create_remote_directory', { sessionId, path });
+
+export const deleteRemoteFile = (
+    sessionId: string,
+    path: string,
+): Promise<void> => invoke<void>('delete_remote_file', { sessionId, path });
+
+export const deleteRemoteDirectory = (
+    sessionId: string,
+    path: string,
+): Promise<void> =>
+    invoke<void>('delete_remote_directory', { sessionId, path });
+
+export const renameRemoteFile = (
+    sessionId: string,
+    from: string,
+    to: string,
+): Promise<void> => invoke<void>('rename_remote_file', { sessionId, from, to });
+
+export const uploadFile = (
+    sessionId: string,
+    localPath: string,
+    remotePath: string,
+): Promise<string> =>
+    invoke<string>('upload_file', { sessionId, localPath, remotePath });
+
+export const downloadFile = (
+    sessionId: string,
+    remotePath: string,
+    localPath: string,
+): Promise<string> =>
+    invoke<string>('download_file', { sessionId, remotePath, localPath });
+
+// --- Transfer commands ---
+
+export const cancelTransfer = (transferId: string): Promise<void> =>
+    invoke<void>('cancel_transfer', { transferId });
+
+export const retryTransfer = (transferId: string): Promise<void> =>
+    invoke<void>('retry_transfer', { transferId });
+
+export const clearCompletedTransfers = (): Promise<void> =>
+    invoke<void>('clear_completed_transfers');
+
+// --- Server profile commands ---
+
+export const getServerProfiles = (): Promise<ServerProfile[]> =>
+    invoke<ServerProfile[]>('get_server_profiles');
+
+export const getServerProfile = (id: string): Promise<ServerProfile> =>
+    invoke<ServerProfile>('get_server_profile', { id });
+
+export const createServerProfile = (
+    profile: CreateServerProfileInput,
+): Promise<ServerProfile> =>
+    invoke<ServerProfile>('create_server_profile', { profile });
+
+export const updateServerProfile = (
+    id: string,
+    profile: UpdateServerProfileInput,
+): Promise<ServerProfile> =>
+    invoke<ServerProfile>('update_server_profile', { id, profile });
+
+export const deleteServerProfile = (id: string): Promise<void> =>
+    invoke<void>('delete_server_profile', { id });
+
+export const duplicateServerProfile = (id: string): Promise<ServerProfile> =>
+    invoke<ServerProfile>('duplicate_server_profile', { id });
+
+// --- Folder commands ---
+
+export const getFolders = (): Promise<Folder[]> =>
+    invoke<Folder[]>('get_folders');
+
+export const createFolder = (input: CreateFolderInput): Promise<Folder> =>
+    invoke<Folder>('create_folder', { ...input });
+
+export const updateFolder = (id: string, name: string): Promise<Folder> =>
+    invoke<Folder>('update_folder', { id, name });
+
+export const deleteFolder = (id: string): Promise<void> =>
+    invoke<void>('delete_folder', { id });
+
+// --- Credential commands ---
+
+export const storeCredential = (
+    credentialId: string,
+    secret: string,
+): Promise<void> => invoke<void>('store_credential', { credentialId, secret });
+
+export const deleteCredential = (credentialId: string): Promise<void> =>
+    invoke<void>('delete_credential', { credentialId });
+
+export const hasCredential = (credentialId: string): Promise<boolean> =>
+    invoke<boolean>('has_credential', { credentialId });
+
+export const clearSessionCredentials = (): Promise<void> =>
+    invoke<void>('clear_session_credentials');
+
+export const forgetCachedPassphrase = (keyPath: string): Promise<void> =>
+    invoke<void>('forget_cached_passphrase', { keyPath });
+
+// --- Host key commands ---
+
+export const confirmHostKey = (
+    requestId: string,
+    action: string,
+): Promise<void> => invoke<void>('confirm_host_key', { requestId, action });
+
+export const acceptNewHostKey = (
+    requestId: string,
+    action: string,
+): Promise<void> => invoke<void>('accept_new_host_key', { requestId, action });
+
+// --- Passphrase commands ---
+
+export const providePassphrase = (
+    requestId: string,
+    passphrase: string,
+    remember: boolean,
+): Promise<void> =>
+    invoke<void>('provide_passphrase', { requestId, passphrase, remember });
+
+export const cancelPassphrase = (requestId: string): Promise<void> =>
+    invoke<void>('cancel_passphrase', { requestId });
+
+// --- Settings commands ---
+
+export const getSettings = (): Promise<AppSettings> =>
+    invoke<AppSettings>('get_settings');
+
+export const updateSettings = (
+    settings: Partial<AppSettings>,
+): Promise<AppSettings> => invoke<AppSettings>('update_settings', { settings });
+
+// --- WSL commands ---
+
+export const listWslDistributions = (): Promise<WslDistribution[]> =>
+    invoke<WslDistribution[]>('list_wsl_distributions');
+
+// --- Profile export/import commands ---
+
+export const exportProfiles = (profileIds: string[]): Promise<ExportResult> =>
+    invoke<ExportResult>('export_profiles', { profileIds });
+
+export const exportAllProfiles = (): Promise<ExportResult> =>
+    invoke<ExportResult>('export_all_profiles');
+
+export const importProfiles = (): Promise<ImportResult> =>
+    invoke<ImportResult>('import_profiles');
+
+// --- Key management commands ---
+
+export const importKey = (): Promise<KeyMetadata> =>
+    invoke<KeyMetadata>('import_key');
+
+export const importKeyFromPath = (filePath: string): Promise<KeyMetadata> =>
+    invoke<KeyMetadata>('import_key_from_path', { filePath });
+
+export const listManagedKeys = (): Promise<KeyMetadata[]> =>
+    invoke<KeyMetadata[]>('list_managed_keys');
+
+export const getKeyMetadata = (keyPath: string): Promise<KeyMetadata> =>
+    invoke<KeyMetadata>('get_key_metadata', { keyPath });
+
+export const deleteManagedKey = (keyPath: string): Promise<void> =>
+    invoke<void>('delete_managed_key', { keyPath });
+
+export const getKeyDirectory = (): Promise<string> =>
+    invoke<string>('get_key_directory');
+
+export const setKeyDirectory = (path: string): Promise<void> =>
+    invoke<void>('set_key_directory', { path });

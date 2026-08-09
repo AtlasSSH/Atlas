@@ -1,0 +1,104 @@
+mod application;
+mod commands;
+mod domain;
+mod error;
+mod events;
+mod infrastructure;
+mod logging;
+mod state;
+
+use state::AppState;
+use std::sync::Mutex;
+use tauri::Manager;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    logging::init();
+
+    let app_state = Mutex::new(AppState::new());
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .manage(app_state)
+        .setup(|app| {
+            let state = app.state::<Mutex<AppState>>();
+            let app_data_dir = app.path().app_data_dir()?;
+            if let Ok(mut s) = state.lock() {
+                let dir = app_data_dir.clone();
+                tauri::async_runtime::block_on(async {
+                    if let Err(e) = s.init(&dir).await {
+                        tracing::error!("Failed to initialize app state: {}", e);
+                    }
+                });
+            }
+            tracing::info!("Klyra application starting up");
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            // Connection
+            commands::connection::connect_ssh,
+            commands::connection::connect_ssh_inline,
+            commands::connection::disconnect_session,
+            commands::connection::reconnect_session,
+            // Terminal
+            commands::terminal::create_local_terminal,
+            commands::terminal::create_wsl_terminal,
+            commands::terminal::write_terminal,
+            commands::terminal::resize_terminal,
+            commands::terminal::close_terminal,
+            commands::terminal::search_terminal,
+            // SFTP
+            commands::sftp::list_sftp_directory,
+            commands::sftp::stat_remote_file,
+            commands::sftp::create_remote_directory,
+            commands::sftp::delete_remote_file,
+            commands::sftp::delete_remote_directory,
+            commands::sftp::rename_remote_file,
+            commands::sftp::upload_file,
+            commands::sftp::download_file,
+            // Profiles
+            commands::profiles::get_server_profiles,
+            commands::profiles::get_server_profile,
+            commands::profiles::create_server_profile,
+            commands::profiles::update_server_profile,
+            commands::profiles::delete_server_profile,
+            commands::profiles::duplicate_server_profile,
+            commands::profiles::export_profiles,
+            commands::profiles::export_all_profiles,
+            commands::profiles::import_profiles,
+            // Folders
+            commands::folders::get_folders,
+            commands::folders::create_folder,
+            commands::folders::update_folder,
+            commands::folders::delete_folder,
+            // Credentials
+            commands::credentials::store_credential,
+            commands::credentials::delete_credential,
+            commands::credentials::has_credential,
+            commands::credentials::clear_session_credentials,
+            commands::credentials::forget_cached_passphrase,
+            // Host keys
+            commands::host_keys::confirm_host_key,
+            commands::host_keys::accept_new_host_key,
+            // Keys
+            commands::keys::import_key,
+            commands::keys::import_key_from_path,
+            commands::keys::list_managed_keys,
+            commands::keys::get_key_metadata,
+            commands::keys::delete_managed_key,
+            commands::keys::get_key_directory,
+            commands::keys::set_key_directory,
+            // Settings
+            commands::settings::get_settings,
+            commands::settings::update_settings,
+            // Transfers
+            commands::transfers::cancel_transfer,
+            commands::transfers::retry_transfer,
+            commands::transfers::clear_completed_transfers,
+            // WSL
+            commands::wsl::list_wsl_distributions,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

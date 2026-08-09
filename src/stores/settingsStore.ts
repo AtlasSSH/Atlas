@@ -1,0 +1,74 @@
+import { create } from 'zustand';
+import type { AppSettings } from '@/types/ipc';
+
+const DEFAULT_SETTINGS: AppSettings = {
+    terminal: {
+        fontFamily: 'Cascadia Code, Fira Code, monospace',
+        fontSize: 14,
+        cursorStyle: 'bar',
+        cursorBlink: true,
+        scrollback: 10000,
+        copyOnSelect: false,
+        bellStyle: 'none',
+        webglRendering: true,
+    },
+    ssh: {
+        connectionTimeoutSecs: 30,
+        keepaliveEnabled: true,
+        keepaliveIntervalSecs: 30,
+        keepaliveTimeoutSecs: 10,
+        autoReconnect: false,
+        maxReconnectAttempts: 3,
+        reconnectBackoffInitialMs: 1000,
+        reconnectBackoffMaxMs: 30000,
+        defaultAuthMethod: 'private_key',
+        defaultUsername: '',
+        keysDirectory: '',
+    },
+    sftp: {
+        showHiddenFiles: false,
+        defaultDownloadDir: '',
+        transferConcurrency: 4,
+        confirmBeforeDelete: true,
+        confirmBeforeOverwrite: true,
+    },
+    appearance: {
+        theme: 'system',
+        terminalTheme: 'klyra-dark',
+    },
+};
+
+interface SettingsStore {
+    settings: AppSettings;
+    loaded: boolean;
+    loadSettings: () => Promise<void>;
+    updateSettings: (partial: Partial<AppSettings>) => Promise<void>;
+}
+
+export const useSettingsStore = create<SettingsStore>((set) => ({
+    settings: DEFAULT_SETTINGS,
+    loaded: false,
+
+    loadSettings: async () => {
+        try {
+            const { getSettings } = await import('@/lib/ipc');
+            const settings = await getSettings();
+            set({ settings, loaded: true });
+        } catch {
+            set({ settings: DEFAULT_SETTINGS, loaded: true });
+        }
+    },
+
+    updateSettings: async (partial) => {
+        set((state) => ({
+            settings: { ...state.settings, ...partial },
+        }));
+        try {
+            const { updateSettings: update } = await import('@/lib/ipc');
+            const updated = await update(partial);
+            set({ settings: updated });
+        } catch {
+            // Settings update failed — keep optimistic state
+        }
+    },
+}));
