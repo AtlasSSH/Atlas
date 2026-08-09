@@ -14,6 +14,7 @@ pub struct ServerProfile {
     pub credential_id: Option<String>,
     pub private_key_path: Option<String>,
     pub folder_id: Option<Uuid>,
+    pub sort_order: i32,
     pub startup_command: Option<String>,
     pub terminal_prefs: TerminalPrefs,
     pub sftp_prefs: SftpPrefs,
@@ -65,6 +66,7 @@ pub struct Folder {
     pub id: Uuid,
     pub name: String,
     pub parent_id: Option<Uuid>,
+    pub sort_order: i32,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

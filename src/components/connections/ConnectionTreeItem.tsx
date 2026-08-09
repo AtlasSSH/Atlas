@@ -19,12 +19,16 @@ import {
     CopyIcon,
     TrashIcon,
 } from 'lucide-react';
+import { useDraggable, useDroppable } from '@dnd-kit/core';
 import type { ServerProfile } from '@/types/domain';
+import type { DropIndicator } from '@/lib/tree';
 import { cn } from '@/lib/utils';
 
 interface ConnectionTreeItemProps {
     profile: ServerProfile;
     depth: number;
+    focusedId: string | null;
+    dropIndicator: DropIndicator | null;
     onConnect: (profile: ServerProfile) => void;
     onConnectAs: (profile: ServerProfile) => void;
     onEdit: (profile: ServerProfile) => void;
@@ -35,49 +39,84 @@ interface ConnectionTreeItemProps {
 export function ConnectionTreeItem({
     profile,
     depth,
+    focusedId,
+    dropIndicator,
     onConnect,
     onConnectAs,
     onEdit,
     onDuplicate,
     onDelete,
 }: ConnectionTreeItemProps) {
+    const isFocused = focusedId === profile.id;
+    const dropPos = dropIndicator?.targetId === `profile:${profile.id}`
+        ? dropIndicator.position
+        : null;
+    const {
+        setNodeRef: setDraggableRef,
+        attributes,
+        listeners,
+        isDragging,
+    } = useDraggable({
+        id: `profile:${profile.id}`,
+        data: { type: 'profile', profile },
+    });
+
+    const {
+        setNodeRef: setDroppableRef,
+    } = useDroppable({
+        id: `profile:${profile.id}`,
+        data: { type: 'profile', profile },
+    });
+
+    const setNodeRef = (ref: HTMLDivElement | null) => {
+        setDraggableRef(ref);
+        setDroppableRef(ref);
+    };
+
+    const style = {
+        paddingLeft: depth * 16 + 4,
+    };
+
     return (
-        <ContextMenu>
-            <ContextMenuTrigger asChild>
+        <div
+            ref={setNodeRef}
+            style={style}
+            {...attributes}
+            {...listeners}
+            onDoubleClick={() => onConnect(profile)}
+            className={cn('relative cursor-grab', {
+                'ring-2 ring-ring ring-offset-1': isFocused,
+                'opacity-50': isDragging,
+            })}
+        >
+            {dropPos === 'before' && (
+                <div className='bg-primary absolute -top-px left-0 right-0 h-0.5 rounded-full' />
+            )}
+            {dropPos === 'after' && (
+                <div className='bg-primary absolute -bottom-px left-0 right-0 h-0.5 rounded-full' />
+            )}
+            <ContextMenu>
                 <Tooltip>
                     <TooltipTrigger asChild>
-                        <div
-                            draggable
-                            onDragStart={(e) => {
-                                e.dataTransfer.setData(
-                                    'text/profile-id',
-                                    profile.id,
-                                );
-                                e.dataTransfer.effectAllowed = 'move';
-                            }}
-                            onDoubleClick={() => onConnect(profile)}
-                            style={{ paddingLeft: depth * 16 + 8 }}
-                            className={cn(
-                                'hover:bg-sidebar-accent flex cursor-default items-center gap-2 rounded-md py-1.5 pr-2 transition-colors',
-                            )}
-                        >
-                            <ServerIcon className='text-muted-foreground size-4 shrink-0' />
-                            <span className='truncate text-sm'>
-                                {profile.name}
-                            </span>
-                        </div>
+                        <ContextMenuTrigger asChild>
+                            <div className='hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent flex cursor-default items-center gap-1 rounded-md py-1.5 pl-2 pr-3 transition-colors'>
+                                <ServerIcon className='size-4 shrink-0' />
+                                <span className='truncate text-sm leading-none font-medium'>
+                                    {profile.name}
+                                </span>
+                            </div>
+                        </ContextMenuTrigger>
                     </TooltipTrigger>
-                    <TooltipContent side='right' sideOffset={8}>
-                        <div className='font-mono text-xs'>
-                            {profile.username}@{profile.hostname}:
-                            {profile.port}
-                        </div>
-                        <div className='text-muted-foreground text-xs'>
-                            Auth: {profile.authType}
-                        </div>
-                    </TooltipContent>
-                </Tooltip>
-            </ContextMenuTrigger>
+                <TooltipContent side='right' sideOffset={8}>
+                    <div className='font-mono text-xs'>
+                        {profile.username}@{profile.hostname}:
+                        {profile.port}
+                    </div>
+                    <div className='text-muted-foreground text-xs'>
+                        Auth: {profile.authType}
+                    </div>
+                </TooltipContent>
+            </Tooltip>
             <ContextMenuContent>
                 <ContextMenuGroup>
                     <ContextMenuItem
@@ -117,6 +156,7 @@ export function ConnectionTreeItem({
                     </ContextMenuItem>
                 </ContextMenuGroup>
             </ContextMenuContent>
-        </ContextMenu>
+            </ContextMenu>
+        </div>
     );
 }

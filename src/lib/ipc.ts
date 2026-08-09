@@ -179,6 +179,26 @@ export const moveProfileToFolder = (
 ): Promise<void> =>
     invoke<void>('move_profile_to_folder', { profileId, folderId });
 
+export const moveFolder = (
+    id: string,
+    parentId: string | null,
+): Promise<void> =>
+    invoke<void>('move_folder', { id, parentId });
+
+export const reorderFolder = (
+    id: string,
+    parentId: string | null,
+    sortOrder: number,
+): Promise<void> =>
+    invoke<void>('reorder_folder', { id, parentId, sortOrder });
+
+export const reorderProfile = (
+    id: string,
+    folderId: string | null,
+    sortOrder: number,
+): Promise<void> =>
+    invoke<void>('reorder_profile', { id, folderId, sortOrder });
+
 // --- Credential commands ---
 
 export const storeCredential = (

@@ -1,9 +1,11 @@
 import { RouterProvider } from '@tanstack/react-router';
 import { router } from './router';
-import { useTheme } from '@/hooks/useTheme';
+import { ThemeProvider } from '@/components/theme-provider';
 
 export function App() {
-    useTheme();
-
-    return <RouterProvider router={router} />;
+    return (
+        <ThemeProvider defaultTheme="system" storageKey="klyra-theme">
+            <RouterProvider router={router} />
+        </ThemeProvider>
+    );
 }

@@ -148,6 +148,7 @@ export function AddConnectionDialog({
                     privateKeyPath: selectedKey?.managedPath ?? editProfile.privateKeyPath,
                     credentialId,
                     folderId: selectedFolderId || null,
+                    sortOrder: editProfile.sortOrder,
                     startupCommand: startupCommand.trim() || null,
                     terminalPrefs: editProfile.terminalPrefs,
                     sftpPrefs: editProfile.sftpPrefs,

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
     Empty,
@@ -10,7 +10,13 @@ import {
     EmptyMedia,
     EmptyTitle,
 } from '@/components/ui/empty';
-import { PlusIcon, ServerIcon } from 'lucide-react';
+import {
+    PlusIcon,
+    ServerIcon,
+    FolderIcon,
+    FolderPlusIcon,
+    SearchIcon,
+} from 'lucide-react';
 import { AddConnectionDialog } from '@/components/connections/AddConnectionDialog';
 import { ConnectAsDialog } from '@/components/connections/ConnectAsDialog';
 import { DeleteConfirmDialog } from '@/components/connections/DeleteConfirmDialog';
@@ -19,17 +25,36 @@ import { FolderDeleteDialog } from '@/components/connections/FolderDeleteDialog'
 import { FolderTreeItem } from '@/components/connections/FolderTreeItem';
 import { ConnectionTreeItem } from '@/components/connections/ConnectionTreeItem';
 import {
+    ContextMenu,
+    ContextMenuContent,
+    ContextMenuItem,
+    ContextMenuTrigger,
+} from '@/components/ui/context-menu';
+import {
+    DndContext,
+    DragOverlay,
+    PointerSensor,
+    KeyboardSensor,
+    useSensor,
+    useSensors,
+    closestCorners,
+} from '@dnd-kit/core';
+import type { DragEndEvent, DragStartEvent, DragMoveEvent } from '@dnd-kit/core';
+import {
     getServerProfiles,
     getFolders,
     deleteServerProfile,
     duplicateServerProfile,
     deleteFolder,
-    moveProfileToFolder,
+    reorderFolder,
+    reorderProfile,
 } from '@/lib/ipc';
 import { useConnectionStore } from '@/stores/connectionStore';
 import { useTabStore } from '@/stores/tabStore';
 import { useExpandedFolders } from '@/hooks/useExpandedFolders';
-import { buildTree } from '@/lib/tree';
+import { useTreeKeyboardNav } from '@/hooks/useTreeKeyboardNav';
+import { buildTree, flattenVisibleTree, filterTree, getItems } from '@/lib/tree';
+import type { DropIndicator, DropPosition } from '@/lib/tree';
 import type { ServerProfile, Folder } from '@/types/domain';
 import { extractErrorMessage } from '@/lib/utils';
 
@@ -37,6 +62,14 @@ interface FolderDialogState {
     mode: 'create' | 'rename';
     folder: Folder | null;
     parentId: string | null;
+}
+
+function RootDropZone({ children }: { children: React.ReactNode }) {
+    return (
+        <div className='flex-1'>
+            {children}
+        </div>
+    );
 }
 
 export function Sidebar() {
@@ -60,6 +93,21 @@ export function Sidebar() {
         null,
     );
     const [error, setError] = useState<string | null>(null);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [activeDrag, setActiveDrag] = useState<
+        | { type: 'profile'; profile: ServerProfile }
+        | { type: 'folder'; folder: Folder }
+        | null
+    >(null);
+    const [dropIndicator, setDropIndicator] = useState<DropIndicator | null>(null);
+
+    const sensors = useSensors(
+        useSensor(PointerSensor, {
+            activationConstraint: { distance: 5 },
+        }),
+        useSensor(KeyboardSensor),
+    );
 
     const connect = useConnectionStore((s) => s.connect);
     const createTab = useTabStore((s) => s.createTab);
@@ -111,16 +159,199 @@ export function Sidebar() {
         }
     };
 
+    const isSearching = debouncedSearch.trim().length > 0;
+    const searchIsExpanded = useCallback(() => true, []);
+    const effectiveIsExpanded = isSearching ? searchIsExpanded : isExpanded;
+
+    const visibleTree = useMemo(
+        () => (isSearching ? filterTree(tree, debouncedSearch) : tree),
+        [tree, debouncedSearch, isSearching],
+    );
+
+    const visibleItems = useMemo(
+        () => flattenVisibleTree(visibleTree, effectiveIsExpanded),
+        [visibleTree, effectiveIsExpanded],
+    );
+
+    const { focusedId, handleKeyDown } = useTreeKeyboardNav(visibleItems, {
+        onConnect: (profileId) => {
+            const profile = profiles.find((p) => p.id === profileId);
+            if (profile) handleConnect(profile);
+        },
+        onToggle: toggle,
+    });
+
+    useEffect(() => {
+        const timer = setTimeout(() => setDebouncedSearch(searchQuery), 150);
+        return () => clearTimeout(timer);
+    }, [searchQuery]);
+
     const handleMoveProfile = async (
         profileId: string,
         folderId: string | null,
+        sortOrder: number,
     ) => {
         setError(null);
         try {
-            await moveProfileToFolder(profileId, folderId);
+            await reorderProfile(profileId, folderId, sortOrder);
             await refresh();
         } catch (e) {
             setError(extractErrorMessage(e));
+        }
+    };
+
+    const handleMoveFolder = async (
+        folderId: string,
+        parentId: string | null,
+        sortOrder: number,
+    ) => {
+        setError(null);
+        try {
+            await reorderFolder(folderId, parentId, sortOrder);
+            await refresh();
+        } catch (e) {
+            setError(extractErrorMessage(e));
+        }
+    };
+
+    const handleDragStart = (event: DragStartEvent) => {
+        const data = event.active.data.current;
+        if (data?.type === 'profile' && data.profile) {
+            setActiveDrag({ type: 'profile', profile: data.profile });
+        } else if (data?.type === 'folder' && data.folder) {
+            setActiveDrag({ type: 'folder', folder: data.folder });
+        }
+    };
+
+    const computeDropPosition = (
+        rectTop: number,
+        rectHeight: number,
+        pointerY: number,
+        isFolder: boolean,
+    ): DropPosition => {
+        const relativeY = pointerY - rectTop;
+        const height = rectHeight;
+        if (isFolder) {
+            if (relativeY < height * 0.25) return 'before';
+            if (relativeY > height * 0.75) return 'after';
+            return 'inside';
+        }
+        return relativeY < height / 2 ? 'before' : 'after';
+    };
+
+    const computeEndSortOrder = (
+        parentId: string | null,
+    ): number => {
+        if (parentId) {
+            const childFolders = folders
+                .filter((f) => f.parentId === parentId)
+                .map((f) => f.sortOrder);
+            const childProfiles = profiles
+                .filter((p) => p.folderId === parentId)
+                .map((p) => p.sortOrder);
+            const maxSort = Math.max(...childFolders, ...childProfiles, -1);
+            return maxSort + 1;
+        }
+        const rootFolders = folders
+            .filter((f) => !f.parentId)
+            .map((f) => f.sortOrder);
+        const rootProfiles = profiles
+            .filter((p) => !p.folderId)
+            .map((p) => p.sortOrder);
+        const maxSort = Math.max(...rootFolders, ...rootProfiles, -1);
+        return maxSort + 1;
+    };
+
+    const handleDragMove = (event: DragMoveEvent) => {
+        const { over, activatorEvent, delta } = event;
+        if (!over) {
+            setDropIndicator(null);
+            return;
+        }
+        const overData = over.data.current;
+        const pointerY = (activatorEvent as MouseEvent).clientY + delta.y;
+        const overRect = over.rect;
+        const isFolder = overData?.type === 'folder';
+        const position = computeDropPosition(
+            overRect.top,
+            overRect.height,
+            pointerY,
+            isFolder,
+        );
+        setDropIndicator({ targetId: String(over.id), position });
+    };
+
+    const handleDragEnd = (event: DragEndEvent) => {
+        setActiveDrag(null);
+        setDropIndicator(null);
+        const { active, over, activatorEvent, delta } = event;
+
+        const activeData = active.data.current;
+        if (!activeData) return;
+
+        const activeType = activeData.type;
+        const activeId = activeData.type === 'profile'
+            ? activeData.profile.id
+            : activeData.folder.id;
+
+        const pointerY = (activatorEvent as MouseEvent).clientY + delta.y;
+
+        // No drop target → append to root end
+        if (!over) {
+            const endSort = computeEndSortOrder(null);
+            if (activeType === 'profile') {
+                handleMoveProfile(activeId, null, endSort);
+            } else if (activeType === 'folder') {
+                handleMoveFolder(activeId, null, endSort);
+            }
+            return;
+        }
+
+        const overData = over.data.current;
+        const overRect = over.rect;
+        const isFolder = overData?.type === 'folder';
+        const pos = computeDropPosition(
+            overRect.top,
+            overRect.height,
+            pointerY,
+            isFolder,
+        );
+
+        // Folder target (check before root-drop since folder is more specific)
+        if (overData?.type === 'folder' && overData.folder) {
+            const targetFolder = overData.folder;
+            if (pos === 'inside') {
+                const endSort = computeEndSortOrder(targetFolder.id);
+                if (activeType === 'profile') {
+                    handleMoveProfile(activeId, targetFolder.id, endSort);
+                } else if (activeType === 'folder' && activeId !== targetFolder.id) {
+                    handleMoveFolder(activeId, targetFolder.id, endSort);
+                }
+            } else if (pos === 'before' || pos === 'after') {
+                const sortOrder = pos === 'before'
+                    ? targetFolder.sortOrder
+                    : targetFolder.sortOrder + 1;
+                if (activeType === 'profile') {
+                    handleMoveProfile(activeId, targetFolder.parentId, sortOrder);
+                } else if (activeType === 'folder' && activeId !== targetFolder.id) {
+                    handleMoveFolder(activeId, targetFolder.parentId, sortOrder);
+                }
+            }
+            return;
+        }
+
+        // Profile target
+        if (overData?.type === 'profile' && overData.profile) {
+            const targetProfile = overData.profile;
+            const sortOrder = pos === 'before'
+                ? targetProfile.sortOrder
+                : targetProfile.sortOrder + 1;
+            if (activeType === 'profile' && activeId !== targetProfile.id) {
+                handleMoveProfile(activeId, targetProfile.folderId, sortOrder);
+            } else if (activeType === 'folder') {
+                handleMoveFolder(activeId, targetProfile.folderId, sortOrder);
+            }
+            return;
         }
     };
 
@@ -141,7 +372,40 @@ export function Sidebar() {
 
     return (
         <div className='bg-sidebar text-sidebar-foreground flex h-full flex-col'>
-            <ScrollArea className='flex-1'>
+            <div className='flex items-center gap-1 px-2 py-1.5'>
+                <div className='relative flex-1'>
+                    <SearchIcon className='text-muted-foreground absolute top-1/2 left-2 size-3.5 -translate-y-1/2' />
+                    <Input
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder='Search...'
+                        className='h-7 pl-7 text-xs'
+                    />
+                </div>
+                <Button
+                    variant='ghost'
+                    size='icon'
+                    className='size-7'
+                    onClick={() => setDialogOpen(true)}
+                >
+                    <PlusIcon data-icon />
+                </Button>
+                <Button
+                    variant='ghost'
+                    size='icon'
+                    className='size-7'
+                    onClick={() =>
+                        setFolderDialog({
+                            mode: 'create',
+                            folder: null,
+                            parentId: null,
+                        })
+                    }
+                >
+                    <FolderPlusIcon data-icon />
+                </Button>
+            </div>
+            <div className='flex-1 overflow-y-auto'>
                 {loading ? (
                     <div className='text-muted-foreground px-4 py-8 text-center text-sm'>
                         Loading...
@@ -171,54 +435,118 @@ export function Sidebar() {
                         </Empty>
                     </div>
                 ) : (
-                    <div className='flex flex-col gap-0.5 p-2'>
-                        {tree.children.map((child) => (
-                            <FolderTreeItem
-                                key={child.folder!.id}
-                                node={child}
-                                depth={0}
-                                isExpanded={isExpanded}
-                                toggle={toggle}
-                                onMoveProfile={handleMoveProfile}
-                                onNewSubfolder={(parentId) =>
-                                    setFolderDialog({
-                                        mode: 'create',
-                                        folder: null,
-                                        parentId,
-                                    })
-                                }
-                                onRenameFolder={(folder) =>
-                                    setFolderDialog({
-                                        mode: 'rename',
-                                        folder,
-                                        parentId: null,
-                                    })
-                                }
-                                onDeleteFolder={(folder) =>
-                                    setDeleteFolderTarget(folder)
-                                }
-                                onConnect={handleConnect}
-                                onConnectAs={setConnectAsProfile}
-                                onEdit={setEditingProfile}
-                                onDuplicate={handleDuplicate}
-                                onDelete={setDeleteTarget}
-                            />
-                        ))}
-                        {tree.profiles.map((profile) => (
-                            <ConnectionTreeItem
-                                key={profile.id}
-                                profile={profile}
-                                depth={0}
-                                onConnect={handleConnect}
-                                onConnectAs={setConnectAsProfile}
-                                onEdit={setEditingProfile}
-                                onDuplicate={handleDuplicate}
-                                onDelete={setDeleteTarget}
-                            />
-                        ))}
-                    </div>
+                    <DndContext
+                        sensors={sensors}
+                        collisionDetection={closestCorners}
+                        onDragStart={handleDragStart}
+                        onDragMove={handleDragMove}
+                        onDragEnd={handleDragEnd}
+                        onDragCancel={() => {
+                            setActiveDrag(null);
+                            setDropIndicator(null);
+                        }}
+                    >
+                        <RootDropZone>
+                            <div
+                                tabIndex={0}
+                                onKeyDown={handleKeyDown}
+                                className='flex flex-col gap-0.5 p-2 outline-none'
+                            >
+                                <ContextMenu>
+                                    <ContextMenuTrigger asChild>
+                                        <div className='data-[state=open]:bg-sidebar-accent/50 flex flex-col gap-0.5 rounded-md'>
+                                            {getItems(visibleTree).map((entry) =>
+                                                entry.kind === 'folder' ? (
+                                                    <FolderTreeItem
+                                                        key={entry.folder.id}
+                                                        node={entry.node}
+                                                        depth={0}
+                                                        isExpanded={effectiveIsExpanded}
+                                                        toggle={toggle}
+                                                        focusedId={focusedId}
+                                                        dropIndicator={dropIndicator}
+                                                        onNewSubfolder={(parentId) =>
+                                                            setFolderDialog({
+                                                                mode: 'create',
+                                                                folder: null,
+                                                                parentId,
+                                                            })
+                                                        }
+                                                        onRenameFolder={(folder) =>
+                                                            setFolderDialog({
+                                                                mode: 'rename',
+                                                                folder,
+                                                                parentId: null,
+                                                            })
+                                                        }
+                                                        onDeleteFolder={(folder) =>
+                                                            setDeleteFolderTarget(folder)
+                                                        }
+                                                        onConnect={handleConnect}
+                                                        onConnectAs={setConnectAsProfile}
+                                                        onEdit={setEditingProfile}
+                                                        onDuplicate={handleDuplicate}
+                                                        onDelete={setDeleteTarget}
+                                                    />
+                                                ) : (
+                                                    <ConnectionTreeItem
+                                                        key={entry.profile.id}
+                                                        profile={entry.profile}
+                                                        depth={0}
+                                                        focusedId={focusedId}
+                                                        dropIndicator={dropIndicator}
+                                                        onConnect={handleConnect}
+                                                        onConnectAs={setConnectAsProfile}
+                                                        onEdit={setEditingProfile}
+                                                        onDuplicate={handleDuplicate}
+                                                        onDelete={setDeleteTarget}
+                                                    />
+                                                ),
+                                            )}
+                                        </div>
+                                    </ContextMenuTrigger>
+                                <ContextMenuContent>
+                                    <ContextMenuItem
+                                        onClick={() =>
+                                            setFolderDialog({
+                                                mode: 'create',
+                                                folder: null,
+                                                parentId: null,
+                                            })
+                                        }
+                                    >
+                                        <FolderPlusIcon data-icon='inline-start' />
+                                        New Folder
+                                    </ContextMenuItem>
+                                    <ContextMenuItem onClick={() => setDialogOpen(true)}>
+                                        <PlusIcon data-icon='inline-start' />
+                                        Add Connection
+                                    </ContextMenuItem>
+                                </ContextMenuContent>
+                            </ContextMenu>
+                            </div>
+                        </RootDropZone>
+                        <DragOverlay>
+                            {activeDrag?.type === 'profile' && (
+                                <div className='bg-sidebar flex items-center gap-2 rounded-md px-2 py-1.5 shadow-md'>
+                                    <ServerIcon className='text-muted-foreground size-4 shrink-0' />
+                                    <span className='truncate text-sm'>
+                                        {activeDrag.profile.name}
+                                    </span>
+                                </div>
+                            )}
+                            {activeDrag?.type === 'folder' && (
+                                <div className='bg-sidebar flex items-center gap-2 rounded-md px-2 py-1.5 shadow-md'>
+                                    <FolderIcon className='text-muted-foreground size-4 shrink-0' />
+                                    <span className='truncate text-sm font-medium'>
+                                        {activeDrag.folder.name}
+                                    </span>
+                                </div>
+                            )}
+                        </DragOverlay>
+                    </DndContext>
                 )}
-            </ScrollArea>
+            </div>
             {error && (
                 <div className='px-2 py-1'>
                     <Alert variant='destructive'>
@@ -226,17 +554,6 @@ export function Sidebar() {
                     </Alert>
                 </div>
             )}
-            <div className='p-2'>
-                <Button
-                    variant='outline'
-                    size='sm'
-                    className='w-full'
-                    onClick={() => setDialogOpen(true)}
-                >
-                    <PlusIcon data-icon='inline-start' />
-                    Add Connection
-                </Button>
-            </div>
             <AddConnectionDialog
                 key={editingProfile?.id ?? 'create'}
                 open={dialogOpen || editingProfile !== null}

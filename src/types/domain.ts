@@ -10,6 +10,7 @@ export interface ServerProfile {
     credentialId: string | null;
     privateKeyPath: string | null;
     folderId: string | null;
+    sortOrder: number;
     startupCommand: string | null;
     terminalPrefs: TerminalPrefs;
     sftpPrefs: SftpPrefs;
@@ -45,6 +46,7 @@ export interface Folder {
     id: string;
     name: string;
     parentId: string | null;
+    sortOrder: number;
     createdAt: string;
     updatedAt: string;
 }
