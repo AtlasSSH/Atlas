@@ -72,6 +72,7 @@ pub fn run() {
             commands::folders::create_folder,
             commands::folders::update_folder,
             commands::folders::delete_folder,
+            commands::folders::move_profile_to_folder,
             // Credentials
             commands::credentials::store_credential,
             commands::credentials::delete_credential,
