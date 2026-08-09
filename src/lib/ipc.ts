@@ -10,7 +10,6 @@ import type {
 } from '@/types/domain';
 import type {
     CreateServerProfileInput,
-    UpdateServerProfileInput,
     CreateFolderInput,
     AppSettings,
 } from '@/types/ipc';
@@ -150,7 +149,7 @@ export const createServerProfile = (
 
 export const updateServerProfile = (
     id: string,
-    profile: UpdateServerProfileInput,
+    profile: ServerProfile,
 ): Promise<ServerProfile> =>
     invoke<ServerProfile>('update_server_profile', { id, profile });
 
@@ -173,6 +172,12 @@ export const updateFolder = (id: string, name: string): Promise<Folder> =>
 
 export const deleteFolder = (id: string): Promise<void> =>
     invoke<void>('delete_folder', { id });
+
+export const moveProfileToFolder = (
+    profileId: string,
+    folderId: string | null,
+): Promise<void> =>
+    invoke<void>('move_profile_to_folder', { profileId, folderId });
 
 // --- Credential commands ---
 
