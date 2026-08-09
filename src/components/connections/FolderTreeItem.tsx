@@ -90,7 +90,7 @@ export function FolderTreeItem({
     };
 
     const style = {
-        paddingLeft: depth * 16,
+        paddingLeft: depth * 4,
     };
 
     return (
