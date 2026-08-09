@@ -24,6 +24,7 @@ import {
     storeCredential,
 } from '@/lib/ipc';
 import type { AuthType, KeyMetadata } from '@/types/domain';
+import { extractErrorMessage } from '@/lib/utils';
 
 interface AddConnectionDialogProps {
     open: boolean;
@@ -118,7 +119,7 @@ export function AddConnectionDialog({
             onCreated();
             onOpenChange(false);
         } catch (e) {
-            setError(String(e));
+            setError(extractErrorMessage(e));
         } finally {
             setSubmitting(false);
         }

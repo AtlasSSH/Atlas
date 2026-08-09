@@ -34,6 +34,7 @@ import {
     importProfiles,
 } from '@/lib/ipc';
 import type { ServerProfile, ExportResult, ImportResult } from '@/types/domain';
+import { extractErrorMessage } from '@/lib/utils';
 
 export function ProfileManagement() {
     const [profiles, setProfiles] = useState<ServerProfile[]>([]);
@@ -55,7 +56,7 @@ export function ProfileManagement() {
             const list = await getServerProfiles();
             setProfiles(list);
         } catch (e) {
-            setError(String(e));
+            setError(extractErrorMessage(e));
         } finally {
             setLoading(false);
         }
@@ -89,7 +90,7 @@ export function ProfileManagement() {
             setResultDialog({ title: 'Export Complete', content: result });
             setSelectedIds(new Set());
         } catch (e) {
-            setError(String(e));
+            setError(extractErrorMessage(e));
         }
     };
 
@@ -99,7 +100,7 @@ export function ProfileManagement() {
             const result = await exportAllProfiles();
             setResultDialog({ title: 'Export Complete', content: result });
         } catch (e) {
-            setError(String(e));
+            setError(extractErrorMessage(e));
         }
     };
 
@@ -110,7 +111,7 @@ export function ProfileManagement() {
             setResultDialog({ title: 'Import Complete', content: result });
             await refresh();
         } catch (e) {
-            setError(String(e));
+            setError(extractErrorMessage(e));
         }
     };
 
@@ -120,7 +121,7 @@ export function ProfileManagement() {
             await duplicateServerProfile(id);
             await refresh();
         } catch (e) {
-            setError(String(e));
+            setError(extractErrorMessage(e));
         }
     };
 

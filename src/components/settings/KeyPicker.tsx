@@ -12,6 +12,8 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { KeyIcon, PlusIcon } from 'lucide-react';
 import { listManagedKeys, importKey } from '@/lib/ipc';
 import type { KeyMetadata } from '@/types/domain';
+import { extractErrorMessage } from '@/lib/utils';
+import { PassphraseDialog } from './PassphraseDialog';
 
 interface KeyPickerProps {
     open: boolean;
@@ -29,6 +31,7 @@ export function KeyPicker({
     const [keys, setKeys] = useState<KeyMetadata[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [passphraseKeyPath, setPassphraseKeyPath] = useState<string | null>(null);
 
     const refresh = useCallback(async () => {
         setLoading(true);
@@ -37,7 +40,7 @@ export function KeyPicker({
             const keyList = await listManagedKeys();
             setKeys(keyList);
         } catch (e) {
-            setError(String(e));
+            setError(extractErrorMessage(e));
         } finally {
             setLoading(false);
         }
@@ -53,7 +56,13 @@ export function KeyPicker({
             await importKey();
             await refresh();
         } catch (e) {
-            setError(String(e));
+            const code = (e as { code?: string }).code;
+            if (code === 'KEY_ENCRYPTED') {
+                const msg = (e as { message?: string }).message;
+                setPassphraseKeyPath(msg ?? null);
+            } else {
+                setError(extractErrorMessage(e));
+            }
         }
     };
 
@@ -63,6 +72,7 @@ export function KeyPicker({
     };
 
     return (
+        <>
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className='max-w-lg'>
                 <DialogHeader>
@@ -147,5 +157,12 @@ export function KeyPicker({
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+            <PassphraseDialog
+                open={passphraseKeyPath !== null}
+                onOpenChange={(open) => !open && setPassphraseKeyPath(null)}
+                keyPath={passphraseKeyPath}
+                onSuccess={refresh}
+            />
+        </>
     );
 }

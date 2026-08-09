@@ -87,6 +87,7 @@ pub fn run() {
             commands::keys::list_managed_keys,
             commands::keys::get_key_metadata,
             commands::keys::delete_managed_key,
+            commands::keys::confirm_key_passphrase,
             commands::keys::get_key_directory,
             commands::keys::set_key_directory,
             // Settings

@@ -2,6 +2,8 @@ use std::path::PathBuf;
 use crate::error::ipc::IpcError;
 use crate::domain::credentials::models::KeyMetadata;
 use crate::application::credential_service::CredentialService;
+use crate::infrastructure::filesystem::path_utils;
+use crate::infrastructure::ssh::key_parser;
 use crate::state::AppState;
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
@@ -17,7 +19,8 @@ fn get_pool(app: &AppHandle) -> Result<Option<sqlx::SqlitePool>, IpcError> {
 pub async fn import_key(app: AppHandle) -> Result<KeyMetadata, IpcError> {
     let file_path = app.dialog()
         .file()
-        .add_filter("SSH Private Key", &["pem", "key", "id_*", "ppk"])
+        .add_filter("SSH Keys", &["pem", "key", "ppk"])
+        .add_filter("All Files", &["*"])
         .blocking_pick_file();
 
     let file_path = match file_path {
@@ -25,7 +28,31 @@ pub async fn import_key(app: AppHandle) -> Result<KeyMetadata, IpcError> {
         None => return Err(IpcError::new("CANCELLED", "File selection was cancelled")),
     };
 
-    import_key_from_path(app, file_path).await
+    let source = PathBuf::from(&file_path);
+    if !source.exists() {
+        return Err(IpcError::new("FILE_NOT_FOUND", format!("Key file not found: {}", file_path)));
+    }
+
+    let pool = get_pool(&app)?;
+    let svc = CredentialService::new();
+    let keys_dir = svc.get_keys_dir(pool.as_ref()).await;
+
+    let dest = path_utils::copy_key_to_managed(&source, &keys_dir)
+        .map_err(|e| IpcError::new("KEY_IMPORT_FAILED", e))?;
+
+    match key_parser::parse_key_file(&dest) {
+        Ok(mut metadata) => {
+            metadata.managed_path = dest.to_string_lossy().to_string();
+            metadata.original_path = Some(source.to_string_lossy().to_string());
+            Ok(metadata)
+        }
+        Err(e) if e.contains("encrypted") => {
+            Err(IpcError::new("KEY_ENCRYPTED", dest.to_string_lossy().to_string()))
+        }
+        Err(e) => {
+            Err(IpcError::new("KEY_IMPORT_FAILED", e))
+        }
+    }
 }
 
 #[tauri::command]
@@ -69,6 +96,13 @@ pub async fn delete_managed_key(app: AppHandle, key_path: String) -> Result<(), 
 
     svc.delete_managed_key(&PathBuf::from(key_path), &keys_dir)
         .map_err(|e| IpcError::new("KEY_DELETE_FAILED", e))
+}
+
+#[tauri::command]
+pub async fn confirm_key_passphrase(_app: AppHandle, key_path: String, passphrase: String) -> Result<KeyMetadata, IpcError> {
+    let svc = CredentialService::new();
+    svc.parse_key_with_passphrase(&PathBuf::from(&key_path), &passphrase)
+        .map_err(|e| IpcError::new("KEY_PASSPHRASE_FAILED", e))
 }
 
 #[tauri::command]
