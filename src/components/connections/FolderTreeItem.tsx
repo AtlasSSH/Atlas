@@ -90,7 +90,7 @@ export function FolderTreeItem({
     };
 
     const style = {
-        paddingLeft: depth * 16 + 4,
+        paddingLeft: depth * 16,
     };
 
     return (
@@ -169,7 +169,7 @@ export function FolderTreeItem({
                 <div className='flex flex-col gap-0.5 py-0.5'>
                     {getItems(node).length === 0 ? (
                         <div
-                            style={{ paddingLeft: (depth + 1) * 16 + 4 }}
+                            style={{ paddingLeft: (depth + 1) * 12 }}
                             className='text-muted-foreground py-1.5 text-xs italic'
                         >
                             Empty folder

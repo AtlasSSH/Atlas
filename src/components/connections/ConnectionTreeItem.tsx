@@ -74,7 +74,7 @@ export function ConnectionTreeItem({
     };
 
     const style = {
-        paddingLeft: depth * 16 + 4,
+        paddingLeft: depth * 4,
     };
 
     return (
@@ -100,7 +100,7 @@ export function ConnectionTreeItem({
                     <TooltipTrigger asChild>
                         <ContextMenuTrigger asChild>
                             <div className='hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent flex cursor-default items-center gap-1 rounded-md py-1.5 pl-2 pr-3 transition-colors'>
-                                <ServerIcon className='size-4 shrink-0' />
+                                <ServerIcon className='size-3.5 shrink-0' />
                                 <span className='truncate text-sm leading-none font-medium'>
                                     {profile.name}
                                 </span>
