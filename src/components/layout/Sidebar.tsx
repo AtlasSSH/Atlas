@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -22,8 +22,9 @@ import { ConnectAsDialog } from '@/components/connections/ConnectAsDialog';
 import { DeleteConfirmDialog } from '@/components/connections/DeleteConfirmDialog';
 import { FolderDialog } from '@/components/connections/FolderDialog';
 import { FolderDeleteDialog } from '@/components/connections/FolderDeleteDialog';
-import { FolderTreeItem } from '@/components/connections/FolderTreeItem';
-import { ConnectionTreeItem } from '@/components/connections/ConnectionTreeItem';
+import { MemoizedFolderTreeItem } from '@/components/connections/FolderTreeItem';
+import { MemoizedConnectionTreeItem } from '@/components/connections/ConnectionTreeItem';
+import { dropIndicatorStore } from '@/contexts/drop-indicator';
 import {
     ContextMenu,
     ContextMenuContent,
@@ -54,7 +55,7 @@ import { useTabStore } from '@/stores/tabStore';
 import { useExpandedFolders } from '@/hooks/useExpandedFolders';
 import { useTreeKeyboardNav } from '@/hooks/useTreeKeyboardNav';
 import { buildTree, flattenVisibleTree, filterTree, getItems } from '@/lib/tree';
-import type { DropIndicator, DropPosition } from '@/lib/tree';
+import type { DropPosition } from '@/lib/tree';
 import type { ServerProfile, Folder } from '@/types/domain';
 import { extractErrorMessage } from '@/lib/utils';
 
@@ -100,7 +101,7 @@ export function Sidebar() {
         | { type: 'folder'; folder: Folder }
         | null
     >(null);
-    const [dropIndicator, setDropIndicator] = useState<DropIndicator | null>(null);
+    const rafRef = useRef<number | null>(null);
 
     const sensors = useSensors(
         useSensor(PointerSensor, {
@@ -139,7 +140,7 @@ export function Sidebar() {
         }
     }, []);
 
-    const handleConnect = async (profile: ServerProfile) => {
+    const handleConnect = useCallback(async (profile: ServerProfile) => {
         setError(null);
         try {
             await connect(profile.id);
@@ -147,9 +148,9 @@ export function Sidebar() {
         } catch (e) {
             setError(extractErrorMessage(e));
         }
-    };
+    }, [connect, createTab]);
 
-    const handleDuplicate = async (profile: ServerProfile) => {
+    const handleDuplicate = useCallback(async (profile: ServerProfile) => {
         setError(null);
         try {
             await duplicateServerProfile(profile.id);
@@ -157,7 +158,19 @@ export function Sidebar() {
         } catch (e) {
             setError(extractErrorMessage(e));
         }
-    };
+    }, [refresh]);
+
+    const handleNewSubfolder = useCallback((parentId: string) => {
+        setFolderDialog({ mode: 'create', folder: null, parentId });
+    }, []);
+
+    const handleRenameFolder = useCallback((folder: Folder) => {
+        setFolderDialog({ mode: 'rename', folder, parentId: null });
+    }, []);
+
+    const handleDeleteFolderRequest = useCallback((folder: Folder) => {
+        setDeleteFolderTarget(folder);
+    }, []);
 
     const isSearching = debouncedSearch.trim().length > 0;
     const searchIsExpanded = useCallback(() => true, []);
@@ -186,33 +199,43 @@ export function Sidebar() {
         return () => clearTimeout(timer);
     }, [searchQuery]);
 
-    const handleMoveProfile = async (
-        profileId: string,
-        folderId: string | null,
-        sortOrder: number,
-    ) => {
-        setError(null);
-        try {
-            await reorderProfile(profileId, folderId, sortOrder);
-            await refresh();
-        } catch (e) {
-            setError(extractErrorMessage(e));
-        }
-    };
+    const handleMoveProfile = useCallback(
+        (profileId: string, folderId: string | null, sortOrder: number) => {
+            setProfiles((prev) => {
+                const snapshot = prev;
+                const updated = prev.map((p) =>
+                    p.id === profileId
+                        ? { ...p, folderId: folderId ?? null, sortOrder }
+                        : p,
+                );
+                reorderProfile(profileId, folderId, sortOrder).catch((e) => {
+                    setError(extractErrorMessage(e));
+                    setProfiles(snapshot);
+                });
+                return updated;
+            });
+        },
+        [],
+    );
 
-    const handleMoveFolder = async (
-        folderId: string,
-        parentId: string | null,
-        sortOrder: number,
-    ) => {
-        setError(null);
-        try {
-            await reorderFolder(folderId, parentId, sortOrder);
-            await refresh();
-        } catch (e) {
-            setError(extractErrorMessage(e));
-        }
-    };
+    const handleMoveFolder = useCallback(
+        (folderId: string, parentId: string | null, sortOrder: number) => {
+            setFolders((prev) => {
+                const snapshot = prev;
+                const updated = prev.map((f) =>
+                    f.id === folderId
+                        ? { ...f, parentId: parentId ?? null, sortOrder }
+                        : f,
+                );
+                reorderFolder(folderId, parentId, sortOrder).catch((e) => {
+                    setError(extractErrorMessage(e));
+                    setFolders(snapshot);
+                });
+                return updated;
+            });
+        },
+        [],
+    );
 
     const handleDragStart = (event: DragStartEvent) => {
         const data = event.active.data.current;
@@ -265,7 +288,7 @@ export function Sidebar() {
     const handleDragMove = (event: DragMoveEvent) => {
         const { over, activatorEvent, delta } = event;
         if (!over) {
-            setDropIndicator(null);
+            dropIndicatorStore.clear();
             return;
         }
         const overData = over.data.current;
@@ -278,12 +301,23 @@ export function Sidebar() {
             pointerY,
             isFolder,
         );
-        setDropIndicator({ targetId: String(over.id), position });
+        const targetId = String(over.id);
+        if (rafRef.current !== null) {
+            cancelAnimationFrame(rafRef.current);
+        }
+        rafRef.current = requestAnimationFrame(() => {
+            rafRef.current = null;
+            dropIndicatorStore.set({ targetId, position });
+        });
     };
 
     const handleDragEnd = (event: DragEndEvent) => {
         setActiveDrag(null);
-        setDropIndicator(null);
+        if (rafRef.current !== null) {
+            cancelAnimationFrame(rafRef.current);
+            rafRef.current = null;
+        }
+        dropIndicatorStore.clear();
         const { active, over, activatorEvent, delta } = event;
 
         const activeData = active.data.current;
@@ -365,6 +399,14 @@ export function Sidebar() {
         refresh();
     }, [refresh]);
 
+    useEffect(() => {
+        return () => {
+            if (rafRef.current !== null) {
+                cancelAnimationFrame(rafRef.current);
+            }
+        };
+    }, []);
+
     const isEmpty =
         !loading &&
         profiles.length === 0 &&
@@ -443,7 +485,11 @@ export function Sidebar() {
                         onDragEnd={handleDragEnd}
                         onDragCancel={() => {
                             setActiveDrag(null);
-                            setDropIndicator(null);
+                            if (rafRef.current !== null) {
+                                cancelAnimationFrame(rafRef.current);
+                                rafRef.current = null;
+                            }
+                            dropIndicatorStore.clear();
                         }}
                     >
                         <RootDropZone>
@@ -457,31 +503,16 @@ export function Sidebar() {
                                         <div className='data-[state=open]:bg-sidebar-accent/50 flex flex-col gap-0.5 rounded-md'>
                                             {getItems(visibleTree).map((entry) =>
                                                 entry.kind === 'folder' ? (
-                                                    <FolderTreeItem
+                                                    <MemoizedFolderTreeItem
                                                         key={entry.folder.id}
                                                         node={entry.node}
                                                         depth={0}
                                                         isExpanded={effectiveIsExpanded}
                                                         toggle={toggle}
                                                         focusedId={focusedId}
-                                                        dropIndicator={dropIndicator}
-                                                        onNewSubfolder={(parentId) =>
-                                                            setFolderDialog({
-                                                                mode: 'create',
-                                                                folder: null,
-                                                                parentId,
-                                                            })
-                                                        }
-                                                        onRenameFolder={(folder) =>
-                                                            setFolderDialog({
-                                                                mode: 'rename',
-                                                                folder,
-                                                                parentId: null,
-                                                            })
-                                                        }
-                                                        onDeleteFolder={(folder) =>
-                                                            setDeleteFolderTarget(folder)
-                                                        }
+                                                        onNewSubfolder={handleNewSubfolder}
+                                                        onRenameFolder={handleRenameFolder}
+                                                        onDeleteFolder={handleDeleteFolderRequest}
                                                         onConnect={handleConnect}
                                                         onConnectAs={setConnectAsProfile}
                                                         onEdit={setEditingProfile}
@@ -489,12 +520,11 @@ export function Sidebar() {
                                                         onDelete={setDeleteTarget}
                                                     />
                                                 ) : (
-                                                    <ConnectionTreeItem
+                                                    <MemoizedConnectionTreeItem
                                                         key={entry.profile.id}
                                                         profile={entry.profile}
                                                         depth={0}
                                                         focusedId={focusedId}
-                                                        dropIndicator={dropIndicator}
                                                         onConnect={handleConnect}
                                                         onConnectAs={setConnectAsProfile}
                                                         onEdit={setEditingProfile}

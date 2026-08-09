@@ -19,16 +19,16 @@ import {
     CopyIcon,
     TrashIcon,
 } from 'lucide-react';
+import { memo } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import type { ServerProfile } from '@/types/domain';
-import type { DropIndicator } from '@/lib/tree';
+import { useDropIndicatorFor } from '@/contexts/drop-indicator';
 import { cn } from '@/lib/utils';
 
 interface ConnectionTreeItemProps {
     profile: ServerProfile;
     depth: number;
     focusedId: string | null;
-    dropIndicator: DropIndicator | null;
     onConnect: (profile: ServerProfile) => void;
     onConnectAs: (profile: ServerProfile) => void;
     onEdit: (profile: ServerProfile) => void;
@@ -36,11 +36,10 @@ interface ConnectionTreeItemProps {
     onDelete: (profile: ServerProfile) => void;
 }
 
-export function ConnectionTreeItem({
+function ConnectionTreeItem({
     profile,
     depth,
     focusedId,
-    dropIndicator,
     onConnect,
     onConnectAs,
     onEdit,
@@ -48,9 +47,7 @@ export function ConnectionTreeItem({
     onDelete,
 }: ConnectionTreeItemProps) {
     const isFocused = focusedId === profile.id;
-    const dropPos = dropIndicator?.targetId === `profile:${profile.id}`
-        ? dropIndicator.position
-        : null;
+    const dropPos = useDropIndicatorFor(`profile:${profile.id}`);
     const {
         setNodeRef: setDraggableRef,
         attributes,
@@ -160,3 +157,5 @@ export function ConnectionTreeItem({
         </div>
     );
 }
+
+export const MemoizedConnectionTreeItem = memo(ConnectionTreeItem);
