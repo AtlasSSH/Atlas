@@ -27,7 +27,13 @@ export const connectSshInline = (params: {
     username: string;
     authType: string;
     privateKeyPath: string | null;
-}): Promise<string> => invoke<string>('connect_ssh_inline', params);
+}): Promise<string> => invoke<string>('connect_ssh_inline', {
+    hostname: params.hostname,
+    port: params.port,
+    username: params.username,
+    authType: params.authType,
+    privateKeyPath: params.privateKeyPath,
+});
 
 export const disconnectSession = (sessionId: string): Promise<void> =>
     invoke<void>('disconnect_session', { sessionId });
@@ -252,6 +258,9 @@ export const getKeyMetadata = (keyPath: string): Promise<KeyMetadata> =>
 
 export const deleteManagedKey = (keyPath: string): Promise<void> =>
     invoke<void>('delete_managed_key', { keyPath });
+
+export const confirmKeyPassphrase = (keyPath: string, passphrase: string): Promise<KeyMetadata> =>
+    invoke<KeyMetadata>('confirm_key_passphrase', { keyPath, passphrase });
 
 export const getKeyDirectory = (): Promise<string> =>
     invoke<string>('get_key_directory');

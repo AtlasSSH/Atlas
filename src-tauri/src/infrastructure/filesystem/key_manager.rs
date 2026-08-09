@@ -37,16 +37,8 @@ pub fn list_managed_keys(keys_dir: &Path) -> Result<Vec<KeyMetadata>, String> {
             continue;
         }
 
-        match key_parser::parse_key_file(&path) {
-            Ok(mut metadata) => {
-                metadata.managed_path = path.to_string_lossy().to_string();
-                metadata.original_path = None;
-                keys.push(metadata);
-            }
-            Err(e) => {
-                tracing::warn!("Skipping key file {}: {}", filename, e);
-            }
-        }
+        let metadata = key_parser::parse_key_file_safe(&path);
+        keys.push(metadata);
     }
 
     keys.sort_by(|a, b| a.filename.cmp(&b.filename));
@@ -67,6 +59,12 @@ pub fn delete_managed_key(key_path: &Path, keys_dir: &Path) -> Result<(), String
 
 pub fn get_key_metadata(key_path: &Path) -> Result<KeyMetadata, String> {
     key_parser::parse_key_file(key_path)
+}
+
+pub fn parse_key_with_passphrase(key_path: &Path, passphrase: &str) -> Result<KeyMetadata, String> {
+    let mut metadata = key_parser::parse_key_file_with_passphrase(key_path, passphrase)?;
+    metadata.managed_path = key_path.to_string_lossy().to_string();
+    Ok(metadata)
 }
 
 pub fn resolve_keys_dir(stored_dir: Option<&str>) -> PathBuf {

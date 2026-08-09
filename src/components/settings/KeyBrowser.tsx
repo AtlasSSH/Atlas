@@ -32,6 +32,8 @@ import {
     setKeyDirectory,
 } from '@/lib/ipc';
 import type { KeyMetadata } from '@/types/domain';
+import { extractErrorMessage } from '@/lib/utils';
+import { PassphraseDialog } from './PassphraseDialog';
 
 export function KeyBrowser() {
     const [keys, setKeys] = useState<KeyMetadata[]>([]);
@@ -39,6 +41,7 @@ export function KeyBrowser() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<KeyMetadata | null>(null);
+    const [passphraseKeyPath, setPassphraseKeyPath] = useState<string | null>(null);
 
     const refresh = useCallback(async () => {
         setLoading(true);
@@ -51,7 +54,7 @@ export function KeyBrowser() {
             setKeysDir(dir);
             setKeys(keyList);
         } catch (e) {
-            setError(String(e));
+            setError(extractErrorMessage(e));
         } finally {
             setLoading(false);
         }
@@ -67,7 +70,13 @@ export function KeyBrowser() {
             await importKey();
             await refresh();
         } catch (e) {
-            setError(String(e));
+            const code = (e as { code?: string }).code;
+            if (code === 'KEY_ENCRYPTED') {
+                const msg = (e as { message?: string }).message;
+                setPassphraseKeyPath(msg ?? null);
+            } else {
+                setError(extractErrorMessage(e));
+            }
         }
     };
 
@@ -79,7 +88,7 @@ export function KeyBrowser() {
             setDeleteTarget(null);
             await refresh();
         } catch (e) {
-            setError(String(e));
+            setError(extractErrorMessage(e));
         }
     };
 
@@ -93,7 +102,7 @@ export function KeyBrowser() {
                 await refresh();
             }
         } catch (e) {
-            setError(String(e));
+            setError(extractErrorMessage(e));
         }
     };
 
@@ -260,6 +269,12 @@ export function KeyBrowser() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            <PassphraseDialog
+                open={passphraseKeyPath !== null}
+                onOpenChange={(open) => !open && setPassphraseKeyPath(null)}
+                keyPath={passphraseKeyPath}
+                onSuccess={refresh}
+            />
         </Card>
     );
 }

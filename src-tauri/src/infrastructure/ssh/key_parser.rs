@@ -14,7 +14,7 @@ pub fn parse_key_file(path: &Path) -> Result<KeyMetadata, String> {
     let key = match keys::decode_secret_key(&content, None) {
         Ok(k) => k,
         Err(e) => {
-            let msg = format!("{:?}", e);
+            let msg = format!("{:?}", e).to_lowercase();
             if msg.contains("encrypted") || msg.contains("password") || msg.contains("passphrase") {
                 return Err("Key is encrypted (passphrase required)".to_string());
             }
@@ -55,6 +55,91 @@ pub fn is_encrypted_key(path: &Path) -> Result<bool, String> {
             }
         }
     }
+}
+
+pub fn parse_key_file_safe(path: &Path) -> KeyMetadata {
+    let filename = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "unknown".to_string());
+
+    match parse_key_file(path) {
+        Ok(mut metadata) => {
+            metadata.managed_path = path.to_string_lossy().to_string();
+            metadata
+        }
+        Err(err) => {
+            tracing::warn!("Failed to parse key file {}: {}", filename, err);
+            let lower_err = err.to_lowercase();
+            let has_passphrase = lower_err.contains("encrypted") || lower_err.contains("passphrase");
+            let key_type = infer_key_type_from_file(path);
+            KeyMetadata {
+                filename,
+                managed_path: path.to_string_lossy().to_string(),
+                original_path: None,
+                key_type,
+                bit_size: None,
+                fingerprint: String::new(),
+                has_passphrase,
+                public_key_comment: None,
+                imported_at: None,
+            }
+        }
+    }
+}
+
+fn infer_key_type_from_file(path: &Path) -> KeyType {
+    let content = match std::fs::read_to_string(path) {
+        Ok(c) => c,
+        Err(_) => return KeyType::Unknown,
+    };
+
+    if content.contains("-----BEGIN RSA PRIVATE KEY-----") {
+        KeyType::Rsa
+    } else if content.contains("-----BEGIN EC PRIVATE KEY-----") {
+        KeyType::Ecdsa
+    } else if content.contains("-----BEGIN DSA PRIVATE KEY-----") {
+        KeyType::Dsa
+    } else if content.contains("-----BEGIN OPENSSH PRIVATE KEY-----") {
+        infer_openssh_key_type(&content)
+    } else {
+        KeyType::Unknown
+    }
+}
+
+fn infer_openssh_key_type(content: &str) -> KeyType {
+    use base64::Engine;
+
+    let b64: String = content
+        .lines()
+        .filter(|l| !l.starts_with('-') && !l.is_empty())
+        .collect();
+
+    match base64::engine::general_purpose::STANDARD.decode(&b64) {
+        Ok(decoded) => {
+            if let Some(pos) = find_substring(&decoded, b"ssh-rsa") {
+                let _ = pos;
+                return KeyType::Rsa;
+            }
+            if find_substring(&decoded, b"ssh-ed25519").is_some() {
+                return KeyType::Ed25519;
+            }
+            if find_substring(&decoded, b"ecdsa-sha2-").is_some() {
+                return KeyType::Ecdsa;
+            }
+            if find_substring(&decoded, b"ssh-dss").is_some() {
+                return KeyType::Dsa;
+            }
+            KeyType::Unknown
+        }
+        Err(_) => KeyType::Unknown,
+    }
+}
+
+fn find_substring(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack
+        .windows(needle.len())
+        .position(|w| w == needle)
 }
 
 fn key_metadata_from_private_key(key: &PrivateKey, filename: &str, path: &Path) -> KeyMetadata {

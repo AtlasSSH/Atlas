@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use chrono::{DateTime, Utc};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct KeyIdentity {
     pub key_path: String,
     pub fingerprint: Option<String>,
@@ -17,6 +18,7 @@ impl<T> std::fmt::Debug for Secret<T> {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct KeyMetadata {
     pub filename: String,
     pub managed_path: String,

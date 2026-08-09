@@ -66,10 +66,6 @@ pub fn copy_key_to_managed(source: &Path, keys_dir: &Path) -> Result<PathBuf, St
     let sanitized = sanitize_key_filename(&filename)?;
     let dest = keys_dir.join(&sanitized);
 
-    if dest.exists() {
-        return Err(format!("Key file already exists: {}", sanitized));
-    }
-
     std::fs::copy(source, &dest).map_err(|e| format!("Failed to copy key: {}", e))?;
 
     Ok(dest)

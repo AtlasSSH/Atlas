@@ -52,6 +52,10 @@ impl CredentialService {
         key_manager::get_key_metadata(key_path)
     }
 
+    pub fn parse_key_with_passphrase(&self, key_path: &Path, passphrase: &str) -> Result<KeyMetadata, String> {
+        key_manager::parse_key_with_passphrase(key_path, passphrase)
+    }
+
     pub async fn store_credential(&self, credential_id: &str, secret: &str) -> Result<(), String> {
         use crate::domain::credentials::store::CredentialStore;
         self.store.store_credential(credential_id, secret).await.map_err(|e| e.to_string())
