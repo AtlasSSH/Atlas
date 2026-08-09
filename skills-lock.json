@@ -1,0 +1,29 @@
+{
+    "version": 1,
+    "skills": {
+        "shadcn": {
+            "source": "shadcn/ui",
+            "sourceType": "github",
+            "skillPath": "skills/shadcn/SKILL.md",
+            "computedHash": "f99ef49d9909d380ca683ceb8dc8c25775c20ee38140112c394e037d8c11ee18"
+        },
+        "tanstack-router": {
+            "source": "tanstack-skills/tanstack-skills",
+            "sourceType": "github",
+            "skillPath": "plugins/tanstack-router/skills/tanstack-router/SKILL.md",
+            "computedHash": "6aba9066ca12bf6bb6eebec9c58f5d4e33b6b06e2b11bf263f5b7a5c18edc389"
+        },
+        "tanstack-router-best-practices": {
+            "source": "deckardger/tanstack-agent-skills",
+            "sourceType": "github",
+            "skillPath": "skills/tanstack-router/SKILL.md",
+            "computedHash": "090ae367732367c6a9a693dde029072e0eda8463e2a1047da76a4ec9b7d58b63"
+        },
+        "vercel-react-best-practices": {
+            "source": "vercel-labs/agent-skills",
+            "sourceType": "github",
+            "skillPath": "skills/react-best-practices/SKILL.md",
+            "computedHash": "ca7b0c0c6e5f2750043f7f0cd72d16ac4e2abc48f9b5500d047a4b77a2506212"
+        }
+    }
+}

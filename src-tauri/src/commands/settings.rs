@@ -1,0 +1,206 @@
+use crate::error::ipc::IpcError;
+use crate::state::AppState;
+use crate::infrastructure::database::settings_repo;
+use serde::{Deserialize, Serialize};
+use std::sync::Mutex;
+use tauri::{AppHandle, Manager};
+
+fn get_pool(app: &AppHandle) -> Result<sqlx::SqlitePool, IpcError> {
+    let state = app.state::<Mutex<AppState>>();
+    let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+    s.db_clone()
+}
+
+#[tauri::command]
+pub async fn get_settings(app: AppHandle) -> Result<AppSettings, IpcError> {
+    let pool = get_pool(&app)?;
+    let pool = &pool;
+
+    let mut settings = AppSettings::default();
+
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "terminal_font_family").await {
+        settings.terminal.font_family = val;
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "terminal_font_size").await {
+        settings.terminal.font_size = val.parse().unwrap_or(14);
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "terminal_cursor_style").await {
+        settings.terminal.cursor_style = val;
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "terminal_cursor_blink").await {
+        settings.terminal.cursor_blink = val == "true";
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "terminal_scrollback").await {
+        settings.terminal.scrollback = val.parse().unwrap_or(10000);
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "terminal_copy_on_select").await {
+        settings.terminal.copy_on_select = val == "true";
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "terminal_bell_style").await {
+        settings.terminal.bell_style = val;
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "terminal_webgl_rendering").await {
+        settings.terminal.webgl_rendering = val == "true";
+    }
+
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "ssh_connection_timeout_secs").await {
+        settings.ssh.connection_timeout_secs = val.parse().unwrap_or(30);
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "ssh_keepalive_enabled").await {
+        settings.ssh.keepalive_enabled = val == "true";
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "ssh_keepalive_interval_secs").await {
+        settings.ssh.keepalive_interval_secs = val.parse().unwrap_or(30);
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "ssh_keepalive_timeout_secs").await {
+        settings.ssh.keepalive_timeout_secs = val.parse().unwrap_or(10);
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "ssh_auto_reconnect").await {
+        settings.ssh.auto_reconnect = val == "true";
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "ssh_max_reconnect_attempts").await {
+        settings.ssh.max_reconnect_attempts = val.parse().unwrap_or(3);
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "ssh_default_auth_method").await {
+        settings.ssh.default_auth_method = val;
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "ssh_default_username").await {
+        settings.ssh.default_username = val;
+    }
+    if let Ok(Some(dir)) = settings_repo::get_setting(pool, "keys_directory").await {
+        settings.ssh.keys_directory = dir;
+    } else {
+        settings.ssh.keys_directory = crate::infrastructure::filesystem::path_utils::default_keys_dir()
+            .to_string_lossy()
+            .to_string();
+    }
+
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "sftp_show_hidden_files").await {
+        settings.sftp.show_hidden_files = val == "true";
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "sftp_default_download_dir").await {
+        settings.sftp.default_download_dir = val;
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "sftp_transfer_concurrency").await {
+        settings.sftp.transfer_concurrency = val.parse().unwrap_or(4);
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "sftp_confirm_before_delete").await {
+        settings.sftp.confirm_before_delete = val == "true";
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "sftp_confirm_before_overwrite").await {
+        settings.sftp.confirm_before_overwrite = val == "true";
+    }
+
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "appearance_theme").await {
+        settings.appearance.theme = val;
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "appearance_terminal_theme").await {
+        settings.appearance.terminal_theme = val;
+    }
+
+    Ok(settings)
+}
+
+#[tauri::command]
+pub async fn update_settings(app: AppHandle, settings: serde_json::Value) -> Result<AppSettings, IpcError> {
+    let settings: AppSettings = serde_json::from_value(settings)
+        .map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?;
+
+    let pool = get_pool(&app)?;
+    let pool = &pool;
+
+    let pairs = [
+        ("terminal_font_family", settings.terminal.font_family.as_str()),
+        ("terminal_font_size", &settings.terminal.font_size.to_string()),
+        ("terminal_cursor_style", settings.terminal.cursor_style.as_str()),
+        ("terminal_cursor_blink", if settings.terminal.cursor_blink { "true" } else { "false" }),
+        ("terminal_scrollback", &settings.terminal.scrollback.to_string()),
+        ("terminal_copy_on_select", if settings.terminal.copy_on_select { "true" } else { "false" }),
+        ("terminal_bell_style", settings.terminal.bell_style.as_str()),
+        ("terminal_webgl_rendering", if settings.terminal.webgl_rendering { "true" } else { "false" }),
+        ("ssh_connection_timeout_secs", &settings.ssh.connection_timeout_secs.to_string()),
+        ("ssh_keepalive_enabled", if settings.ssh.keepalive_enabled { "true" } else { "false" }),
+        ("ssh_keepalive_interval_secs", &settings.ssh.keepalive_interval_secs.to_string()),
+        ("ssh_keepalive_timeout_secs", &settings.ssh.keepalive_timeout_secs.to_string()),
+        ("ssh_auto_reconnect", if settings.ssh.auto_reconnect { "true" } else { "false" }),
+        ("ssh_max_reconnect_attempts", &settings.ssh.max_reconnect_attempts.to_string()),
+        ("ssh_default_auth_method", settings.ssh.default_auth_method.as_str()),
+        ("ssh_default_username", settings.ssh.default_username.as_str()),
+        ("sftp_show_hidden_files", if settings.sftp.show_hidden_files { "true" } else { "false" }),
+        ("sftp_default_download_dir", settings.sftp.default_download_dir.as_str()),
+        ("sftp_transfer_concurrency", &settings.sftp.transfer_concurrency.to_string()),
+        ("sftp_confirm_before_delete", if settings.sftp.confirm_before_delete { "true" } else { "false" }),
+        ("sftp_confirm_before_overwrite", if settings.sftp.confirm_before_overwrite { "true" } else { "false" }),
+        ("appearance_theme", settings.appearance.theme.as_str()),
+        ("appearance_terminal_theme", settings.appearance.terminal_theme.as_str()),
+    ];
+
+    for (key, value) in &pairs {
+        if let Err(e) = settings_repo::set_setting(pool, key, value).await {
+            tracing::warn!("Failed to save setting {}: {}", key, e);
+        }
+    }
+
+    Ok(settings)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AppSettings {
+    pub terminal: TerminalSettings,
+    pub ssh: SshSettings,
+    pub sftp: SftpSettings,
+    pub appearance: AppearanceSettings,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            terminal: TerminalSettings::default(),
+            ssh: SshSettings::default(),
+            sftp: SftpSettings::default(),
+            appearance: AppearanceSettings::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct TerminalSettings {
+    pub font_family: String,
+    pub font_size: u16,
+    pub cursor_style: String,
+    pub cursor_blink: bool,
+    pub scrollback: u32,
+    pub copy_on_select: bool,
+    pub bell_style: String,
+    pub webgl_rendering: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct SshSettings {
+    pub connection_timeout_secs: u32,
+    pub keepalive_enabled: bool,
+    pub keepalive_interval_secs: u32,
+    pub keepalive_timeout_secs: u32,
+    pub auto_reconnect: bool,
+    pub max_reconnect_attempts: u32,
+    pub reconnect_backoff_initial_ms: u64,
+    pub reconnect_backoff_max_ms: u64,
+    pub default_auth_method: String,
+    pub default_username: String,
+    pub keys_directory: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct SftpSettings {
+    pub show_hidden_files: bool,
+    pub default_download_dir: String,
+    pub transfer_concurrency: u32,
+    pub confirm_before_delete: bool,
+    pub confirm_before_overwrite: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct AppearanceSettings {
+    pub theme: String,
+    pub terminal_theme: String,
+}

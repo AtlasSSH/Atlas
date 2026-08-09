@@ -1,0 +1,11 @@
+pub const TERMINAL_DATA: &str = "terminal:data";
+pub const TERMINAL_EXIT: &str = "terminal:exit";
+pub const CONNECTION_STATE: &str = "connection:state";
+pub const CONNECTION_ERROR: &str = "connection:error";
+pub const HOST_KEY_REQUIRED: &str = "host-key:required";
+pub const HOST_KEY_CHANGED: &str = "host-key:changed";
+pub const PASSPHRASE_REQUIRED: &str = "passphrase:required";
+pub const TRANSFER_PROGRESS: &str = "transfer:progress";
+pub const TRANSFER_COMPLETE: &str = "transfer:complete";
+pub const TRANSFER_ERROR: &str = "transfer:error";
+pub const SFTP_DIRECTORY_CHANGED: &str = "sftp:directory-changed";
