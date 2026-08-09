@@ -5,6 +5,7 @@ use uuid::Uuid;
 use crate::domain::connection::models::*;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ExportResultData {
     pub folder_path: String,
     pub exported_count: usize,
@@ -13,6 +14,7 @@ pub struct ExportResultData {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ImportResultData {
     pub imported_count: usize,
     pub skipped_count: usize,

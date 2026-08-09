@@ -19,9 +19,9 @@ export interface CreateServerProfileInput {
     credentialId: string | null;
     folderId: string | null;
     startupCommand: string | null;
-    terminalPrefs: string;
-    sftpPrefs: string;
-    connectionPrefs: string;
+    terminalPrefs?: string;
+    sftpPrefs?: string;
+    connectionPrefs?: string;
 }
 
 export interface UpdateServerProfileInput {
