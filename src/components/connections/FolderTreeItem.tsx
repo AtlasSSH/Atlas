@@ -19,12 +19,14 @@ import {
     PencilIcon,
     TrashIcon,
 } from 'lucide-react';
+import { memo, useMemo } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
-import type { ServerProfile } from '@/types/domain';
-import type { TreeNode, DropIndicator } from '@/lib/tree';
+import type { ServerProfile, Folder } from '@/types/domain';
+import type { TreeNode } from '@/lib/tree';
 import { countDescendants, getItems } from '@/lib/tree';
+import { useDropIndicatorFor } from '@/contexts/drop-indicator';
 import { cn } from '@/lib/utils';
-import { ConnectionTreeItem } from './ConnectionTreeItem';
+import { MemoizedConnectionTreeItem } from './ConnectionTreeItem';
 
 interface FolderTreeItemProps {
     node: TreeNode;
@@ -32,10 +34,9 @@ interface FolderTreeItemProps {
     isExpanded: (id: string) => boolean;
     toggle: (id: string) => void;
     focusedId: string | null;
-    dropIndicator: DropIndicator | null;
     onNewSubfolder: (parentId: string) => void;
-    onRenameFolder: (folder: TreeNode['folder']) => void;
-    onDeleteFolder: (folder: TreeNode['folder']) => void;
+    onRenameFolder: (folder: Folder) => void;
+    onDeleteFolder: (folder: Folder) => void;
     onConnect: (profile: ServerProfile) => void;
     onConnectAs: (profile: ServerProfile) => void;
     onEdit: (profile: ServerProfile) => void;
@@ -43,13 +44,12 @@ interface FolderTreeItemProps {
     onDelete: (profile: ServerProfile) => void;
 }
 
-export function FolderTreeItem({
+function FolderTreeItem({
     node,
     depth,
     isExpanded,
     toggle,
     focusedId,
-    dropIndicator,
     onNewSubfolder,
     onRenameFolder,
     onDeleteFolder,
@@ -61,11 +61,10 @@ export function FolderTreeItem({
 }: FolderTreeItemProps) {
     const folder = node.folder!;
     const expanded = isExpanded(folder.id);
-    const count = countDescendants(node);
+    const count = useMemo(() => countDescendants(node), [node]);
+    const items = useMemo(() => getItems(node), [node]);
     const isFocused = focusedId === folder.id;
-    const dropPos = dropIndicator?.targetId === `folder:${folder.id}`
-        ? dropIndicator.position
-        : null;
+    const dropPos = useDropIndicatorFor(`folder:${folder.id}`);
 
     const {
         setNodeRef: setDraggableRef,
@@ -167,7 +166,7 @@ export function FolderTreeItem({
             </div>
             <CollapsibleContent className='relative ml-4 border-l border-sidebar-border'>
                 <div className='flex flex-col gap-0.5 py-0.5'>
-                    {getItems(node).length === 0 ? (
+                    {items.length === 0 ? (
                         <div
                             style={{ paddingLeft: (depth + 1) * 12 }}
                             className='text-muted-foreground py-1.5 text-xs italic'
@@ -175,16 +174,15 @@ export function FolderTreeItem({
                             Empty folder
                         </div>
                     ) : (
-                        getItems(node).map((entry) =>
+                        items.map((entry) =>
                             entry.kind === 'folder' ? (
-                                <FolderTreeItem
+                                <MemoizedFolderTreeItem
                                     key={entry.folder.id}
                                     node={entry.node}
                                     depth={depth + 1}
                                     isExpanded={isExpanded}
                                     toggle={toggle}
                                     focusedId={focusedId}
-                                    dropIndicator={dropIndicator}
                                     onNewSubfolder={onNewSubfolder}
                                     onRenameFolder={onRenameFolder}
                                     onDeleteFolder={onDeleteFolder}
@@ -195,12 +193,11 @@ export function FolderTreeItem({
                                     onDelete={onDelete}
                                 />
                             ) : (
-                                <ConnectionTreeItem
+                                <MemoizedConnectionTreeItem
                                     key={entry.profile.id}
                                     profile={entry.profile}
                                     depth={depth + 1}
                                     focusedId={focusedId}
-                                    dropIndicator={dropIndicator}
                                     onConnect={onConnect}
                                     onConnectAs={onConnectAs}
                                     onEdit={onEdit}
@@ -215,3 +212,5 @@ export function FolderTreeItem({
         </Collapsible>
     );
 }
+
+export const MemoizedFolderTreeItem = memo(FolderTreeItem);

@@ -147,32 +147,9 @@ impl FolderService {
     ) -> Result<(), MoveFolderError> {
         let uuid = Uuid::parse_str(id).map_err(|_| MoveFolderError::NotFound)?;
 
-        if let Some(pid) = parent_id {
-            if pid == uuid {
-                return Err(MoveFolderError::InvalidMove);
-            }
-            let all = Self::get_all_folders(pool).await?;
-            let mut descendants = vec![uuid];
-            let mut changed = true;
-            while changed {
-                changed = false;
-                for f in &all {
-                    if let Some(fp) = f.parent_id {
-                        if descendants.contains(&fp) && !descendants.contains(&f.id) {
-                            descendants.push(f.id);
-                            changed = true;
-                        }
-                    }
-                }
-            }
-            if descendants.contains(&pid) {
-                return Err(MoveFolderError::InvalidMove);
-            }
-        }
-
         let now = Utc::now();
 
-        // Look up current parent and sort_order to normalize old container
+        // Look up current parent and sort_order first — needed for both cycle detection skip and normalization
         let current: Option<(Option<Uuid>, i32)> = sqlx::query_as(
             "SELECT parent_id, sort_order FROM folders WHERE id = ?",
         )
@@ -180,100 +157,134 @@ impl FolderService {
         .fetch_optional(pool)
         .await?;
 
-        if let Some((old_parent, old_sort)) = current {
-            let same_parent = old_parent == parent_id;
-            // Normalize old container: decrement siblings after old position
-            if let Some(old_pid) = old_parent {
-                sqlx::query(
-                    "UPDATE folders SET sort_order = sort_order - 1, updated_at = ? WHERE parent_id = ? AND sort_order > ? AND id != ?",
-                )
-                .bind(now)
-                .bind(old_pid)
-                .bind(old_sort)
-                .bind(uuid)
-                .execute(pool)
-                .await?;
-                sqlx::query(
-                    "UPDATE server_profiles SET sort_order = sort_order - 1, updated_at = ? WHERE folder_id = ? AND sort_order > ?",
-                )
-                .bind(now)
-                .bind(old_pid)
-                .bind(old_sort)
-                .execute(pool)
-                .await?;
-            } else {
-                sqlx::query(
-                    "UPDATE folders SET sort_order = sort_order - 1, updated_at = ? WHERE parent_id IS NULL AND sort_order > ? AND id != ?",
-                )
-                .bind(now)
-                .bind(old_sort)
-                .bind(uuid)
-                .execute(pool)
-                .await?;
-                sqlx::query(
-                    "UPDATE server_profiles SET sort_order = sort_order - 1, updated_at = ? WHERE folder_id IS NULL AND sort_order > ?",
-                )
-                .bind(now)
-                .bind(old_sort)
-                .execute(pool)
-                .await?;
+        let (old_parent, old_sort) = match current {
+            Some(v) => v,
+            None => return Ok(()),
+        };
+
+        let same_parent = old_parent == parent_id;
+
+        // Only run cycle detection when the parent is actually changing
+        if !same_parent {
+            if let Some(pid) = parent_id {
+                if pid == uuid {
+                    return Err(MoveFolderError::InvalidMove);
+                }
+                let all = Self::get_all_folders(pool).await?;
+                let mut descendants = vec![uuid];
+                let mut changed = true;
+                while changed {
+                    changed = false;
+                    for f in &all {
+                        if let Some(fp) = f.parent_id {
+                            if descendants.contains(&fp) && !descendants.contains(&f.id) {
+                                descendants.push(f.id);
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+                if descendants.contains(&pid) {
+                    return Err(MoveFolderError::InvalidMove);
+                }
             }
+        }
 
-            // If moving within same parent and dragging downward, adjust new_sort_order
-            // (because we just decremented items above the old position)
-            let effective_sort = if same_parent && new_sort_order > old_sort {
-                new_sort_order - 1
-            } else {
-                new_sort_order
-            };
+        let mut tx = pool.begin().await?;
 
-            // Shift siblings in new container with sort_order >= effective_sort up by 1
-            if parent_id.is_some() {
-                sqlx::query(
-                    "UPDATE folders SET sort_order = sort_order + 1, updated_at = ? WHERE parent_id = ? AND sort_order >= ? AND id != ?",
-                )
-                .bind(now)
-                .bind(parent_id)
-                .bind(effective_sort)
-                .bind(uuid)
-                .execute(pool)
-                .await?;
-                sqlx::query(
-                    "UPDATE server_profiles SET sort_order = sort_order + 1, updated_at = ? WHERE folder_id = ? AND sort_order >= ?",
-                )
-                .bind(now)
-                .bind(parent_id)
-                .bind(effective_sort)
-                .execute(pool)
-                .await?;
-            } else {
-                sqlx::query(
-                    "UPDATE folders SET sort_order = sort_order + 1, updated_at = ? WHERE parent_id IS NULL AND sort_order >= ? AND id != ?",
-                )
-                .bind(now)
-                .bind(effective_sort)
-                .bind(uuid)
-                .execute(pool)
-                .await?;
-                sqlx::query(
-                    "UPDATE server_profiles SET sort_order = sort_order + 1, updated_at = ? WHERE folder_id IS NULL AND sort_order >= ?",
-                )
-                .bind(now)
-                .bind(effective_sort)
-                .execute(pool)
-                .await?;
-            }
-
+        // Normalize old container: decrement siblings after old position
+        if let Some(old_pid) = old_parent {
             sqlx::query(
-                "UPDATE folders SET parent_id = ?, sort_order = ?, updated_at = ? WHERE id = ?",
+                "UPDATE folders SET sort_order = sort_order - 1, updated_at = ? WHERE parent_id = ? AND sort_order > ? AND id != ?",
             )
-            .bind(parent_id)
-            .bind(effective_sort)
             .bind(now)
+            .bind(old_pid)
+            .bind(old_sort)
             .bind(uuid)
-            .execute(pool)
+            .execute(&mut *tx)
+            .await?;
+            sqlx::query(
+                "UPDATE server_profiles SET sort_order = sort_order - 1, updated_at = ? WHERE folder_id = ? AND sort_order > ?",
+            )
+            .bind(now)
+            .bind(old_pid)
+            .bind(old_sort)
+            .execute(&mut *tx)
+            .await?;
+        } else {
+            sqlx::query(
+                "UPDATE folders SET sort_order = sort_order - 1, updated_at = ? WHERE parent_id IS NULL AND sort_order > ? AND id != ?",
+            )
+            .bind(now)
+            .bind(old_sort)
+            .bind(uuid)
+            .execute(&mut *tx)
+            .await?;
+            sqlx::query(
+                "UPDATE server_profiles SET sort_order = sort_order - 1, updated_at = ? WHERE folder_id IS NULL AND sort_order > ?",
+            )
+            .bind(now)
+            .bind(old_sort)
+            .execute(&mut *tx)
             .await?;
         }
+
+        // If moving within same parent and dragging downward, adjust new_sort_order
+        // (because we just decremented items above the old position)
+        let effective_sort = if same_parent && new_sort_order > old_sort {
+            new_sort_order - 1
+        } else {
+            new_sort_order
+        };
+
+        // Shift siblings in new container with sort_order >= effective_sort up by 1
+        if parent_id.is_some() {
+            sqlx::query(
+                "UPDATE folders SET sort_order = sort_order + 1, updated_at = ? WHERE parent_id = ? AND sort_order >= ? AND id != ?",
+            )
+            .bind(now)
+            .bind(parent_id)
+            .bind(effective_sort)
+            .bind(uuid)
+            .execute(&mut *tx)
+            .await?;
+            sqlx::query(
+                "UPDATE server_profiles SET sort_order = sort_order + 1, updated_at = ? WHERE folder_id = ? AND sort_order >= ?",
+            )
+            .bind(now)
+            .bind(parent_id)
+            .bind(effective_sort)
+            .execute(&mut *tx)
+            .await?;
+        } else {
+            sqlx::query(
+                "UPDATE folders SET sort_order = sort_order + 1, updated_at = ? WHERE parent_id IS NULL AND sort_order >= ? AND id != ?",
+            )
+            .bind(now)
+            .bind(effective_sort)
+            .bind(uuid)
+            .execute(&mut *tx)
+            .await?;
+            sqlx::query(
+                "UPDATE server_profiles SET sort_order = sort_order + 1, updated_at = ? WHERE folder_id IS NULL AND sort_order >= ?",
+            )
+            .bind(now)
+            .bind(effective_sort)
+            .execute(&mut *tx)
+            .await?;
+        }
+
+        sqlx::query(
+            "UPDATE folders SET parent_id = ?, sort_order = ?, updated_at = ? WHERE id = ?",
+        )
+        .bind(parent_id)
+        .bind(effective_sort)
+        .bind(now)
+        .bind(uuid)
+        .execute(&mut *tx)
+        .await?;
+
+        tx.commit().await?;
 
         Ok(())
     }
@@ -295,100 +306,107 @@ impl FolderService {
         .fetch_optional(pool)
         .await?;
 
-        if let Some((old_folder, old_sort)) = current {
-            let same_folder = old_folder == folder_id;
+        let (old_folder, old_sort) = match current {
+            Some(v) => v,
+            None => return Ok(()),
+        };
 
-            // Normalize old container: decrement siblings after old position
-            if let Some(old_fid) = old_folder {
-                sqlx::query(
-                    "UPDATE server_profiles SET sort_order = sort_order - 1, updated_at = ? WHERE folder_id = ? AND sort_order > ? AND id != ?",
-                )
-                .bind(now)
-                .bind(old_fid)
-                .bind(old_sort)
-                .bind(uuid)
-                .execute(pool)
-                .await?;
-                sqlx::query(
-                    "UPDATE folders SET sort_order = sort_order - 1, updated_at = ? WHERE parent_id = ? AND sort_order > ?",
-                )
-                .bind(now)
-                .bind(old_fid)
-                .bind(old_sort)
-                .execute(pool)
-                .await?;
-            } else {
-                sqlx::query(
-                    "UPDATE server_profiles SET sort_order = sort_order - 1, updated_at = ? WHERE folder_id IS NULL AND sort_order > ? AND id != ?",
-                )
-                .bind(now)
-                .bind(old_sort)
-                .bind(uuid)
-                .execute(pool)
-                .await?;
-                sqlx::query(
-                    "UPDATE folders SET sort_order = sort_order - 1, updated_at = ? WHERE parent_id IS NULL AND sort_order > ?",
-                )
-                .bind(now)
-                .bind(old_sort)
-                .execute(pool)
-                .await?;
-            }
+        let same_folder = old_folder == folder_id;
 
-            // If moving within same folder and dragging downward, adjust new_sort_order
-            let effective_sort = if same_folder && new_sort_order > old_sort {
-                new_sort_order - 1
-            } else {
-                new_sort_order
-            };
+        let mut tx = pool.begin().await?;
 
-            // Shift siblings in new container with sort_order >= effective_sort up by 1
-            if folder_id.is_some() {
-                sqlx::query(
-                    "UPDATE server_profiles SET sort_order = sort_order + 1, updated_at = ? WHERE folder_id = ? AND sort_order >= ? AND id != ?",
-                )
-                .bind(now)
-                .bind(folder_id)
-                .bind(effective_sort)
-                .bind(uuid)
-                .execute(pool)
-                .await?;
-                sqlx::query(
-                    "UPDATE folders SET sort_order = sort_order + 1, updated_at = ? WHERE parent_id = ? AND sort_order >= ?",
-                )
-                .bind(now)
-                .bind(folder_id)
-                .bind(effective_sort)
-                .execute(pool)
-                .await?;
-            } else {
-                sqlx::query(
-                    "UPDATE server_profiles SET sort_order = sort_order + 1, updated_at = ? WHERE folder_id IS NULL AND sort_order >= ? AND id != ?",
-                )
-                .bind(now)
-                .bind(effective_sort)
-                .bind(uuid)
-                .execute(pool)
-                .await?;
-                sqlx::query(
-                    "UPDATE folders SET sort_order = sort_order + 1, updated_at = ? WHERE parent_id IS NULL AND sort_order >= ?",
-                )
-                .bind(now)
-                .bind(effective_sort)
-                .execute(pool)
-                .await?;
-            }
-
+        // Normalize old container: decrement siblings after old position
+        if let Some(old_fid) = old_folder {
             sqlx::query(
-                "UPDATE server_profiles SET folder_id = ?, sort_order = ?, updated_at = ? WHERE id = ?",
+                "UPDATE server_profiles SET sort_order = sort_order - 1, updated_at = ? WHERE folder_id = ? AND sort_order > ? AND id != ?",
             )
-            .bind(folder_id)
-            .bind(effective_sort)
             .bind(now)
+            .bind(old_fid)
+            .bind(old_sort)
             .bind(uuid)
-            .execute(pool)
+            .execute(&mut *tx)
+            .await?;
+            sqlx::query(
+                "UPDATE folders SET sort_order = sort_order - 1, updated_at = ? WHERE parent_id = ? AND sort_order > ?",
+            )
+            .bind(now)
+            .bind(old_fid)
+            .bind(old_sort)
+            .execute(&mut *tx)
+            .await?;
+        } else {
+            sqlx::query(
+                "UPDATE server_profiles SET sort_order = sort_order - 1, updated_at = ? WHERE folder_id IS NULL AND sort_order > ? AND id != ?",
+            )
+            .bind(now)
+            .bind(old_sort)
+            .bind(uuid)
+            .execute(&mut *tx)
+            .await?;
+            sqlx::query(
+                "UPDATE folders SET sort_order = sort_order - 1, updated_at = ? WHERE parent_id IS NULL AND sort_order > ?",
+            )
+            .bind(now)
+            .bind(old_sort)
+            .execute(&mut *tx)
             .await?;
         }
+
+        // If moving within same folder and dragging downward, adjust new_sort_order
+        let effective_sort = if same_folder && new_sort_order > old_sort {
+            new_sort_order - 1
+        } else {
+            new_sort_order
+        };
+
+        // Shift siblings in new container with sort_order >= effective_sort up by 1
+        if folder_id.is_some() {
+            sqlx::query(
+                "UPDATE server_profiles SET sort_order = sort_order + 1, updated_at = ? WHERE folder_id = ? AND sort_order >= ? AND id != ?",
+            )
+            .bind(now)
+            .bind(folder_id)
+            .bind(effective_sort)
+            .bind(uuid)
+            .execute(&mut *tx)
+            .await?;
+            sqlx::query(
+                "UPDATE folders SET sort_order = sort_order + 1, updated_at = ? WHERE parent_id = ? AND sort_order >= ?",
+            )
+            .bind(now)
+            .bind(folder_id)
+            .bind(effective_sort)
+            .execute(&mut *tx)
+            .await?;
+        } else {
+            sqlx::query(
+                "UPDATE server_profiles SET sort_order = sort_order + 1, updated_at = ? WHERE folder_id IS NULL AND sort_order >= ? AND id != ?",
+            )
+            .bind(now)
+            .bind(effective_sort)
+            .bind(uuid)
+            .execute(&mut *tx)
+            .await?;
+            sqlx::query(
+                "UPDATE folders SET sort_order = sort_order + 1, updated_at = ? WHERE parent_id IS NULL AND sort_order >= ?",
+            )
+            .bind(now)
+            .bind(effective_sort)
+            .execute(&mut *tx)
+            .await?;
+        }
+
+        sqlx::query(
+            "UPDATE server_profiles SET folder_id = ?, sort_order = ?, updated_at = ? WHERE id = ?",
+        )
+        .bind(folder_id)
+        .bind(effective_sort)
+        .bind(now)
+        .bind(uuid)
+        .execute(&mut *tx)
+        .await?;
+
+        tx.commit().await?;
 
         Ok(())
     }
