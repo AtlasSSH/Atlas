@@ -30,13 +30,9 @@ export function useSessionRestore() {
         if (restoredRef.current) return;
         restoredRef.current = true;
 
-        let cancelled = false;
-
         (async () => {
             try {
                 const sessions = await listActiveSessions();
-
-                if (cancelled) return;
 
                 if (sessions.length === 0) {
                     clearStored();
@@ -72,14 +68,11 @@ export function useSessionRestore() {
                         useConnectionStore.getState().removeSession(session.sessionId);
                     }
                 }
-            } catch {
+            } catch (e) {
+                console.error('[useSessionRestore] Failed to restore sessions:', e);
                 clearStored();
             }
         })();
-
-        return () => {
-            cancelled = true;
-        };
     }, [addSession, updateSessionState, restoreFromStorage, clearStored]);
 }
 

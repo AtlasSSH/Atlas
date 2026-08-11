@@ -76,7 +76,12 @@ export function PaneLayout() {
             {tabsWithLayout.map((tab) => (
                 <div
                     key={tab.id}
-                    className={cn('absolute inset-0', { hidden: tab.id !== activeTabId })}
+                    className={cn(
+                        'absolute inset-0',
+                        tab.id === activeTabId
+                            ? 'z-10'
+                            : 'invisible pointer-events-none z-0',
+                    )}
                 >
                     <PaneNodeView
                         node={tab.paneLayout!}
