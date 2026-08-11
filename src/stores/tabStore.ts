@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useConnectionStore } from '@/stores/connectionStore';
 
 export type PaneContentType = 'terminal' | 'sftp';
 
@@ -56,6 +57,12 @@ export function findFirstLeafPaneId(pane: PaneNode | null): string | null {
     return null;
 }
 
+function collectSessionIds(pane: PaneNode | null): string[] {
+    if (!pane) return [];
+    if (pane.type === 'leaf') return [pane.sessionId];
+    return pane.children.flatMap((child) => collectSessionIds(child));
+}
+
 export const useTabStore = create<TabStore>((set, get) => ({
     tabs: [],
     activeTabId: null,
@@ -70,7 +77,9 @@ export const useTabStore = create<TabStore>((set, get) => ({
         return id;
     },
 
-    closeTab: (id) =>
+    closeTab: (id) => {
+        const tab = get().tabs.find((t) => t.id === id);
+        const sessionIds = collectSessionIds(tab?.paneLayout ?? null);
         set((state) => {
             const tabs = state.tabs.filter((t) => t.id !== id);
             const activeTabId =
@@ -80,7 +89,14 @@ export const useTabStore = create<TabStore>((set, get) => ({
             const activePaneByTab = { ...state.activePaneByTab };
             delete activePaneByTab[id];
             return { tabs, activeTabId, activePaneByTab };
-        }),
+        });
+        const { disconnect, removeSession } =
+            useConnectionStore.getState();
+        for (const sessionId of sessionIds) {
+            void disconnect(sessionId).catch(() => {});
+            removeSession(sessionId);
+        }
+    },
 
     switchTab: (id) => set({ activeTabId: id }),
 
