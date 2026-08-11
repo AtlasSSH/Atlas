@@ -7,7 +7,9 @@ const MIN_WIDTH = 40;
 
 const COLUMN_ORDER: ColumnKey[] = ['name', 'size', 'modified', 'permissions'];
 
-function toWidthsRecord(cw: ColumnWidths | null): Record<ColumnKey, number | null> {
+function toWidthsRecord(
+    cw: ColumnWidths | null,
+): Record<ColumnKey, number | null> {
     return {
         name: cw?.name ?? null,
         size: cw?.size ?? null,
@@ -16,7 +18,9 @@ function toWidthsRecord(cw: ColumnWidths | null): Record<ColumnKey, number | nul
     };
 }
 
-function toColumnWidths(widths: Record<ColumnKey, number | null>): ColumnWidths {
+function toColumnWidths(
+    widths: Record<ColumnKey, number | null>,
+): ColumnWidths {
     return {
         name: widths.name,
         size: widths.size,
@@ -40,7 +44,10 @@ export function useColumnResize(
     const handleMouseMove = useCallback((e: MouseEvent) => {
         if (!dragColumn.current) return;
         const delta = e.clientX - dragStartX.current;
-        const newWidth = Math.max(MIN_WIDTH, Math.round(dragStartWidth.current + delta));
+        const newWidth = Math.max(
+            MIN_WIDTH,
+            Math.round(dragStartWidth.current + delta),
+        );
         setWidths((prev) => {
             if (prev[dragColumn.current!] === newWidth) return prev;
             return { ...prev, [dragColumn.current!]: newWidth };
@@ -72,8 +79,11 @@ export function useColumnResize(
                 for (const key of COLUMN_ORDER) {
                     if (resolved[key] === null) {
                         const idx = COLUMN_ORDER.indexOf(key);
-                        const thEl = th?.parentElement?.children[idx] as HTMLElement | undefined;
-                        resolved[key] = thEl ? Math.round(thEl.getBoundingClientRect().width) : 100;
+                        const thEl = th?.parentElement?.children[idx] as
+                            HTMLElement | undefined;
+                        resolved[key] = thEl
+                            ? Math.round(thEl.getBoundingClientRect().width)
+                            : 100;
                     }
                 }
                 dragStartWidth.current = resolved[columnKey] ?? 100;
@@ -90,13 +100,16 @@ export function useColumnResize(
         [handleMouseMove, handleMouseUp],
     );
 
-    const handleDoubleClick = useCallback((columnKey: ColumnKey) => {
-        setWidths((prev) => {
-            const next = { ...prev, [columnKey]: null };
-            onWidthsChange(toColumnWidths(next));
-            return next;
-        });
-    }, [onWidthsChange]);
+    const handleDoubleClick = useCallback(
+        (columnKey: ColumnKey) => {
+            setWidths((prev) => {
+                const next = { ...prev, [columnKey]: null };
+                onWidthsChange(toColumnWidths(next));
+                return next;
+            });
+        },
+        [onWidthsChange],
+    );
 
     return { widths, handleMouseDown, handleDoubleClick };
 }

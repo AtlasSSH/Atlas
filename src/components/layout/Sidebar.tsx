@@ -9,7 +9,7 @@ export function Sidebar() {
     const setActiveTab = useSidebarStore((s) => s.setActiveTab);
 
     return (
-        <div className='bg-sidebar text-sidebar-foreground border-sidebar-border flex h-full border-r-2 flex-col'>
+        <div className='bg-sidebar text-sidebar-foreground border-sidebar-border flex h-full flex-col border-r-2'>
             <Tabs
                 value={activeTab}
                 onValueChange={(v) => setActiveTab(v as 'profiles' | 'sftp')}

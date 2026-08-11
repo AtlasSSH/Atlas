@@ -16,23 +16,29 @@ export function useTransferEvents() {
         const unlisteners: Promise<() => void>[] = [];
 
         unlisteners.push(
-            listen<TransferProgressEvent>(EVENT_NAMES.TRANSFER_PROGRESS, (e) => {
-                updateProgress(e.payload.transferId, {
-                    sessionId: e.payload.sessionId,
-                    transferredBytes: e.payload.transferredBytes,
-                    totalBytes: e.payload.totalBytes,
-                    speedBps: e.payload.speedBps,
-                    etaSecs: e.payload.etaSecs,
-                });
-            }),
+            listen<TransferProgressEvent>(
+                EVENT_NAMES.TRANSFER_PROGRESS,
+                (e) => {
+                    updateProgress(e.payload.transferId, {
+                        sessionId: e.payload.sessionId,
+                        transferredBytes: e.payload.transferredBytes,
+                        totalBytes: e.payload.totalBytes,
+                        speedBps: e.payload.speedBps,
+                        etaSecs: e.payload.etaSecs,
+                    });
+                },
+            ),
         );
 
         unlisteners.push(
-            listen<TransferCompleteEvent>(EVENT_NAMES.TRANSFER_COMPLETE, (e) => {
-                updateProgress(e.payload.transferId, {
-                    status: 'completed',
-                });
-            }),
+            listen<TransferCompleteEvent>(
+                EVENT_NAMES.TRANSFER_COMPLETE,
+                (e) => {
+                    updateProgress(e.payload.transferId, {
+                        status: 'completed',
+                    });
+                },
+            ),
         );
 
         unlisteners.push(

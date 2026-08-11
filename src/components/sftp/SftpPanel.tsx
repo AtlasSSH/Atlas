@@ -29,7 +29,10 @@ export function SftpPanel() {
         const sessionIds = collectLeafSessionIds(activeTab.paneLayout);
         for (const sid of sessionIds) {
             const session = sessions[sid];
-            if (session?.terminalType === 'ssh' && session.state === 'connected') {
+            if (
+                session?.terminalType === 'ssh' &&
+                session.state === 'connected'
+            ) {
                 return sid;
             }
         }
@@ -60,7 +63,7 @@ export function SftpPanel() {
     }
 
     return (
-        <div className='bg-sidebar text-sidebar-foreground flex flex-1 min-h-0 flex-col'>
+        <div className='bg-sidebar text-sidebar-foreground flex min-h-0 flex-1 flex-col'>
             <div className='flex-1 overflow-y-auto p-2'>
                 <Empty>
                     <EmptyHeader>

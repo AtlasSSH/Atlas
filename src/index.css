@@ -180,13 +180,21 @@
     background: transparent;
 }
 *::-webkit-scrollbar-thumb {
-    background: color-mix(in oklch, var(--color-muted-foreground) 40%, transparent);
+    background: color-mix(
+        in oklch,
+        var(--color-muted-foreground) 40%,
+        transparent
+    );
     border-radius: 9999px;
     border: 2px solid transparent;
     background-clip: padding-box;
 }
 *::-webkit-scrollbar-thumb:hover {
-    background: color-mix(in oklch, var(--color-muted-foreground) 70%, transparent);
+    background: color-mix(
+        in oklch,
+        var(--color-muted-foreground) 70%,
+        transparent
+    );
     background-clip: padding-box;
 }
 *::-webkit-scrollbar-corner {
