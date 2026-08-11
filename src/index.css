@@ -71,6 +71,10 @@
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
     --sidebar-ring: oklch(0.708 0 0);
+    --terminal-scrollbar-thumb: rgba(0, 0, 0, 0.3);
+    --terminal-scrollbar-thumb-hover: rgba(0, 0, 0, 0.5);
+    --terminal-scrollbar-track: transparent;
+    --terminal-bg: #ffffff;
 }
 
 .dark {
@@ -132,6 +136,10 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
+    --terminal-scrollbar-thumb: rgba(255, 255, 255, 0.25);
+    --terminal-scrollbar-thumb-hover: rgba(255, 255, 255, 0.4);
+    --terminal-scrollbar-track: transparent;
+    --terminal-bg: #1e1e2e;
 }
 
 @layer base {
@@ -150,6 +158,41 @@
   html {
     @apply font-sans;
     }
+}
+
+/* Terminal scrollbar — thin overlay style */
+.xterm .xterm-viewport {
+    background-color: var(--terminal-bg, #1e1e2e);
+}
+.xterm .xterm-viewport::-webkit-scrollbar {
+    width: 4px;
+}
+.xterm .xterm-viewport::-webkit-scrollbar-track {
+    background: var(--terminal-scrollbar-track);
+}
+.xterm .xterm-viewport::-webkit-scrollbar-thumb {
+    background: var(--terminal-scrollbar-thumb);
+    border-radius: 2px;
+}
+.xterm .xterm-viewport::-webkit-scrollbar-thumb:hover {
+    background: var(--terminal-scrollbar-thumb-hover);
+}
+
+/* xterm.js v6 custom scrollbar override */
+.xterm .xterm-scrollable-element > .scrollbar {
+    width: 4px !important;
+}
+.xterm .xterm-scrollable-element > .scrollbar > .slider {
+    width: 4px !important;
+    left: 0 !important;
+    border-radius: 2px;
+    background: var(--terminal-scrollbar-thumb) !important;
+}
+.xterm .xterm-scrollable-element > .scrollbar > .slider:hover {
+    background: var(--terminal-scrollbar-thumb-hover) !important;
+}
+.xterm .xterm-scrollable-element > .scrollbar > .slider.active {
+    background: var(--terminal-scrollbar-thumb-hover) !important;
 }
 
 @theme inline {
