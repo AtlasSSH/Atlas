@@ -27,9 +27,16 @@ export interface TerminalPrefs {
     terminalType: string | null;
 }
 
+export interface ColumnWidths {
+    name: number | null;
+    size: number | null;
+    modified: number | null;
+    permissions: number | null;
+}
+
 export interface SftpPrefs {
-    defaultRemotePath: string | null;
     showHidden: boolean | null;
+    columnWidths: ColumnWidths | null;
 }
 
 export interface ConnectionPrefs {

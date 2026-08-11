@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { FileEntry } from '@/types/domain';
 
 const STORAGE_KEY = 'klyra-sftp-paths';
 const MAX_HISTORY = 10;
@@ -31,13 +32,18 @@ function persistHistory(history: Record<string, string[]>) {
 
 interface SftpStore {
     pathHistory: Record<string, string[]>;
+    dirCache: Map<string, FileEntry[]>;
     addPath: (sessionId: string, path: string) => void;
     clearSession: (sessionId: string) => void;
     getPaths: (sessionId: string) => string[];
+    getCachedDir: (sessionId: string, path: string) => FileEntry[] | null;
+    setCachedDir: (sessionId: string, path: string, entries: FileEntry[]) => void;
+    clearCachedDir: (sessionId: string, path: string) => void;
 }
 
 export const useSftpStore = create<SftpStore>((set, get) => ({
     pathHistory: loadPersisted(),
+    dirCache: new Map(),
 
     addPath: (sessionId, path) => {
         set((state) => {
@@ -52,13 +58,36 @@ export const useSftpStore = create<SftpStore>((set, get) => ({
 
     clearSession: (sessionId) => {
         set((state) => {
-            if (!(sessionId in state.pathHistory)) return {};
+            const dirCache = new Map(state.dirCache);
+            for (const key of dirCache.keys()) {
+                if (key.startsWith(`${sessionId}:`)) {
+                    dirCache.delete(key);
+                }
+            }
+            if (!(sessionId in state.pathHistory)) return { dirCache };
             const history = { ...state.pathHistory };
             delete history[sessionId];
             persistHistory(history);
-            return { pathHistory: history };
+            return { pathHistory: history, dirCache };
         });
     },
 
     getPaths: (sessionId) => get().pathHistory[sessionId] ?? [],
+
+    getCachedDir: (sessionId, path) =>
+        get().dirCache.get(`${sessionId}:${path}`) ?? null,
+
+    setCachedDir: (sessionId, path, entries) =>
+        set((state) => {
+            const dirCache = new Map(state.dirCache);
+            dirCache.set(`${sessionId}:${path}`, entries);
+            return { dirCache };
+        }),
+
+    clearCachedDir: (sessionId, path) =>
+        set((state) => {
+            const dirCache = new Map(state.dirCache);
+            dirCache.delete(`${sessionId}:${path}`);
+            return { dirCache };
+        }),
 }));

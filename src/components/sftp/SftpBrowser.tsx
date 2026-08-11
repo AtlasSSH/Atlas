@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, memo, useRef, Fragment } from 'react';
+import { useColumnResize } from '@/hooks/useColumnResize';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -72,6 +73,7 @@ import {
 import { cn } from '@/lib/utils';
 import {
     listSftpDirectory,
+    getSftpHomeDirectory,
     createRemoteDirectory,
     deleteRemoteFile,
     deleteRemoteDirectory,
@@ -85,7 +87,8 @@ import {
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useSftpStore } from '@/stores/sftpStore';
 import { extractErrorMessage } from '@/lib/errors';
-import type { FileEntry } from '@/types/domain';
+import type { FileEntry, ColumnWidths, ServerProfile } from '@/types/domain';
+import { getServerProfile, updateServerProfile } from '@/lib/ipc';
 import { TransferPanel } from '@/components/sftp/TransferPanel';
 
 const EMPTY_PATHS: string[] = [];
@@ -131,24 +134,26 @@ const FileRow = memo(function FileRow({ entry, isSelected, onOpen, onDownload, o
                     })}
                     onDoubleClick={() => entry.isDir && onOpen(entry)}
                 >
-                    <TableCell className="flex items-center gap-2 py-1 px-2">
-                        <Icon className={cn('size-3.5 shrink-0', {
-                            'text-sky-500': entry.isDir,
-                            'text-muted-foreground': !entry.isDir,
-                        })} />
-                        <span
-                            className="text-xs"
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => entry.isDir && onOpen(entry)}
-                            onKeyDown={(e) => entry.isDir && e.key === 'Enter' && onOpen(entry)}
-                        >
-                            {entry.name}
-                        </span>
+                    <TableCell className="py-1 px-2">
+                        <div className="flex items-center gap-2">
+                            <Icon className={cn('size-3.5 shrink-0', {
+                                'text-sky-500': entry.isDir,
+                                'text-muted-foreground': !entry.isDir,
+                            })} />
+                            <span
+                                className="truncate text-xs"
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => entry.isDir && onOpen(entry)}
+                                onKeyDown={(e) => entry.isDir && e.key === 'Enter' && onOpen(entry)}
+                            >
+                                {entry.name}
+                            </span>
+                        </div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground py-1 px-2 text-xs">{formatBytes(entry.size)}</TableCell>
-                    <TableCell className="text-muted-foreground py-1 px-2 text-xs">{formatDate(entry.modified)}</TableCell>
-                    <TableCell className="text-muted-foreground py-1 px-2 text-xs">{entry.permissions ?? '-'}</TableCell>
+                    <TableCell className="truncate text-muted-foreground py-1 px-2 text-xs">{formatBytes(entry.size)}</TableCell>
+                    <TableCell className="truncate text-muted-foreground py-1 px-2 text-xs">{formatDate(entry.modified)}</TableCell>
+                    <TableCell className="truncate text-muted-foreground py-1 px-2 text-xs">{entry.permissions ?? '-'}</TableCell>
                 </TableRow>
             </ContextMenuTrigger>
             <ContextMenuContent>
@@ -182,13 +187,66 @@ const FileRow = memo(function FileRow({ entry, isSelected, onOpen, onDownload, o
 
 interface SftpBrowserProps {
     sessionId: string;
+    profileId: string | null;
     compact?: boolean;
 }
 
-export function SftpBrowser({ sessionId, compact = false }: SftpBrowserProps) {
-    const [currentPath, setCurrentPath] = useState('/');
-    const [inputPath, setInputPath] = useState('/');
-    const [entries, setEntries] = useState<FileEntry[]>([]);
+export function SftpBrowser({ sessionId, profileId, compact = false }: SftpBrowserProps) {
+    const profileRef = useRef<ServerProfile | null>(null);
+    const [columnWidths, setColumnWidths] = useState<ColumnWidths | null>(null);
+    const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        if (!profileId) {
+            profileRef.current = null;
+            setColumnWidths(null);
+            return;
+        }
+        let cancelled = false;
+        getServerProfile(profileId)
+            .then((profile) => {
+                if (cancelled) return;
+                profileRef.current = profile;
+                setColumnWidths(profile.sftpPrefs.columnWidths ?? null);
+            })
+            .catch(() => {
+                if (cancelled) return;
+                profileRef.current = null;
+                setColumnWidths(null);
+            });
+        return () => { cancelled = true; };
+    }, [profileId]);
+
+    const saveWidths = useCallback((widths: ColumnWidths) => {
+        if (!profileId || !profileRef.current) return;
+        if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = setTimeout(async () => {
+            const profile = profileRef.current;
+            if (!profile) return;
+            try {
+                const updated = await updateServerProfile(profileId, {
+                    ...profile,
+                    sftpPrefs: { ...profile.sftpPrefs, columnWidths: widths },
+                });
+                profileRef.current = updated;
+            } catch {
+                // Save failed — keep in-memory widths
+            }
+        }, 300);
+    }, [profileId]);
+
+    const { widths, handleMouseDown, handleDoubleClick } = useColumnResize(columnWidths, saveWidths);
+    const hasWidths = (widths.name ?? widths.size ?? widths.modified ?? widths.permissions) !== null;
+    const [currentPath, setCurrentPath] = useState(() =>
+        useSftpStore.getState().getPaths(sessionId)[0] ?? ''
+    );
+    const [inputPath, setInputPath] = useState(() =>
+        useSftpStore.getState().getPaths(sessionId)[0] ?? ''
+    );
+    const [entries, setEntries] = useState<FileEntry[]>(() => {
+        const cachedPath = useSftpStore.getState().getPaths(sessionId)[0] ?? '';
+        return cachedPath ? (useSftpStore.getState().getCachedDir(sessionId, cachedPath) ?? []) : [];
+    });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -209,15 +267,26 @@ export function SftpBrowser({ sessionId, compact = false }: SftpBrowserProps) {
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const fetchDir = useCallback(async (path: string) => {
+        const cached = useSftpStore.getState().getCachedDir(sessionId, path);
+        if (cached) {
+            setEntries(
+                sftpSettings.showHiddenFiles
+                    ? cached
+                    : cached.filter((e) => !e.isHidden),
+            );
+            setCurrentPath(path);
+            useSftpStore.getState().addPath(sessionId, path);
+            return;
+        }
         setLoading(true);
         setError(null);
         try {
             const result = await listSftpDirectory(sessionId, path);
-            setEntries(
-                sftpSettings.showHiddenFiles
-                    ? result
-                    : result.filter((e) => !e.isHidden),
-            );
+            const filtered = sftpSettings.showHiddenFiles
+                ? result
+                : result.filter((e) => !e.isHidden);
+            setEntries(filtered);
+            useSftpStore.getState().setCachedDir(sessionId, path, filtered);
             setCurrentPath(path);
             useSftpStore.getState().addPath(sessionId, path);
         } catch (e) {
@@ -228,8 +297,37 @@ export function SftpBrowser({ sessionId, compact = false }: SftpBrowserProps) {
         }
     }, [sessionId, sftpSettings.showHiddenFiles]);
 
+    const fetchDirRef = useRef(fetchDir);
+    fetchDirRef.current = fetchDir;
+
+    useEffect(() => {
+        const cachedPath = useSftpStore.getState().getPaths(sessionId)[0];
+        if (cachedPath) {
+            fetchDirRef.current(cachedPath);
+            return;
+        }
+
+        let cancelled = false;
+        setLoading(true);
+        getSftpHomeDirectory(sessionId)
+            .then((path) => {
+                if (cancelled) return;
+                setCurrentPath(path);
+                setInputPath(path);
+                fetchDirRef.current(path);
+            })
+            .catch(() => {
+                if (cancelled) return;
+                setCurrentPath('/');
+                setInputPath('/');
+                fetchDirRef.current('/');
+            });
+        return () => { cancelled = true; };
+    }, [sessionId]);
+
     useEffect(() => {
         if (debounceRef.current) clearTimeout(debounceRef.current);
+        if (!inputPath) return;
         if (inputPath === currentPath) return;
         debounceRef.current = setTimeout(() => {
             fetchDir(inputPath);
@@ -257,8 +355,9 @@ export function SftpBrowser({ sessionId, compact = false }: SftpBrowserProps) {
     }, [currentPath, fetchDir]);
 
     const handleRefresh = useCallback(() => {
+        useSftpStore.getState().clearCachedDir(sessionId, currentPath);
         fetchDir(currentPath);
-    }, [fetchDir, currentPath]);
+    }, [fetchDir, currentPath, sessionId]);
 
     const handlePathSubmit = useCallback(() => {
         if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -303,6 +402,7 @@ export function SftpBrowser({ sessionId, compact = false }: SftpBrowserProps) {
                 return;
             }
             await uploadFile(sessionId, filePath, remotePath);
+            useSftpStore.getState().clearCachedDir(sessionId, currentPath);
             fetchDir(currentPath);
         } catch (e) {
             setError(extractErrorMessage(e));
@@ -315,6 +415,7 @@ export function SftpBrowser({ sessionId, compact = false }: SftpBrowserProps) {
             await uploadFile(sessionId, pendingUploadPath, overwriteTarget.path);
             setOverwriteTarget(null);
             setPendingUploadPath(null);
+            useSftpStore.getState().clearCachedDir(sessionId, currentPath);
             fetchDir(currentPath);
         } catch (e) {
             setError(extractErrorMessage(e));
@@ -332,6 +433,7 @@ export function SftpBrowser({ sessionId, compact = false }: SftpBrowserProps) {
             await createRemoteDirectory(sessionId, path);
             setMkdirValue('');
             setMkdirDialogOpen(false);
+            useSftpStore.getState().clearCachedDir(sessionId, currentPath);
             fetchDir(currentPath);
         } catch (e) {
             setError(extractErrorMessage(e));
@@ -352,6 +454,7 @@ export function SftpBrowser({ sessionId, compact = false }: SftpBrowserProps) {
                 await deleteRemoteFile(sessionId, deleteTarget.path);
             }
             setDeleteTarget(null);
+            useSftpStore.getState().clearCachedDir(sessionId, currentPath);
             fetchDir(currentPath);
         } catch (e) {
             setError(extractErrorMessage(e));
@@ -372,6 +475,7 @@ export function SftpBrowser({ sessionId, compact = false }: SftpBrowserProps) {
         try {
             await renameRemoteFile(sessionId, renameTarget.path, newPath);
             setRenameTarget(null);
+            useSftpStore.getState().clearCachedDir(sessionId, currentPath);
             fetchDir(currentPath);
         } catch (e) {
             setError(extractErrorMessage(e));
@@ -540,12 +644,45 @@ export function SftpBrowser({ sessionId, compact = false }: SftpBrowserProps) {
                             </Empty>
                         </div>
                     ) : (
-                        <Table>
+                        <Table style={hasWidths ? { tableLayout: 'fixed' } : undefined}>
+                            <colgroup>
+                                <col style={{ width: widths.name ?? undefined }} />
+                                <col style={{ width: widths.size ?? undefined }} />
+                                <col style={{ width: widths.modified ?? undefined }} />
+                                <col style={{ width: widths.permissions ?? undefined }} />
+                            </colgroup>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead className="h-7 py-1 px-2">Name</TableHead>
-                                    <TableHead className="h-7 py-1 px-2">Size</TableHead>
-                                    <TableHead className="h-7 py-1 px-2">Modified</TableHead>
+                                    <TableHead className="relative h-7 py-1 px-2">
+                                        Name
+                                        <div
+                                            className="absolute top-0 h-full w-3 -right-1.5 cursor-col-resize"
+                                            onMouseDown={(e) => handleMouseDown('name', e)}
+                                            onDoubleClick={() => handleDoubleClick('name')}
+                                        >
+                                            <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-border/40 hover:bg-primary/60 hover:w-0.5" />
+                                        </div>
+                                    </TableHead>
+                                    <TableHead className="relative h-7 py-1 px-2">
+                                        Size
+                                        <div
+                                            className="absolute top-0 h-full w-3 -right-1.5 cursor-col-resize"
+                                            onMouseDown={(e) => handleMouseDown('size', e)}
+                                            onDoubleClick={() => handleDoubleClick('size')}
+                                        >
+                                            <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-border/40 hover:bg-primary/60 hover:w-0.5" />
+                                        </div>
+                                    </TableHead>
+                                    <TableHead className="relative h-7 py-1 px-2">
+                                        Modified
+                                        <div
+                                            className="absolute top-0 h-full w-3 -right-1.5 cursor-col-resize"
+                                            onMouseDown={(e) => handleMouseDown('modified', e)}
+                                            onDoubleClick={() => handleDoubleClick('modified')}
+                                        >
+                                            <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-border/40 hover:bg-primary/60 hover:w-0.5" />
+                                        </div>
+                                    </TableHead>
                                     <TableHead className="h-7 py-1 px-2">Permissions</TableHead>
                                 </TableRow>
                             </TableHeader>

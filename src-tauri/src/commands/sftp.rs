@@ -76,6 +76,39 @@ fn domain_to_ipc(e: DomainError) -> IpcError {
 }
 
 #[tauri::command]
+pub async fn get_sftp_home_directory(
+    app: AppHandle,
+    session_id: String,
+) -> Result<String, IpcError> {
+    let sid = Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?;
+    let sm = get_session_manager(&app)?;
+
+    if let Some(cached) = sm.get_cached_home_dir(sid).await {
+        tracing::debug!(session_id = %session_id, home_dir = %cached, "Returning cached home dir");
+        return Ok(cached);
+    }
+
+    match ensure_provider(&sm, &session_id).await {
+        Ok(provider) => match provider.canonicalize(".").await {
+            Ok(path) => {
+                tracing::debug!(session_id = %session_id, home_dir = %path, "Resolved remote home dir");
+                sm.set_home_dir(sid, path.clone()).await;
+                Ok(path)
+            }
+            Err(e) => {
+                tracing::warn!(session_id = %session_id, error = %e, "Failed to canonicalize home dir, falling back to /");
+                Ok("/".to_string())
+            }
+        },
+        Err(e) => {
+            tracing::warn!(session_id = %session_id, error = e.message, "Failed to open SFTP provider for home dir, falling back to /");
+            Ok("/".to_string())
+        }
+    }
+}
+
+#[tauri::command]
 pub async fn list_sftp_directory(
     app: AppHandle,
     session_id: String,

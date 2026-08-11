@@ -72,6 +72,7 @@ pub fn run() {
             commands::terminal::close_terminal,
             commands::terminal::search_terminal,
             // SFTP
+            commands::sftp::get_sftp_home_directory,
             commands::sftp::list_sftp_directory,
             commands::sftp::stat_remote_file,
             commands::sftp::create_remote_directory,

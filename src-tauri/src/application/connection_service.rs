@@ -225,6 +225,7 @@ impl ConnectionService {
                                                         events::emit_terminal_exit(&ah2, sid, c, r);
                                                         sm2.remove_pty(sid).await;
                                                         sm2.remove_sftp_session(sid).await;
+                                                        sm2.remove_home_dir(sid).await;
                                                         if let Some(client) = sm2.remove_client(sid).await {
                                                             let _ = client.disconnect().await;
                                                         }
@@ -251,6 +252,7 @@ impl ConnectionService {
                                 events::emit_terminal_exit(&app_handle, sid, code, reason);
                                 sm.remove_pty(sid).await;
                                 sm.remove_sftp_session(sid).await;
+                                sm.remove_home_dir(sid).await;
                                 if let Some(client) = sm.remove_client(sid).await {
                                     let _ = client.disconnect().await;
                                 }
@@ -265,6 +267,7 @@ impl ConnectionService {
 
                             sm.remove_pty(sid).await;
                             sm.remove_sftp_session(sid).await;
+                            sm.remove_home_dir(sid).await;
                             if let Some(client) = sm.remove_client(sid).await {
                                 let _ = client.disconnect().await;
                             }
@@ -300,6 +303,7 @@ impl ConnectionService {
         }
 
         session_manager.remove_sftp_session(session_id).await;
+        session_manager.remove_home_dir(session_id).await;
         session_manager.remove_session_info(session_id).await;
         session_manager.remove_scrollback(session_id).await;
 
@@ -327,6 +331,7 @@ impl ConnectionService {
         }
 
         session_manager.remove_sftp_session(session_id).await;
+        session_manager.remove_home_dir(session_id).await;
         session_manager.clear_scrollback(session_id).await;
 
         let host_key_handle = session_manager.host_key_handle();
