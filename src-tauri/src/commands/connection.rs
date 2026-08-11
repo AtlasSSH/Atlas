@@ -1,27 +1,168 @@
 use crate::error::ipc::IpcError;
+use crate::application::connection_service::ConnectionService;
+use crate::application::profile_service::ProfileService;
+use crate::domain::connection::models::{AuthType, ServerProfile, ConnectionPrefs};
+use crate::state::AppState;
+use std::sync::{Arc, Mutex};
+use tauri::{AppHandle, Manager};
+use uuid::Uuid;
+
+fn get_pool(app: &AppHandle) -> Result<sqlx::SqlitePool, IpcError> {
+    let state = app.state::<Mutex<AppState>>();
+    let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+    s.db_clone()
+}
+
+fn get_session_manager(app: &AppHandle) -> Result<Arc<crate::state::SessionManager>, IpcError> {
+    let state = app.state::<Mutex<AppState>>();
+    let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+    Ok(s.session_manager.clone())
+}
 
 #[tauri::command]
-pub async fn connect_ssh(_profile_id: String) -> Result<String, IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "SSH connections will be available in Phase 4"))
+pub async fn connect_ssh(
+    app: AppHandle,
+    profile_id: String,
+    password: Option<String>,
+) -> Result<String, IpcError> {
+    let pool = get_pool(&app)?;
+    let profile = ProfileService::get_profile(&pool, &profile_id)
+        .await
+        .map_err(|e| IpcError::new("DB_ERROR", e.to_string()))?;
+
+    let session_manager = get_session_manager(&app)?;
+
+    let session_id = ConnectionService::connect(
+        &app,
+        &pool,
+        &session_manager,
+        &profile,
+        password.as_deref(),
+    )
+    .await?;
+
+    ConnectionService::open_terminal(
+        &session_manager,
+        session_id,
+        &app,
+        80,
+        24,
+    )
+    .await?;
+
+    Ok(session_id.to_string())
 }
 
 #[tauri::command]
 pub async fn connect_ssh_inline(
-    _hostname: String,
-    _port: u16,
-    _username: String,
-    _auth_type: String,
-    _private_key_path: Option<String>,
+    app: AppHandle,
+    hostname: String,
+    port: u16,
+    username: String,
+    auth_type: String,
+    private_key_path: Option<String>,
+    password: Option<String>,
 ) -> Result<String, IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "SSH connections will be available in Phase 4"))
+    let pool = get_pool(&app)?;
+
+    let auth = match auth_type.as_str() {
+        "password" => AuthType::Password,
+        "private_key" => AuthType::PrivateKey,
+        "ssh_agent" => AuthType::SshAgent,
+        _ => return Err(IpcError::new("INVALID_INPUT", format!("Unknown auth type: {}", auth_type))),
+    };
+
+    let now = chrono::Utc::now();
+    let profile = ServerProfile {
+        id: Uuid::new_v4(),
+        name: format!("{}@{}", username, hostname),
+        hostname,
+        port,
+        username,
+        auth_type: auth,
+        credential_id: None,
+        private_key_path,
+        folder_id: None,
+        sort_order: 0,
+        startup_command: None,
+        terminal_prefs: Default::default(),
+        sftp_prefs: Default::default(),
+        connection_prefs: ConnectionPrefs::default(),
+        created_at: now,
+        updated_at: now,
+    };
+
+    let session_manager = get_session_manager(&app)?;
+
+    let session_id = ConnectionService::connect(
+        &app,
+        &pool,
+        &session_manager,
+        &profile,
+        password.as_deref(),
+    )
+    .await?;
+
+    ConnectionService::open_terminal(
+        &session_manager,
+        session_id,
+        &app,
+        80,
+        24,
+    )
+    .await?;
+
+    Ok(session_id.to_string())
 }
 
 #[tauri::command]
-pub async fn disconnect_session(_session_id: String) -> Result<(), IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "Session management will be available in Phase 4"))
+pub async fn disconnect_session(app: AppHandle, session_id: String) -> Result<(), IpcError> {
+    let sid = Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", format!("Invalid session ID: {}", e)))?;
+
+    let session_manager = get_session_manager(&app)?;
+
+    ConnectionService::disconnect(&app, &session_manager, sid)
+        .await?;
+
+    Ok(())
 }
 
 #[tauri::command]
-pub async fn reconnect_session(_session_id: String) -> Result<(), IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "Session reconnection will be available in Phase 4"))
+pub async fn reconnect_session(
+    app: AppHandle,
+    session_id: String,
+    profile_id: String,
+    password: Option<String>,
+) -> Result<(), IpcError> {
+    let sid = Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", format!("Invalid session ID: {}", e)))?;
+
+    let pool = get_pool(&app)?;
+    let profile = ProfileService::get_profile(&pool, &profile_id)
+        .await
+        .map_err(|e| IpcError::new("DB_ERROR", e.to_string()))?;
+
+    let session_manager = get_session_manager(&app)?;
+
+    ConnectionService::reconnect(
+        &app,
+        &pool,
+        &session_manager,
+        sid,
+        &profile,
+        password.as_deref(),
+    )
+    .await?;
+
+    ConnectionService::open_terminal(
+        &session_manager,
+        sid,
+        &app,
+        80,
+        24,
+    )
+    .await?;
+
+    Ok(())
 }

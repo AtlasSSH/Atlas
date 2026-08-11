@@ -1,28 +1,54 @@
 use crate::error::ipc::IpcError;
+use crate::application::terminal_service::TerminalService;
+use crate::state::AppState;
+use std::sync::{Arc, Mutex};
+use tauri::{AppHandle, Manager};
+use uuid::Uuid;
+
+fn get_session_manager(app: &AppHandle) -> Result<Arc<crate::state::SessionManager>, IpcError> {
+    let state = app.state::<Mutex<AppState>>();
+    let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+    Ok(s.session_manager.clone())
+}
 
 #[tauri::command]
 pub async fn create_local_terminal(_shell: Option<String>) -> Result<String, IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "Local terminals will be available in Phase 2"))
+    Err(IpcError::new("NOT_IMPLEMENTED", "Local terminals will be available in a future update"))
 }
 
 #[tauri::command]
 pub async fn create_wsl_terminal(_distribution: Option<String>) -> Result<String, IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "WSL terminals will be available in Phase 3"))
+    Err(IpcError::new("NOT_IMPLEMENTED", "WSL terminals will be available in a future update"))
 }
 
 #[tauri::command]
-pub async fn write_terminal(_session_id: String, _data: String) -> Result<(), IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "Terminal I/O will be available in Phase 2"))
+pub async fn write_terminal(app: AppHandle, session_id: String, data: String) -> Result<(), IpcError> {
+    let sid = Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", format!("Invalid session ID: {}", e)))?;
+    let session_manager = get_session_manager(&app)?;
+    TerminalService::write(&session_manager, sid, &data)
+        .await
+        .map_err(IpcError::from)
 }
 
 #[tauri::command]
-pub async fn resize_terminal(_session_id: String, _cols: u16, _rows: u16) -> Result<(), IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "Terminal resize will be available in Phase 2"))
+pub async fn resize_terminal(app: AppHandle, session_id: String, cols: u16, rows: u16) -> Result<(), IpcError> {
+    let sid = Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", format!("Invalid session ID: {}", e)))?;
+    let session_manager = get_session_manager(&app)?;
+    TerminalService::resize(&session_manager, sid, cols, rows)
+        .await
+        .map_err(IpcError::from)
 }
 
 #[tauri::command]
-pub async fn close_terminal(_session_id: String) -> Result<(), IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "Terminal management will be available in Phase 2"))
+pub async fn close_terminal(app: AppHandle, session_id: String) -> Result<(), IpcError> {
+    let sid = Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", format!("Invalid session ID: {}", e)))?;
+    let session_manager = get_session_manager(&app)?;
+    TerminalService::close(&session_manager, sid)
+        .await
+        .map_err(IpcError::from)
 }
 
 #[tauri::command]
@@ -31,7 +57,7 @@ pub async fn search_terminal(
     _query: String,
     _options: Option<SearchOptions>,
 ) -> Result<SearchResult, IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "Terminal search will be available in Phase 2"))
+    Err(IpcError::new("NOT_IMPLEMENTED", "Terminal search will be available in a future update"))
 }
 
 #[derive(serde::Serialize)]

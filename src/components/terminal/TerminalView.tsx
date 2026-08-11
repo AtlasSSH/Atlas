@@ -1,0 +1,104 @@
+import { useEffect, useRef } from 'react';
+import { Terminal } from '@xterm/xterm';
+import { FitAddon } from '@xterm/addon-fit';
+import { WebglAddon } from '@xterm/addon-webgl';
+import { SearchAddon } from '@xterm/addon-search';
+import '@xterm/xterm/css/xterm.css';
+import { writeTerminal, resizeTerminal } from '@/lib/ipc';
+import { useTerminalStore } from '@/stores/terminalStore';
+
+interface TerminalViewProps {
+    sessionId: string;
+}
+
+export function TerminalView({ sessionId }: TerminalViewProps) {
+    const containerRef = useRef<HTMLDivElement>(null);
+    const termRef = useRef<Terminal | null>(null);
+    const fitRef = useRef<FitAddon | null>(null);
+    const searchRef = useRef<SearchAddon | null>(null);
+    const lastDataRef = useRef<string>('');
+
+    const buffer = useTerminalStore((s) => s.buffers[sessionId]);
+
+    useEffect(() => {
+        if (!containerRef.current) return;
+
+        const term = new Terminal({
+            fontFamily: 'Geist Variable, JetBrains Mono, monospace',
+            fontSize: 14,
+            cursorBlink: true,
+            scrollback: 10000,
+            allowProposedApi: true,
+        });
+
+        const fit = new FitAddon();
+        const search = new SearchAddon();
+
+        term.loadAddon(fit);
+        term.loadAddon(search);
+
+        try {
+            term.loadAddon(new WebglAddon());
+        } catch {
+            // WebGL not available, fall back to canvas renderer
+        }
+
+        term.open(containerRef.current);
+        fit.fit();
+
+        termRef.current = term;
+        fitRef.current = fit;
+        searchRef.current = search;
+
+        const onDataDisposable = term.onData((data) => {
+            void writeTerminal(sessionId, data);
+        });
+
+        const onResizeDisposable = term.onResize(({ cols, rows }) => {
+            void resizeTerminal(sessionId, cols, rows);
+        });
+
+        const resizeObserver = new ResizeObserver(() => {
+            fit.fit();
+        });
+        resizeObserver.observe(containerRef.current);
+
+        return () => {
+            onDataDisposable.dispose();
+            onResizeDisposable.dispose();
+            resizeObserver.disconnect();
+            term.dispose();
+            termRef.current = null;
+            fitRef.current = null;
+            searchRef.current = null;
+        };
+    }, [sessionId]);
+
+    // Write accumulated buffer data to terminal
+    useEffect(() => {
+        const term = termRef.current;
+        if (!term || !buffer) return;
+
+        const newData = buffer.data;
+        if (newData.length > lastDataRef.current.length) {
+            const chunk = newData.slice(lastDataRef.current.length);
+            term.write(chunk);
+            lastDataRef.current = newData;
+        }
+    }, [buffer]);
+
+    // Handle exit
+    useEffect(() => {
+        const term = termRef.current;
+        if (!term || !buffer?.exited) return;
+
+        term.write(`\r\n\x1b[90m[Process exited with code ${buffer.exitCode}]\x1b[0m\r\n`);
+    }, [buffer?.exited, buffer?.exitCode]);
+
+    return (
+        <div
+            ref={containerRef}
+            className="h-full w-full overflow-hidden"
+        />
+    );
+}

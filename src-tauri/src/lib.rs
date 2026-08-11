@@ -33,6 +33,14 @@ pub fn run() {
                 });
             }
             tracing::info!("Klyra application starting up");
+
+            #[cfg(debug_assertions)]
+            {
+                if let Some(window) = app.get_webview_window("main") {
+                    window.open_devtools();
+                }
+            }
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -82,6 +90,7 @@ pub fn run() {
             commands::credentials::has_credential,
             commands::credentials::clear_session_credentials,
             commands::credentials::forget_cached_passphrase,
+            commands::credentials::confirm_passphrase,
             // Host keys
             commands::host_keys::confirm_host_key,
             commands::host_keys::accept_new_host_key,

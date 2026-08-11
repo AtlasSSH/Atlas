@@ -47,7 +47,7 @@ pub fn is_encrypted_key(path: &Path) -> Result<bool, String> {
     match keys::decode_secret_key(&content, None) {
         Ok(_) => Ok(false),
         Err(e) => {
-            let msg = format!("{:?}", e);
+            let msg = format!("{:?}", e).to_lowercase();
             if msg.contains("encrypted") || msg.contains("password") || msg.contains("passphrase") {
                 Ok(true)
             } else {

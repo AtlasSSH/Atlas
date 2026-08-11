@@ -7,9 +7,9 @@ import type {
 
 interface ConnectionStore {
     sessions: Record<string, SessionMeta>;
-    connect: (profileId: string) => Promise<string>;
+    connect: (profileId: string, password?: string) => Promise<string>;
     disconnect: (sessionId: string) => Promise<void>;
-    reconnect: (sessionId: string) => Promise<void>;
+    reconnect: (sessionId: string, profileId: string, password?: string) => Promise<void>;
     createLocalTerminal: (shell: string | null) => Promise<string>;
     createWslTerminal: (distribution: string | null) => Promise<string>;
     updateSessionState: (sessionId: string, state: ConnectionState) => void;
@@ -39,14 +39,14 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
             },
         })),
 
-    connect: async (profileId) => {
+    connect: async (profileId, password) => {
         const { connectSsh } = await import('@/lib/ipc');
-        const sessionId = await connectSsh(profileId);
+        const tempId = crypto.randomUUID();
         set((state) => ({
             sessions: {
                 ...state.sessions,
-                [sessionId]: {
-                    sessionId,
+                [tempId]: {
+                    sessionId: tempId,
                     profileId,
                     state: 'connecting',
                     terminalType: 'ssh',
@@ -54,7 +54,35 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                 },
             },
         }));
-        return sessionId;
+        try {
+            const sessionId = await connectSsh(profileId, password);
+            set((state) => {
+                const sessions = { ...state.sessions };
+                delete sessions[tempId];
+                sessions[sessionId] = {
+                    sessionId,
+                    profileId,
+                    state: 'connecting',
+                    terminalType: 'ssh',
+                    error: null,
+                };
+                return { sessions };
+            });
+            return sessionId;
+        } catch (e) {
+            set((state) => {
+                const sessions = { ...state.sessions };
+                if (sessions[tempId]) {
+                    sessions[tempId] = {
+                        ...sessions[tempId],
+                        state: 'failed',
+                        error: e instanceof Error ? e.message : String(e),
+                    };
+                }
+                return { sessions };
+            });
+            throw e;
+        }
     },
 
     disconnect: async (sessionId) => {
@@ -72,7 +100,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
         });
     },
 
-    reconnect: async (sessionId) => {
+    reconnect: async (sessionId, profileId, password) => {
         const { reconnectSession } = await import('@/lib/ipc');
         set((state) => {
             const sessions = { ...state.sessions };
@@ -84,7 +112,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
             }
             return { sessions };
         });
-        await reconnectSession(sessionId);
+        await reconnectSession(sessionId, profileId, password);
     },
 
     createLocalTerminal: async (shell) => {
