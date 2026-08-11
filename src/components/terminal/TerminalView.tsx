@@ -51,9 +51,16 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         }
 
         term.open(containerRef.current);
-        fit.fit();
-        if (isActiveRef.current) {
-            term.focus();
+
+        const doInitialFit = () => {
+            fit.fit();
+            if (isActiveRef.current) term.focus();
+        };
+
+        if (document.fonts?.ready) {
+            document.fonts.ready.then(doInitialFit);
+        } else {
+            doInitialFit();
         }
 
         termRef.current = term;
@@ -75,10 +82,20 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         });
         resizeObserver.observe(containerRef.current);
 
+        let fontReadyDone = false;
+        if (document.fonts?.ready) {
+            document.fonts.ready.then(() => {
+                if (fontReadyDone) return;
+                fontReadyDone = true;
+                fit.fit();
+            });
+        }
+
         const handleClick = () => term.focus();
         containerRef.current.addEventListener('click', handleClick);
 
         return () => {
+            fontReadyDone = true;
             onDataDisposable.dispose();
             onResizeDisposable.dispose();
             resizeObserver.disconnect();
