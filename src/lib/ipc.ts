@@ -8,6 +8,7 @@ import type {
     ImportResult,
     WslDistribution,
     ActiveSessionInfo,
+    TransferMeta,
 } from '@/types/domain';
 import type {
     CreateServerProfileInput,
@@ -149,6 +150,20 @@ export const retryTransfer = (transferId: string): Promise<void> =>
 
 export const clearCompletedTransfers = (): Promise<void> =>
     invoke<void>('clear_completed_transfers');
+
+export const listTransfers = (sessionId?: string): Promise<TransferMeta[]> =>
+    invoke<TransferMeta[]>('list_transfers', { sessionId: sessionId ?? null });
+
+// --- File picker commands ---
+
+export const pickLocalFile = (): Promise<string | null> =>
+    invoke<string | null>('pick_local_file');
+
+export const pickLocalFolder = (): Promise<string | null> =>
+    invoke<string | null>('pick_local_folder');
+
+export const getHomeDirectory = (): Promise<string> =>
+    invoke<string>('get_home_directory');
 
 // --- Server profile commands ---
 

@@ -92,6 +92,7 @@ export type TransferStatus =
 
 export interface TransferMeta {
     id: string;
+    sessionId: string;
     direction: TransferDirection;
     localPath: string;
     remotePath: string;

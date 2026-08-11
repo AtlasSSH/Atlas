@@ -1,6 +1,7 @@
 import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useTerminalEvents } from '@/hooks/useTerminalEvents';
+import { useTransferEvents } from '@/hooks/useTransferEvents';
 import { useSessionRestore } from '@/hooks/useSessionRestore';
 import {
     HostKeyDialog,
@@ -15,6 +16,7 @@ export const Route = createRootRouteWithContext<AppRouterContext>()({
 
 function RootLayout() {
     useTerminalEvents();
+    useTransferEvents();
     useSessionRestore();
 
     return (
