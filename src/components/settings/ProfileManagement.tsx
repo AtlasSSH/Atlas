@@ -26,6 +26,11 @@ import {
     RefreshCwIcon,
 } from 'lucide-react';
 import {
+    Tooltip,
+    TooltipTrigger,
+    TooltipContent,
+} from '@/components/ui/tooltip';
+import {
     getServerProfiles,
     deleteServerProfile,
     duplicateServerProfile,
@@ -153,14 +158,19 @@ export function ProfileManagement() {
                         </CardDescription>
                     </div>
                     <div className='flex gap-2'>
-                        <Button
-                            variant='outline'
-                            size='icon'
-                            onClick={refresh}
-                            disabled={loading}
-                        >
-                            <RefreshCwIcon className='size-4' />
-                        </Button>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    variant='outline'
+                                    size='icon'
+                                    onClick={refresh}
+                                    disabled={loading}
+                                >
+                                    <RefreshCwIcon className='size-4' />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side='bottom'>Refresh</TooltipContent>
+                        </Tooltip>
                         <Button
                             variant='outline'
                             size='sm'
@@ -247,23 +257,33 @@ export function ProfileManagement() {
                                     </div>
                                 </div>
                                 <div className='flex shrink-0 gap-1'>
-                                    <Button
-                                        variant='ghost'
-                                        size='icon'
-                                        onClick={() =>
-                                            handleDuplicate(profile.id)
-                                        }
-                                    >
-                                        <CopyIcon className='size-4' />
-                                    </Button>
-                                    <Button
-                                        variant='ghost'
-                                        size='icon'
-                                        className='text-destructive'
-                                        onClick={() => setDeleteTarget(profile)}
-                                    >
-                                        <Trash2Icon className='size-4' />
-                                    </Button>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button
+                                                variant='ghost'
+                                                size='icon'
+                                                onClick={() =>
+                                                    handleDuplicate(profile.id)
+                                                }
+                                            >
+                                                <CopyIcon className='size-4' />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent side='top'>Duplicate</TooltipContent>
+                                    </Tooltip>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button
+                                                variant='ghost'
+                                                size='icon'
+                                                className='text-destructive'
+                                                onClick={() => setDeleteTarget(profile)}
+                                            >
+                                                <Trash2Icon className='size-4' />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent side='top'>Delete</TooltipContent>
+                                    </Tooltip>
                                 </div>
                             </div>
                         ))}

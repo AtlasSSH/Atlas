@@ -36,6 +36,10 @@ const DEFAULT_SETTINGS: AppSettings = {
         theme: 'system',
         terminalTheme: 'klyra-dark',
     },
+    shortcuts: {
+        reconnectKey: 'r',
+        closeTabKey: 'x',
+    },
 };
 
 interface SettingsStore {

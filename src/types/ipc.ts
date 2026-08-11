@@ -49,6 +49,7 @@ export interface AppSettings {
     ssh: SshSettings;
     sftp: SftpSettings;
     appearance: AppearanceSettings;
+    shortcuts: ShortcutsSettings;
 }
 
 export interface TerminalSettings {
@@ -87,6 +88,11 @@ export interface SftpSettings {
 export interface AppearanceSettings {
     theme: 'light' | 'dark' | 'system';
     terminalTheme: string;
+}
+
+export interface ShortcutsSettings {
+    reconnectKey: string;
+    closeTabKey: string;
 }
 
 export type {

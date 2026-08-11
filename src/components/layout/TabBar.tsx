@@ -2,6 +2,11 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TerminalIcon, XIcon } from 'lucide-react';
 import { useTabStore } from '@/stores/tabStore';
+import {
+    Tooltip,
+    TooltipTrigger,
+    TooltipContent,
+} from '@/components/ui/tooltip';
 
 export function TabBar() {
     const tabs = useTabStore((s) => s.tabs);
@@ -29,23 +34,28 @@ export function TabBar() {
                             >
                                 <TerminalIcon className='size-3.5' />
                                 <span>{tab.name}</span>
-                                <Button
-                                    asChild
-                                    variant='ghost'
-                                    size='icon-xs'
-                                    className='ml-1'
-                                >
-                                    <span
-                                        role='button'
-                                        tabIndex={0}
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            closeTab(tab.id);
-                                        }}
-                                    >
-                                        <XIcon className='size-3' />
-                                    </span>
-                                </Button>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button
+                                            asChild
+                                            variant='ghost'
+                                            size='icon-xs'
+                                            className='ml-1'
+                                        >
+                                            <span
+                                                role='button'
+                                                tabIndex={0}
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    closeTab(tab.id);
+                                                }}
+                                            >
+                                                <XIcon className='size-3' />
+                                            </span>
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side='bottom'>Close Tab</TooltipContent>
+                                </Tooltip>
                             </TabsTrigger>
                         ))
                     )}

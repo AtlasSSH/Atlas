@@ -109,9 +109,6 @@ function ConnectionTreeItem({
                         {profile.username}@{profile.hostname}:
                         {profile.port}
                     </div>
-                    <div className='text-muted-foreground text-xs'>
-                        Auth: {profile.authType}
-                    </div>
                 </TooltipContent>
             </Tooltip>
             <ContextMenuContent>

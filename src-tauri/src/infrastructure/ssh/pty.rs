@@ -1,5 +1,6 @@
 // SSH PTY session
 
+use std::sync::Arc;
 use russh::Channel;
 use russh::client::Msg;
 use tokio::sync::{mpsc, Mutex, watch};
@@ -12,6 +13,7 @@ pub struct SshPtySession {
     resize_tx: mpsc::Sender<(u16, u16)>,
     read_rx: Mutex<mpsc::Receiver<Vec<u8>>>,
     close_tx: watch::Sender<bool>,
+    exit_status: Arc<Mutex<Option<u32>>>,
     _task: JoinHandle<()>,
 }
 
@@ -21,6 +23,8 @@ impl SshPtySession {
         let (resize_tx, mut resize_rx) = mpsc::channel::<(u16, u16)>(16);
         let (read_tx, read_rx) = mpsc::channel::<Vec<u8>>(256);
         let (close_tx, mut close_rx) = watch::channel(false);
+        let exit_status = Arc::new(Mutex::new(None::<u32>));
+        let exit_status_clone = exit_status.clone();
 
         let task = tokio::spawn(async move {
             let mut channel = channel;
@@ -41,6 +45,11 @@ impl SshPtySession {
                             Some(russh::ChannelMsg::ExtendedData { data, .. }) => {
                                 if read_tx.send(data.to_vec()).await.is_err() {
                                     break;
+                                }
+                            }
+                            Some(russh::ChannelMsg::ExitStatus { exit_status }) => {
+                                if let Ok(mut es) = exit_status_clone.try_lock() {
+                                    *es = Some(exit_status);
                                 }
                             }
                             Some(russh::ChannelMsg::Eof) | None => {
@@ -66,6 +75,7 @@ impl SshPtySession {
             resize_tx,
             read_rx: Mutex::new(read_rx),
             close_tx,
+            exit_status,
             _task: task,
         }
     }
@@ -98,5 +108,9 @@ impl SshPtySession {
 
     pub fn is_alive(&self) -> bool {
         !self.close_tx.is_closed()
+    }
+
+    pub async fn exit_status(&self) -> Option<u32> {
+        *self.exit_status.lock().await
     }
 }

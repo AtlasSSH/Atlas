@@ -98,6 +98,13 @@ pub async fn get_settings(app: AppHandle) -> Result<AppSettings, IpcError> {
         settings.appearance.terminal_theme = val;
     }
 
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "shortcuts_reconnect_key").await {
+        settings.shortcuts.reconnect_key = val;
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "shortcuts_close_tab_key").await {
+        settings.shortcuts.close_tab_key = val;
+    }
+
     Ok(settings)
 }
 
@@ -133,6 +140,8 @@ pub async fn update_settings(app: AppHandle, settings: serde_json::Value) -> Res
         ("sftp_confirm_before_overwrite", if settings.sftp.confirm_before_overwrite { "true" } else { "false" }),
         ("appearance_theme", settings.appearance.theme.as_str()),
         ("appearance_terminal_theme", settings.appearance.terminal_theme.as_str()),
+        ("shortcuts_reconnect_key", settings.shortcuts.reconnect_key.as_str()),
+        ("shortcuts_close_tab_key", settings.shortcuts.close_tab_key.as_str()),
     ];
 
     for (key, value) in &pairs {
@@ -150,6 +159,7 @@ pub struct AppSettings {
     pub ssh: SshSettings,
     pub sftp: SftpSettings,
     pub appearance: AppearanceSettings,
+    pub shortcuts: ShortcutsSettings,
 }
 
 impl Default for AppSettings {
@@ -159,6 +169,7 @@ impl Default for AppSettings {
             ssh: SshSettings::default(),
             sftp: SftpSettings::default(),
             appearance: AppearanceSettings::default(),
+            shortcuts: ShortcutsSettings::default(),
         }
     }
 }
@@ -203,4 +214,19 @@ pub struct SftpSettings {
 pub struct AppearanceSettings {
     pub theme: String,
     pub terminal_theme: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ShortcutsSettings {
+    pub reconnect_key: String,
+    pub close_tab_key: String,
+}
+
+impl Default for ShortcutsSettings {
+    fn default() -> Self {
+        Self {
+            reconnect_key: "r".to_string(),
+            close_tab_key: "x".to_string(),
+        }
+    }
 }

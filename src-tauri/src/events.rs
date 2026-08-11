@@ -26,6 +26,7 @@ pub struct TerminalDataPayload {
 pub struct TerminalExitPayload {
     pub session_id: String,
     pub exit_code: i32,
+    pub exit_reason: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -80,10 +81,11 @@ pub fn emit_terminal_data(app: &AppHandle, session_id: Uuid, data: &[u8]) {
     let _ = app.emit(TERMINAL_DATA, payload);
 }
 
-pub fn emit_terminal_exit(app: &AppHandle, session_id: Uuid, exit_code: i32) {
+pub fn emit_terminal_exit(app: &AppHandle, session_id: Uuid, exit_code: i32, exit_reason: &str) {
     let payload = TerminalExitPayload {
         session_id: session_id.to_string(),
         exit_code,
+        exit_reason: exit_reason.to_string(),
     };
     let _ = app.emit(TERMINAL_EXIT, payload);
 }

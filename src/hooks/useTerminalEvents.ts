@@ -16,7 +16,6 @@ import { useTerminalStore } from '@/stores/terminalStore';
 export function useTerminalEvents() {
     const updateSessionState = useConnectionStore((s) => s.updateSessionState);
     const setSessionError = useConnectionStore((s) => s.setSessionError);
-    const removeSession = useConnectionStore((s) => s.removeSession);
     const appendData = useTerminalStore((s) => s.appendData);
     const setExited = useTerminalStore((s) => s.setExited);
     const setHostKeyRequest = useTerminalStore((s) => s.setHostKeyRequest);
@@ -38,8 +37,8 @@ export function useTerminalEvents() {
 
         unlisteners.push(
             listen<TerminalExitEvent>(EVENT_NAMES.TERMINAL_EXIT, (e) => {
-                setExited(e.payload.sessionId, e.payload.exitCode);
-                removeSession(e.payload.sessionId);
+                setExited(e.payload.sessionId, e.payload.exitCode, e.payload.exitReason);
+                updateSessionState(e.payload.sessionId, 'disconnected');
             }),
         );
 
@@ -96,7 +95,6 @@ export function useTerminalEvents() {
         setExited,
         updateSessionState,
         setSessionError,
-        removeSession,
         setHostKeyRequest,
         setHostKeyChangedRequest,
         setPassphraseRequest,

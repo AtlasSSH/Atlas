@@ -112,6 +112,10 @@ impl SessionManager {
     pub async fn remove_scrollback(&self, session_id: Uuid) {
         self.scrollback.lock().await.remove(&session_id);
     }
+
+    pub async fn clear_scrollback(&self, session_id: Uuid) {
+        self.scrollback.lock().await.insert(session_id, Vec::new());
+    }
 }
 
 pub struct AppState {
