@@ -162,6 +162,69 @@ pub fn emit_passphrase_required(
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct TransferProgressPayload {
+    pub transfer_id: String,
+    pub session_id: String,
+    pub transferred_bytes: u64,
+    pub total_bytes: Option<u64>,
+    pub speed_bps: Option<u64>,
+    pub eta_secs: Option<u64>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransferCompletePayload {
+    pub transfer_id: String,
+    pub session_id: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransferErrorPayload {
+    pub transfer_id: String,
+    pub session_id: String,
+    pub error: String,
+}
+
+pub fn emit_transfer_progress(
+    app: &AppHandle,
+    transfer_id: Uuid,
+    session_id: Uuid,
+    transferred_bytes: u64,
+    total_bytes: Option<u64>,
+    speed_bps: Option<u64>,
+    eta_secs: Option<u64>,
+) {
+    let payload = TransferProgressPayload {
+        transfer_id: transfer_id.to_string(),
+        session_id: session_id.to_string(),
+        transferred_bytes,
+        total_bytes,
+        speed_bps,
+        eta_secs,
+    };
+    let _ = app.emit(TRANSFER_PROGRESS, payload);
+}
+
+pub fn emit_transfer_complete(app: &AppHandle, transfer_id: Uuid, session_id: Uuid) {
+    let payload = TransferCompletePayload {
+        transfer_id: transfer_id.to_string(),
+        session_id: session_id.to_string(),
+    };
+    let _ = app.emit(TRANSFER_COMPLETE, payload);
+}
+
+pub fn emit_transfer_error(app: &AppHandle, transfer_id: Uuid, session_id: Uuid, error: &str) {
+    let payload = TransferErrorPayload {
+        transfer_id: transfer_id.to_string(),
+        session_id: session_id.to_string(),
+        error: error.to_string(),
+    };
+    let _ = app.emit(TRANSFER_ERROR, payload);
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ReconnectAttemptPayload {
     pub session_id: String,
     pub attempt: u32,
