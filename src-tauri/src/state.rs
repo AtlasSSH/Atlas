@@ -20,6 +20,7 @@ pub struct SessionInfo {
     pub terminal_type: String,
     pub hostname: Option<String>,
     pub username: Option<String>,
+    pub exited: bool,
 }
 
 const SCROLLBACK_MAX_BYTES: usize = 256 * 1024;
@@ -89,6 +90,20 @@ impl SessionManager {
 
     pub async fn remove_session_info(&self, session_id: Uuid) -> Option<SessionInfo> {
         self.sessions.lock().await.remove(&session_id)
+    }
+
+    pub async fn set_session_exited(&self, session_id: Uuid) {
+        let mut sessions = self.sessions.lock().await;
+        if let Some(info) = sessions.get_mut(&session_id) {
+            info.exited = true;
+        }
+    }
+
+    pub async fn set_session_active(&self, session_id: Uuid) {
+        let mut sessions = self.sessions.lock().await;
+        if let Some(info) = sessions.get_mut(&session_id) {
+            info.exited = false;
+        }
     }
 
     pub async fn list_sessions(&self) -> Vec<SessionInfo> {

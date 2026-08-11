@@ -142,4 +142,5 @@ export interface ActiveSessionInfo {
     terminalType: TerminalType;
     hostname: string | null;
     username: string | null;
+    exited: boolean;
 }

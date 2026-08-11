@@ -50,7 +50,12 @@ export function useSessionRestore() {
                         session.profileId,
                         session.profileName,
                     );
-                    updateSessionState(session.sessionId, 'connected');
+                    if (session.exited) {
+                        updateSessionState(session.sessionId, 'disconnected');
+                        useTerminalStore.getState().setExited(session.sessionId, -1, 'disconnected');
+                    } else {
+                        updateSessionState(session.sessionId, 'connected');
+                    }
                 }
 
                 restoreFromStorage(validSessionIds);
