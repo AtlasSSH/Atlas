@@ -14,6 +14,7 @@ import {
 import {
     ServerIcon,
     TerminalIcon,
+    FolderTreeIcon,
     UserIcon,
     PencilIcon,
     CopyIcon,
@@ -31,6 +32,7 @@ interface ConnectionTreeItemProps {
     focusedId: string | null;
     onConnect: (profile: ServerProfile) => void;
     onConnectAs: (profile: ServerProfile) => void;
+    onBrowseFiles: (profile: ServerProfile) => void;
     onEdit: (profile: ServerProfile) => void;
     onDuplicate: (profile: ServerProfile) => void;
     onDelete: (profile: ServerProfile) => void;
@@ -42,6 +44,7 @@ function ConnectionTreeItem({
     focusedId,
     onConnect,
     onConnectAs,
+    onBrowseFiles,
     onEdit,
     onDuplicate,
     onDelete,
@@ -122,6 +125,10 @@ function ConnectionTreeItem({
                         <ContextMenuItem onClick={() => onConnectAs(profile)}>
                             <UserIcon data-icon='inline-start' />
                             Connect as...
+                        </ContextMenuItem>
+                        <ContextMenuItem onClick={() => onBrowseFiles(profile)}>
+                            <FolderTreeIcon data-icon='inline-start' />
+                            Browse Files
                         </ContextMenuItem>
                     </ContextMenuGroup>
                     <ContextMenuSeparator />

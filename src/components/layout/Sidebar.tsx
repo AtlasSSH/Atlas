@@ -1,14 +1,15 @@
-import { useState } from 'react';
 import { ServerIcon, FolderTreeIcon } from 'lucide-react';
 import { SftpPanel } from '@/components/sftp/SftpPanel';
 import { ProfilesPanel } from '@/components/connections/ProfilesPanel';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useSidebarStore } from '@/stores/sidebarStore';
 
 export function Sidebar() {
-    const [activeTab, setActiveTab] = useState<'profiles' | 'sftp'>('profiles');
+    const activeTab = useSidebarStore((s) => s.activeTab);
+    const setActiveTab = useSidebarStore((s) => s.setActiveTab);
 
     return (
-        <div className='bg-sidebar text-sidebar-foreground flex h-full flex-col'>
+        <div className='bg-sidebar text-sidebar-foreground border-sidebar-border flex h-full border-r-2 flex-col'>
             <Tabs
                 value={activeTab}
                 onValueChange={(v) => setActiveTab(v as 'profiles' | 'sftp')}

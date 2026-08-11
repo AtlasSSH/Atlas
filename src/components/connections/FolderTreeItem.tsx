@@ -44,6 +44,7 @@ interface FolderTreeItemProps {
     onDeleteFolder: (folder: Folder) => void;
     onConnect: (profile: ServerProfile) => void;
     onConnectAs: (profile: ServerProfile) => void;
+    onBrowseFiles: (profile: ServerProfile) => void;
     onEdit: (profile: ServerProfile) => void;
     onDuplicate: (profile: ServerProfile) => void;
     onDelete: (profile: ServerProfile) => void;
@@ -60,6 +61,7 @@ function FolderTreeItem({
     onDeleteFolder,
     onConnect,
     onConnectAs,
+    onBrowseFiles,
     onEdit,
     onDuplicate,
     onDelete,
@@ -211,6 +213,7 @@ function FolderTreeItem({
                                     onDeleteFolder={onDeleteFolder}
                                     onConnect={onConnect}
                                     onConnectAs={onConnectAs}
+                                    onBrowseFiles={onBrowseFiles}
                                     onEdit={onEdit}
                                     onDuplicate={onDuplicate}
                                     onDelete={onDelete}
@@ -223,6 +226,7 @@ function FolderTreeItem({
                                     focusedId={focusedId}
                                     onConnect={onConnect}
                                     onConnectAs={onConnectAs}
+                                    onBrowseFiles={onBrowseFiles}
                                     onEdit={onEdit}
                                     onDuplicate={onDuplicate}
                                     onDelete={onDelete}
