@@ -35,7 +35,8 @@ import {
 } from '@/lib/ipc';
 import type { AuthType, Folder, KeyMetadata, ServerProfile } from '@/types/domain';
 import { flattenFolders } from '@/lib/tree';
-import { cn, extractErrorMessage } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import { extractErrorMessage } from '@/lib/errors';
 
 interface AddConnectionDialogProps {
     open: boolean;

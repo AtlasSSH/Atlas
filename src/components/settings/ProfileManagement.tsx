@@ -34,7 +34,7 @@ import {
     importProfiles,
 } from '@/lib/ipc';
 import type { ServerProfile, ExportResult, ImportResult } from '@/types/domain';
-import { extractErrorMessage } from '@/lib/utils';
+import { extractErrorMessage } from '@/lib/errors';
 
 export function ProfileManagement() {
     const [profiles, setProfiles] = useState<ServerProfile[]>([]);

@@ -11,7 +11,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { confirmKeyPassphrase } from '@/lib/ipc';
-import { extractErrorMessage } from '@/lib/utils';
+import { extractErrorMessage } from '@/lib/errors';
 
 interface PassphraseDialogProps {
     open: boolean;
