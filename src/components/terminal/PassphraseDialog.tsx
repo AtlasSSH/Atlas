@@ -71,23 +71,23 @@ export function PassphraseDialog() {
                 <DialogHeader>
                     <DialogTitle>Passphrase Required</DialogTitle>
                     <DialogDescription asChild>
-                        <div className="space-y-1">
+                        <div className='space-y-1'>
                             <p>
                                 A passphrase is required to decrypt the SSH
                                 private key.
                             </p>
-                            <p className="text-muted-foreground font-mono text-xs">
+                            <p className='text-muted-foreground font-mono text-xs'>
                                 {passphraseRequest?.keyPath}
                             </p>
                         </div>
                     </DialogDescription>
                 </DialogHeader>
-                <div className="space-y-4 py-2">
-                    <div className="space-y-2">
-                        <Label htmlFor="passphrase">Passphrase</Label>
+                <div className='space-y-4 py-2'>
+                    <div className='space-y-2'>
+                        <Label htmlFor='passphrase'>Passphrase</Label>
                         <Input
-                            id="passphrase"
-                            type="password"
+                            id='passphrase'
+                            type='password'
                             value={passphrase}
                             onChange={(e) => setPassphrase(e.target.value)}
                             onKeyDown={(e) => {
@@ -98,15 +98,15 @@ export function PassphraseDialog() {
                             autoFocus
                         />
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className='flex items-center gap-2'>
                         <Checkbox
-                            id="remember-passphrase"
+                            id='remember-passphrase'
                             checked={remember}
                             onCheckedChange={(v) => setRemember(v === true)}
                         />
                         <Label
-                            htmlFor="remember-passphrase"
-                            className="text-muted-foreground text-sm font-normal"
+                            htmlFor='remember-passphrase'
+                            className='text-muted-foreground text-sm font-normal'
                         >
                             Remember passphrase for this session
                         </Label>
@@ -114,7 +114,7 @@ export function PassphraseDialog() {
                 </div>
                 <DialogFooter>
                     <Button
-                        variant="ghost"
+                        variant='ghost'
                         disabled={loading}
                         onClick={() => void handleCancel()}
                     >

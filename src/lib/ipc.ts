@@ -21,8 +21,7 @@ import type { TerminalSearchResult } from '@/types/terminal';
 export const connectSsh = (
     profileId: string,
     password?: string,
-): Promise<string> =>
-    invoke<string>('connect_ssh', { profileId, password });
+): Promise<string> => invoke<string>('connect_ssh', { profileId, password });
 
 export const connectSshInline = (params: {
     hostname: string;
@@ -31,14 +30,15 @@ export const connectSshInline = (params: {
     authType: string;
     privateKeyPath: string | null;
     password?: string;
-}): Promise<string> => invoke<string>('connect_ssh_inline', {
-    hostname: params.hostname,
-    port: params.port,
-    username: params.username,
-    authType: params.authType,
-    privateKeyPath: params.privateKeyPath,
-    password: params.password,
-});
+}): Promise<string> =>
+    invoke<string>('connect_ssh_inline', {
+        hostname: params.hostname,
+        port: params.port,
+        username: params.username,
+        authType: params.authType,
+        privateKeyPath: params.privateKeyPath,
+        password: params.password,
+    });
 
 export const disconnectSession = (sessionId: string): Promise<void> =>
     invoke<void>('disconnect_session', { sessionId });
@@ -198,15 +198,13 @@ export const moveProfileToFolder = (
 export const moveFolder = (
     id: string,
     parentId: string | null,
-): Promise<void> =>
-    invoke<void>('move_folder', { id, parentId });
+): Promise<void> => invoke<void>('move_folder', { id, parentId });
 
 export const reorderFolder = (
     id: string,
     parentId: string | null,
     sortOrder: number,
-): Promise<void> =>
-    invoke<void>('reorder_folder', { id, parentId, sortOrder });
+): Promise<void> => invoke<void>('reorder_folder', { id, parentId, sortOrder });
 
 export const reorderProfile = (
     id: string,
@@ -297,7 +295,10 @@ export const getKeyMetadata = (keyPath: string): Promise<KeyMetadata> =>
 export const deleteManagedKey = (keyPath: string): Promise<void> =>
     invoke<void>('delete_managed_key', { keyPath });
 
-export const confirmKeyPassphrase = (keyPath: string, passphrase: string): Promise<KeyMetadata> =>
+export const confirmKeyPassphrase = (
+    keyPath: string,
+    passphrase: string,
+): Promise<KeyMetadata> =>
     invoke<KeyMetadata>('confirm_key_passphrase', { keyPath, passphrase });
 
 export const getKeyDirectory = (): Promise<string> =>

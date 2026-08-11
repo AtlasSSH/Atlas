@@ -38,45 +38,37 @@ export function useTerminalEvents() {
 
         unlisteners.push(
             listen<TerminalExitEvent>(EVENT_NAMES.TERMINAL_EXIT, (e) => {
-                setExited(e.payload.sessionId, e.payload.exitCode, e.payload.exitReason);
+                setExited(
+                    e.payload.sessionId,
+                    e.payload.exitCode,
+                    e.payload.exitReason,
+                );
                 updateSessionState(e.payload.sessionId, 'disconnected');
             }),
         );
 
         unlisteners.push(
-            listen<ConnectionStateEvent>(
-                EVENT_NAMES.CONNECTION_STATE,
-                (e) => {
-                    updateSessionState(e.payload.sessionId, e.payload.state);
-                },
-            ),
+            listen<ConnectionStateEvent>(EVENT_NAMES.CONNECTION_STATE, (e) => {
+                updateSessionState(e.payload.sessionId, e.payload.state);
+            }),
         );
 
         unlisteners.push(
-            listen<ConnectionErrorEvent>(
-                EVENT_NAMES.CONNECTION_ERROR,
-                (e) => {
-                    setSessionError(e.payload.sessionId, e.payload.error);
-                },
-            ),
+            listen<ConnectionErrorEvent>(EVENT_NAMES.CONNECTION_ERROR, (e) => {
+                setSessionError(e.payload.sessionId, e.payload.error);
+            }),
         );
 
         unlisteners.push(
-            listen<HostKeyRequiredEvent>(
-                EVENT_NAMES.HOST_KEY_REQUIRED,
-                (e) => {
-                    setHostKeyRequest(e.payload);
-                },
-            ),
+            listen<HostKeyRequiredEvent>(EVENT_NAMES.HOST_KEY_REQUIRED, (e) => {
+                setHostKeyRequest(e.payload);
+            }),
         );
 
         unlisteners.push(
-            listen<HostKeyChangedEvent>(
-                EVENT_NAMES.HOST_KEY_CHANGED,
-                (e) => {
-                    setHostKeyChangedRequest(e.payload);
-                },
-            ),
+            listen<HostKeyChangedEvent>(EVENT_NAMES.HOST_KEY_CHANGED, (e) => {
+                setHostKeyChangedRequest(e.payload);
+            }),
         );
 
         unlisteners.push(

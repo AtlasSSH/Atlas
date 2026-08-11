@@ -8,11 +8,7 @@ import {
     EmptyMedia,
     EmptyTitle,
 } from '@/components/ui/empty';
-import {
-    ArrowUpIcon,
-    FolderTreeIcon,
-    RefreshCwIcon,
-} from 'lucide-react';
+import { ArrowUpIcon, FolderTreeIcon, RefreshCwIcon } from 'lucide-react';
 import {
     Tooltip,
     TooltipTrigger,
@@ -49,11 +45,7 @@ export function SftpPanel() {
                     </TooltipTrigger>
                     <TooltipContent side='bottom'>Go Up</TooltipContent>
                 </Tooltip>
-                <Input
-                    readOnly
-                    value='/'
-                    className='h-7 text-xs'
-                />
+                <Input readOnly value='/' className='h-7 text-xs' />
             </div>
             <div className='flex-1 overflow-y-auto p-2'>
                 <Empty>

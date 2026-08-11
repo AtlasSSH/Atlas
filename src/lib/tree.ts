@@ -52,9 +52,7 @@ export function buildTree(
 }
 
 function sortNode(node: TreeNode) {
-    node.children.sort((a, b) =>
-        a.folder!.sortOrder - b.folder!.sortOrder,
-    );
+    node.children.sort((a, b) => a.folder!.sortOrder - b.folder!.sortOrder);
     node.profiles.sort((a, b) => a.sortOrder - b.sortOrder);
     for (const child of node.children) {
         sortNode(child);
@@ -75,9 +73,7 @@ export interface FlatFolderOption {
     depth: number;
 }
 
-export function flattenFolders(
-    folders: Folder[],
-): FlatFolderOption[] {
+export function flattenFolders(folders: Folder[]): FlatFolderOption[] {
     const folderMap = new Map<string, Folder[]>();
     for (const folder of folders) {
         const parentId = folder.parentId ?? '__root__';
@@ -90,9 +86,9 @@ export function flattenFolders(
 
     function walk(parentId: string | null, depth: number) {
         const key = parentId ?? '__root__';
-        const siblings = (folderMap.get(key) ?? []).slice().sort((a, b) =>
-            a.sortOrder - b.sortOrder
-        );
+        const siblings = (folderMap.get(key) ?? [])
+            .slice()
+            .sort((a, b) => a.sortOrder - b.sortOrder);
         for (const folder of siblings) {
             result.push({
                 id: folder.id,
@@ -139,8 +135,10 @@ export function getItems(node: TreeNode): TreeItemEntry[] {
         })),
     ];
     entries.sort((a, b) => {
-        const aOrder = a.kind === 'folder' ? a.folder.sortOrder : a.profile.sortOrder;
-        const bOrder = b.kind === 'folder' ? b.folder.sortOrder : b.profile.sortOrder;
+        const aOrder =
+            a.kind === 'folder' ? a.folder.sortOrder : a.profile.sortOrder;
+        const bOrder =
+            b.kind === 'folder' ? b.folder.sortOrder : b.profile.sortOrder;
         return aOrder - bOrder;
     });
     return entries;
@@ -188,10 +186,11 @@ export function filterTree(root: TreeNode, query: string): TreeNode {
     if (!q) return root;
 
     function walk(node: TreeNode): TreeNode {
-        const filteredProfiles = node.profiles.filter((p) =>
-            p.name.toLowerCase().includes(q) ||
-            p.hostname.toLowerCase().includes(q) ||
-            p.username.toLowerCase().includes(q)
+        const filteredProfiles = node.profiles.filter(
+            (p) =>
+                p.name.toLowerCase().includes(q) ||
+                p.hostname.toLowerCase().includes(q) ||
+                p.username.toLowerCase().includes(q),
         );
 
         const filteredChildren = node.children

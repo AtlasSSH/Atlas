@@ -39,7 +39,9 @@ export const dropIndicatorStore = {
 
 const emptyDropPos = null;
 
-export function useDropIndicatorFor(targetId: string): DropIndicator['position'] | null {
+export function useDropIndicatorFor(
+    targetId: string,
+): DropIndicator['position'] | null {
     const indicator = useSyncExternalStore(subscribe, getSnapshot);
     return indicator?.targetId === targetId ? indicator.position : emptyDropPos;
 }

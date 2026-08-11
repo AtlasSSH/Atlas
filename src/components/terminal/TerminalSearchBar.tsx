@@ -15,7 +15,10 @@ import {
 } from '@/components/ui/tooltip';
 
 interface TerminalSearchBarProps {
-    onSearch: (query: string, opts: { caseSensitive: boolean; regex: boolean }) => void;
+    onSearch: (
+        query: string,
+        opts: { caseSensitive: boolean; regex: boolean },
+    ) => void;
     onNext: () => void;
     onPrevious: () => void;
     onClose: () => void;
@@ -67,9 +70,9 @@ export function TerminalSearchBar({
     return (
         <div
             className={cn(
-                'absolute right-2 top-2 z-20 flex items-center gap-1',
+                'absolute top-2 right-2 z-20 flex items-center gap-1',
                 'bg-popover text-popover-foreground rounded-md p-1 shadow-lg',
-                'ring-1 ring-border',
+                'ring-border ring-1',
             )}
             onMouseDown={(e) => e.preventDefault()}
         >

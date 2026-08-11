@@ -144,8 +144,7 @@ export const useTabStore = create<TabStore>((set, get) => ({
             persistTabState({ ...state, ...newState });
             return newState;
         });
-        const { disconnect, removeSession } =
-            useConnectionStore.getState();
+        const { disconnect, removeSession } = useConnectionStore.getState();
         for (const sessionId of sessionIds) {
             void disconnect(sessionId).catch(() => {});
             removeSession(sessionId);
@@ -245,10 +244,11 @@ export const useTabStore = create<TabStore>((set, get) => ({
             return;
         }
 
-        const activeTabId = persisted.activeTabId &&
+        const activeTabId =
+            persisted.activeTabId &&
             tabs.some((t) => t.id === persisted.activeTabId)
-            ? persisted.activeTabId
-            : tabs[0].id;
+                ? persisted.activeTabId
+                : tabs[0].id;
 
         const activePaneByTab: Record<string, string> = {};
         for (const tab of tabs) {

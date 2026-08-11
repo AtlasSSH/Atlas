@@ -33,7 +33,12 @@ import {
     updateServerProfile,
     getFolders,
 } from '@/lib/ipc';
-import type { AuthType, Folder, KeyMetadata, ServerProfile } from '@/types/domain';
+import type {
+    AuthType,
+    Folder,
+    KeyMetadata,
+    ServerProfile,
+} from '@/types/domain';
 import { flattenFolders } from '@/lib/tree';
 import { cn } from '@/lib/utils';
 import { extractErrorMessage } from '@/lib/errors';
@@ -71,7 +76,9 @@ export function AddConnectionDialog({
     const [selectedKey, setSelectedKey] = useState<KeyMetadata | null>(
         editProfile?.privateKeyPath
             ? {
-                  filename: editProfile.privateKeyPath.split(/[/\\]/).pop() ?? editProfile.privateKeyPath,
+                  filename:
+                      editProfile.privateKeyPath.split(/[/\\]/).pop() ??
+                      editProfile.privateKeyPath,
                   managedPath: editProfile.privateKeyPath,
                   originalPath: null,
                   keyType: 'unknown',
@@ -102,7 +109,9 @@ export function AddConnectionDialog({
 
     useEffect(() => {
         if (open) {
-            getFolders().then(setFolders).catch(() => {});
+            getFolders()
+                .then(setFolders)
+                .catch(() => {});
             setSelectedFolderId(editProfile?.folderId ?? '');
         }
     }, [open, editProfile]);
@@ -135,7 +144,8 @@ export function AddConnectionDialog({
                 let credentialId = editProfile.credentialId;
 
                 if (authType === 'password' && password) {
-                    credentialId = editProfile.credentialId ?? `cred-${Date.now()}`;
+                    credentialId =
+                        editProfile.credentialId ?? `cred-${Date.now()}`;
                     await storeCredential(credentialId, password);
                 }
 
@@ -146,7 +156,8 @@ export function AddConnectionDialog({
                     port: portNum,
                     username: username.trim(),
                     authType,
-                    privateKeyPath: selectedKey?.managedPath ?? editProfile.privateKeyPath,
+                    privateKeyPath:
+                        selectedKey?.managedPath ?? editProfile.privateKeyPath,
                     credentialId,
                     folderId: selectedFolderId || null,
                     sortOrder: editProfile.sortOrder,
@@ -337,7 +348,8 @@ export function AddConnectionDialog({
                                     />
                                     {isEdit && (
                                         <FieldDescription>
-                                            Leave blank to keep existing password.
+                                            Leave blank to keep existing
+                                            password.
                                         </FieldDescription>
                                     )}
                                 </Field>
@@ -370,9 +382,7 @@ export function AddConnectionDialog({
                                     variant='ghost'
                                     size='sm'
                                     className='text-muted-foreground w-full justify-start'
-                                    onClick={() =>
-                                        setShowAdvanced((v) => !v)
-                                    }
+                                    onClick={() => setShowAdvanced((v) => !v)}
                                 >
                                     <ChevronDownIcon
                                         data-icon='inline-start'

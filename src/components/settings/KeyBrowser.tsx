@@ -46,7 +46,9 @@ export function KeyBrowser() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<KeyMetadata | null>(null);
-    const [passphraseKeyPath, setPassphraseKeyPath] = useState<string | null>(null);
+    const [passphraseKeyPath, setPassphraseKeyPath] = useState<string | null>(
+        null,
+    );
 
     const refresh = useCallback(async () => {
         setLoading(true);
@@ -148,7 +150,9 @@ export function KeyBrowser() {
                                     <RefreshCwIcon className='size-4' />
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent side='bottom'>Refresh</TooltipContent>
+                            <TooltipContent side='bottom'>
+                                Refresh
+                            </TooltipContent>
                         </Tooltip>
                         <Button size='sm' onClick={handleImport}>
                             <PlusIcon className='mr-1 size-4' />
@@ -249,7 +253,9 @@ export function KeyBrowser() {
                                             <Trash2Icon className='size-4' />
                                         </Button>
                                     </TooltipTrigger>
-                                    <TooltipContent side='top'>Delete Key</TooltipContent>
+                                    <TooltipContent side='top'>
+                                        Delete Key
+                                    </TooltipContent>
                                 </Tooltip>
                             </div>
                         ))}

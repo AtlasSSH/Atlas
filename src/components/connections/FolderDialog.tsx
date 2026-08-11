@@ -11,11 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Spinner } from '@/components/ui/spinner';
-import {
-    Field,
-    FieldGroup,
-    FieldLabel,
-} from '@/components/ui/field';
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { createFolder, updateFolder } from '@/lib/ipc';
 import type { Folder } from '@/types/domain';
 import { extractErrorMessage } from '@/lib/errors';
@@ -99,9 +95,7 @@ export function FolderDialog({
                 <form onSubmit={handleSubmit}>
                     <FieldGroup>
                         <Field>
-                            <FieldLabel htmlFor='folder-name'>
-                                Name
-                            </FieldLabel>
+                            <FieldLabel htmlFor='folder-name'>Name</FieldLabel>
                             <Input
                                 id='folder-name'
                                 value={name}

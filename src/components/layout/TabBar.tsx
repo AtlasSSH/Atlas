@@ -16,8 +16,8 @@ export function TabBar() {
 
     return (
         <Tabs value={activeTabId ?? undefined} onValueChange={switchTab}>
-            <div className='flex items-end gap-1 bg-muted pt-0'>
-                <TabsList className='bg-transparent p-0 h-9'>
+            <div className='bg-muted flex items-end gap-1 pt-0'>
+                <TabsList className='h-9 bg-transparent p-0'>
                     {tabs.length === 0 ? (
                         <div className='flex items-center gap-2 px-3'>
                             <TerminalIcon className='text-muted-foreground size-4' />
@@ -30,7 +30,7 @@ export function TabBar() {
                             <TabsTrigger
                                 key={tab.id}
                                 value={tab.id}
-                                className='group flex-none gap-2 h-full -mb-px rounded-t-xl rounded-b-none border-0 border-b-transparent bg-transparent pr-1 text-muted-foreground after:hidden data-active:bg-background data-active:border-b-background data-active:text-foreground dark:data-active:bg-background dark:data-active:border-b-background dark:data-active:text-foreground'
+                                className='group text-muted-foreground data-active:bg-background data-active:border-b-background data-active:text-foreground dark:data-active:bg-background dark:data-active:border-b-background dark:data-active:text-foreground -mb-px h-full flex-none gap-2 rounded-t-xl rounded-b-none border-0 border-b-transparent bg-transparent pr-1 after:hidden'
                             >
                                 <TerminalIcon className='size-3.5' />
                                 <span>{tab.name}</span>
@@ -54,7 +54,9 @@ export function TabBar() {
                                             </span>
                                         </Button>
                                     </TooltipTrigger>
-                                    <TooltipContent side='bottom'>Close Tab</TooltipContent>
+                                    <TooltipContent side='bottom'>
+                                        Close Tab
+                                    </TooltipContent>
                                 </Tooltip>
                             </TabsTrigger>
                         ))
