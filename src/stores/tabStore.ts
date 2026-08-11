@@ -38,6 +38,8 @@ interface TabStore {
     setActivePane: (paneId: string) => void;
     clearActivePane: (tabId: string) => void;
     getActiveTab: () => Tab | null;
+    restoreFromStorage: (validSessionIds: Set<string>) => void;
+    clearStored: () => void;
 }
 
 let tabCounter = 0;
@@ -45,6 +47,51 @@ let tabCounter = 0;
 function generateTabId(): string {
     tabCounter += 1;
     return `tab-${Date.now()}-${tabCounter}`;
+}
+
+const STORAGE_KEY = 'klyra-tabs';
+
+interface PersistedTabState {
+    tabs: Tab[];
+    activeTabId: string | null;
+    activePaneByTab: Record<string, string>;
+}
+
+function persistTabState(state: {
+    tabs: Tab[];
+    activeTabId: string | null;
+    activePaneByTab: Record<string, string>;
+}) {
+    const data: PersistedTabState = {
+        tabs: state.tabs,
+        activeTabId: state.activeTabId,
+        activePaneByTab: state.activePaneByTab,
+    };
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch {
+        // localStorage might be unavailable
+    }
+}
+
+function loadPersistedTabState(): PersistedTabState | null {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as PersistedTabState;
+        if (!Array.isArray(parsed.tabs)) return null;
+        return parsed;
+    } catch {
+        return null;
+    }
+}
+
+function clearPersistedTabState() {
+    try {
+        localStorage.removeItem(STORAGE_KEY);
+    } catch {
+        // ignore
+    }
 }
 
 export function findFirstLeafPaneId(pane: PaneNode | null): string | null {
@@ -70,10 +117,14 @@ export const useTabStore = create<TabStore>((set, get) => ({
 
     createTab: (name) => {
         const id = generateTabId();
-        set((state) => ({
-            tabs: [...state.tabs, { id, name, paneLayout: null }],
-            activeTabId: id,
-        }));
+        set((state) => {
+            const newState = {
+                tabs: [...state.tabs, { id, name, paneLayout: null }],
+                activeTabId: id,
+            };
+            persistTabState({ ...state, ...newState });
+            return newState;
+        });
         return id;
     },
 
@@ -88,7 +139,9 @@ export const useTabStore = create<TabStore>((set, get) => ({
                     : state.activeTabId;
             const activePaneByTab = { ...state.activePaneByTab };
             delete activePaneByTab[id];
-            return { tabs, activeTabId, activePaneByTab };
+            const newState = { tabs, activeTabId, activePaneByTab };
+            persistTabState({ ...state, ...newState });
+            return newState;
         });
         const { disconnect, removeSession } =
             useConnectionStore.getState();
@@ -98,40 +151,109 @@ export const useTabStore = create<TabStore>((set, get) => ({
         }
     },
 
-    switchTab: (id) => set({ activeTabId: id }),
+    switchTab: (id) => {
+        set((state) => {
+            const newState = { activeTabId: id };
+            persistTabState({ ...state, ...newState });
+            return newState;
+        });
+    },
 
     renameTab: (id, name) =>
-        set((state) => ({
-            tabs: state.tabs.map((t) => (t.id === id ? { ...t, name } : t)),
-        })),
+        set((state) => {
+            const tabs = state.tabs.map((t) =>
+                t.id === id ? { ...t, name } : t,
+            );
+            const newState = { tabs };
+            persistTabState({ ...state, ...newState });
+            return newState;
+        }),
 
     setPaneLayout: (tabId, layout) =>
-        set((state) => ({
-            tabs: state.tabs.map((t) =>
+        set((state) => {
+            const tabs = state.tabs.map((t) =>
                 t.id === tabId ? { ...t, paneLayout: layout } : t,
-            ),
-        })),
+            );
+            const newState = { tabs };
+            persistTabState({ ...state, ...newState });
+            return newState;
+        }),
 
     setActivePane: (paneId) =>
         set((state) => {
             if (!state.activeTabId) return {};
-            return {
-                activePaneByTab: {
-                    ...state.activePaneByTab,
-                    [state.activeTabId]: paneId,
-                },
+            const activePaneByTab = {
+                ...state.activePaneByTab,
+                [state.activeTabId]: paneId,
             };
+            persistTabState({ ...state, activePaneByTab });
+            return { activePaneByTab };
         }),
 
     clearActivePane: (tabId) =>
         set((state) => {
             const activePaneByTab = { ...state.activePaneByTab };
             delete activePaneByTab[tabId];
-            return { activePaneByTab };
+            const newState = { activePaneByTab };
+            persistTabState({ ...state, ...newState });
+            return newState;
         }),
 
     getActiveTab: () => {
         const { tabs, activeTabId } = get();
         return tabs.find((t) => t.id === activeTabId) ?? null;
+    },
+
+    restoreFromStorage: (validSessionIds) => {
+        const persisted = loadPersistedTabState();
+        if (!persisted) return;
+
+        function filterPanes(pane: PaneNode | null): PaneNode | null {
+            if (!pane) return null;
+            if (pane.type === 'leaf') {
+                if (validSessionIds.has(pane.sessionId)) return pane;
+                return null;
+            }
+            const children = pane.children
+                .map((child) => filterPanes(child))
+                .filter((child): child is PaneNode => child !== null);
+            if (children.length === 0) return null;
+            if (children.length === 1) return children[0];
+            return { ...pane, children };
+        }
+
+        const tabs = persisted.tabs
+            .map((tab) => {
+                const filteredLayout = filterPanes(tab.paneLayout);
+                return { ...tab, paneLayout: filteredLayout };
+            })
+            .filter((tab) => tab.paneLayout !== null);
+
+        if (tabs.length === 0) {
+            clearPersistedTabState();
+            set({ tabs: [], activeTabId: null, activePaneByTab: {} });
+            return;
+        }
+
+        const activeTabId = persisted.activeTabId &&
+            tabs.some((t) => t.id === persisted.activeTabId)
+            ? persisted.activeTabId
+            : tabs[0].id;
+
+        const activePaneByTab: Record<string, string> = {};
+        for (const tab of tabs) {
+            const paneId = persisted.activePaneByTab[tab.id];
+            if (paneId) {
+                activePaneByTab[tab.id] = paneId;
+            }
+        }
+
+        const newState = { tabs, activeTabId, activePaneByTab };
+        persistTabState(newState);
+        set(newState);
+    },
+
+    clearStored: () => {
+        clearPersistedTabState();
     },
 }));

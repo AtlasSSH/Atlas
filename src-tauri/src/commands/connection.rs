@@ -2,7 +2,7 @@ use crate::error::ipc::IpcError;
 use crate::application::connection_service::ConnectionService;
 use crate::application::profile_service::ProfileService;
 use crate::domain::connection::models::{AuthType, ServerProfile, ConnectionPrefs};
-use crate::state::AppState;
+use crate::state::{AppState, SessionInfo};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager};
 use uuid::Uuid;
@@ -165,4 +165,11 @@ pub async fn reconnect_session(
     .await?;
 
     Ok(())
+}
+
+#[tauri::command]
+pub async fn list_active_sessions(app: AppHandle) -> Result<Vec<SessionInfo>, IpcError> {
+    let session_manager = get_session_manager(&app)?;
+    let sessions = session_manager.list_sessions().await;
+    Ok(sessions)
 }

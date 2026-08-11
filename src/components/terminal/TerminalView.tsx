@@ -27,6 +27,8 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
     useEffect(() => {
         if (!containerRef.current) return;
 
+        lastDataRef.current = '';
+
         const term = new Terminal({
             fontFamily: 'Geist Mono Variable, JetBrains Mono, monospace',
             fontSize: 14,

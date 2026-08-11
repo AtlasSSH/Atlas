@@ -4,6 +4,7 @@
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
+@import 'allotment/dist/style.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -75,6 +76,8 @@
     --terminal-scrollbar-thumb-hover: rgba(0, 0, 0, 0.5);
     --terminal-scrollbar-track: transparent;
     --terminal-bg: var(--background);
+    --focus-border: var(--ring);
+    --separator-border: var(--border);
 }
 
 .dark {
@@ -140,6 +143,8 @@
     --terminal-scrollbar-thumb-hover: rgba(255, 255, 255, 0.4);
     --terminal-scrollbar-track: transparent;
     --terminal-bg: var(--background);
+    --focus-border: var(--ring);
+    --separator-border: var(--border);
 }
 
 @layer base {

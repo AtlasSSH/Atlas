@@ -134,3 +134,12 @@ export interface WslDistribution {
     state: number;
     version: number;
 }
+
+export interface ActiveSessionInfo {
+    sessionId: string;
+    profileId: string | null;
+    profileName: string | null;
+    terminalType: TerminalType;
+    hostname: string | null;
+    username: string | null;
+}

@@ -2,7 +2,6 @@ import { TerminalIcon } from 'lucide-react';
 import { useTabStore, type PaneNode, type PaneLeaf, type PaneSplit } from '@/stores/tabStore';
 import { TerminalView } from '@/components/terminal/TerminalView';
 import {
-    ResizableHandle,
     ResizablePanel,
     ResizablePanelGroup,
 } from '@/components/ui/resizable';
@@ -27,16 +26,13 @@ function PaneSplitView({ pane, onFocus, isActive }: { pane: PaneSplit; onFocus: 
             orientation={direction}
             className="h-full w-full"
         >
-            {pane.children.map((child, i) => (
-                <div key={child.id} className="contents">
-                    <ResizablePanel
-                        defaultSize={`${(100 / pane.children.length).toFixed(2)}%`}
-                        minSize="10%"
-                    >
-                        <PaneNodeView node={child} onFocus={onFocus} isActive={isActive} />
-                    </ResizablePanel>
-                    {i < pane.children.length - 1 && <ResizableHandle withHandle />}
-                </div>
+            {pane.children.map((child) => (
+                <ResizablePanel
+                    key={child.id}
+                    minSize={100}
+                >
+                    <PaneNodeView node={child} onFocus={onFocus} isActive={isActive} />
+                </ResizablePanel>
             ))}
         </ResizablePanelGroup>
     );
