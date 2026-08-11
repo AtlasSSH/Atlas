@@ -90,6 +90,7 @@ import { extractErrorMessage } from '@/lib/errors';
 import type { FileEntry, ColumnWidths, ServerProfile } from '@/types/domain';
 import { getServerProfile, updateServerProfile } from '@/lib/ipc';
 import { TransferPanel } from '@/components/sftp/TransferPanel';
+import { ResizeHandle } from '@/components/sftp/ResizeHandle';
 
 const EMPTY_PATHS: string[] = [];
 
@@ -655,33 +656,27 @@ export function SftpBrowser({ sessionId, profileId, compact = false }: SftpBrows
                                 <TableRow>
                                     <TableHead className="relative h-7 py-1 px-2">
                                         Name
-                                        <div
-                                            className="absolute top-0 h-full w-3 -right-1.5 cursor-col-resize"
-                                            onMouseDown={(e) => handleMouseDown('name', e)}
-                                            onDoubleClick={() => handleDoubleClick('name')}
-                                        >
-                                            <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-border/40 hover:bg-primary/60 hover:w-0.5" />
-                                        </div>
+                                        <ResizeHandle
+                                            columnKey="name"
+                                            onMouseDown={handleMouseDown}
+                                            onDoubleClick={handleDoubleClick}
+                                        />
                                     </TableHead>
                                     <TableHead className="relative h-7 py-1 px-2">
                                         Size
-                                        <div
-                                            className="absolute top-0 h-full w-3 -right-1.5 cursor-col-resize"
-                                            onMouseDown={(e) => handleMouseDown('size', e)}
-                                            onDoubleClick={() => handleDoubleClick('size')}
-                                        >
-                                            <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-border/40 hover:bg-primary/60 hover:w-0.5" />
-                                        </div>
+                                        <ResizeHandle
+                                            columnKey="size"
+                                            onMouseDown={handleMouseDown}
+                                            onDoubleClick={handleDoubleClick}
+                                        />
                                     </TableHead>
                                     <TableHead className="relative h-7 py-1 px-2">
                                         Modified
-                                        <div
-                                            className="absolute top-0 h-full w-3 -right-1.5 cursor-col-resize"
-                                            onMouseDown={(e) => handleMouseDown('modified', e)}
-                                            onDoubleClick={() => handleDoubleClick('modified')}
-                                        >
-                                            <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-border/40 hover:bg-primary/60 hover:w-0.5" />
-                                        </div>
+                                        <ResizeHandle
+                                            columnKey="modified"
+                                            onMouseDown={handleMouseDown}
+                                            onDoubleClick={handleDoubleClick}
+                                        />
                                     </TableHead>
                                     <TableHead className="h-7 py-1 px-2">Permissions</TableHead>
                                 </TableRow>
