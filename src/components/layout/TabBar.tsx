@@ -1,18 +1,17 @@
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { PlusIcon, TerminalIcon, XIcon } from 'lucide-react';
+import { TerminalIcon, XIcon } from 'lucide-react';
 import { useTabStore } from '@/stores/tabStore';
 
 export function TabBar() {
     const tabs = useTabStore((s) => s.tabs);
     const activeTabId = useTabStore((s) => s.activeTabId);
     const switchTab = useTabStore((s) => s.switchTab);
-    const createTab = useTabStore((s) => s.createTab);
     const closeTab = useTabStore((s) => s.closeTab);
 
     return (
         <Tabs value={activeTabId ?? undefined} onValueChange={switchTab}>
-            <div className='border-border flex items-center gap-1 border-b px-2 py-2'>
+            <div className='border-border flex items-center gap-1 border-b'>
                 <TabsList variant='line' className='bg-transparent'>
                     {tabs.length === 0 ? (
                         <div className='flex items-center gap-2 px-3'>
@@ -51,14 +50,6 @@ export function TabBar() {
                         ))
                     )}
                 </TabsList>
-                <Button
-                    variant='ghost'
-                    size='sm'
-                    className='h-8 px-2'
-                    onClick={() => createTab('Terminal')}
-                >
-                    <PlusIcon className='size-3.5' />
-                </Button>
             </div>
         </Tabs>
     );

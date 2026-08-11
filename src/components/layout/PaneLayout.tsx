@@ -8,18 +8,18 @@ import {
 } from '@/components/ui/resizable';
 import { cn } from '@/lib/utils';
 
-function PaneLeafView({ pane, onFocus }: { pane: PaneLeaf; onFocus: (paneId: string) => void }) {
+function PaneLeafView({ pane, onFocus, isActive }: { pane: PaneLeaf; onFocus: (paneId: string) => void; isActive: boolean }) {
     return (
         <div
             className="bg-background h-full overflow-hidden"
             onMouseDown={() => onFocus(pane.id)}
         >
-            <TerminalView sessionId={pane.sessionId} />
+            <TerminalView sessionId={pane.sessionId} isActive={isActive} />
         </div>
     );
 }
 
-function PaneSplitView({ pane, onFocus }: { pane: PaneSplit; onFocus: (paneId: string) => void }) {
+function PaneSplitView({ pane, onFocus, isActive }: { pane: PaneSplit; onFocus: (paneId: string) => void; isActive: boolean }) {
     const direction = pane.direction === 'horizontal' ? 'horizontal' : 'vertical';
 
     return (
@@ -33,7 +33,7 @@ function PaneSplitView({ pane, onFocus }: { pane: PaneSplit; onFocus: (paneId: s
                         defaultSize={`${(100 / pane.children.length).toFixed(2)}%`}
                         minSize="10%"
                     >
-                        <PaneNodeView node={child} onFocus={onFocus} />
+                        <PaneNodeView node={child} onFocus={onFocus} isActive={isActive} />
                     </ResizablePanel>
                     {i < pane.children.length - 1 && <ResizableHandle withHandle />}
                 </div>
@@ -42,20 +42,21 @@ function PaneSplitView({ pane, onFocus }: { pane: PaneSplit; onFocus: (paneId: s
     );
 }
 
-function PaneNodeView({ node, onFocus }: { node: PaneNode; onFocus: (paneId: string) => void }) {
+function PaneNodeView({ node, onFocus, isActive }: { node: PaneNode; onFocus: (paneId: string) => void; isActive: boolean }) {
     if (node.type === 'leaf') {
-        return <PaneLeafView pane={node as PaneLeaf} onFocus={onFocus} />;
+        return <PaneLeafView pane={node as PaneLeaf} onFocus={onFocus} isActive={isActive} />;
     }
-    return <PaneSplitView pane={node as PaneSplit} onFocus={onFocus} />;
+    return <PaneSplitView pane={node as PaneSplit} onFocus={onFocus} isActive={isActive} />;
 }
 
 export function PaneLayout() {
     const activeTabId = useTabStore((s) => s.activeTabId);
     const tabs = useTabStore((s) => s.tabs);
     const setActivePane = useTabStore((s) => s.setActivePane);
-    const activeTab = tabs.find((t) => t.id === activeTabId);
 
-    if (!activeTab || !activeTab.paneLayout) {
+    const tabsWithLayout = tabs.filter((t) => t.paneLayout);
+
+    if (tabsWithLayout.length === 0) {
         return (
             <div className={cn('bg-background flex flex-1 items-center justify-center')}>
                 <div className="flex flex-col items-center gap-3 text-center">
@@ -75,8 +76,19 @@ export function PaneLayout() {
     }
 
     return (
-        <div className="bg-background flex-1 overflow-hidden">
-            <PaneNodeView node={activeTab.paneLayout} onFocus={setActivePane} />
+        <div className="bg-background relative flex-1 overflow-hidden">
+            {tabsWithLayout.map((tab) => (
+                <div
+                    key={tab.id}
+                    className={cn('absolute inset-0', { hidden: tab.id !== activeTabId })}
+                >
+                    <PaneNodeView
+                        node={tab.paneLayout!}
+                        onFocus={setActivePane}
+                        isActive={tab.id === activeTabId}
+                    />
+                </div>
+            ))}
         </div>
     );
 }
