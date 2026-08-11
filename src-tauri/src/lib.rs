@@ -50,6 +50,7 @@ pub fn run() {
             commands::connection::disconnect_session,
             commands::connection::reconnect_session,
             commands::connection::list_active_sessions,
+            commands::connection::get_session_buffer,
             // Terminal
             commands::terminal::create_local_terminal,
             commands::terminal::create_wsl_terminal,

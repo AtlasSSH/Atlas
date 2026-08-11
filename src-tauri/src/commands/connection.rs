@@ -173,3 +173,12 @@ pub async fn list_active_sessions(app: AppHandle) -> Result<Vec<SessionInfo>, Ip
     let sessions = session_manager.list_sessions().await;
     Ok(sessions)
 }
+
+#[tauri::command]
+pub async fn get_session_buffer(app: AppHandle, session_id: String) -> Result<String, IpcError> {
+    let sid = Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", format!("Invalid session ID: {}", e)))?;
+    let session_manager = get_session_manager(&app)?;
+    let buffer = session_manager.get_scrollback(sid).await.unwrap_or_default();
+    Ok(String::from_utf8_lossy(&buffer).into_owned())
+}

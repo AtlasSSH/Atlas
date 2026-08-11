@@ -68,7 +68,7 @@ impl ConnectionService {
     }
 
     pub async fn open_terminal(
-        session_manager: &SessionManager,
+        session_manager: &Arc<SessionManager>,
         session_id: Uuid,
         app: &AppHandle,
         cols: u16,
@@ -87,10 +87,12 @@ impl ConnectionService {
 
         let app_handle = app.clone();
         let sid = session_id;
+        let sm = session_manager.clone();
         tokio::spawn(async move {
             loop {
                 match pty.read().await {
                     Ok(data) => {
+                        sm.append_scrollback(sid, &data).await;
                         events::emit_terminal_data(&app_handle, sid, &data);
                     }
                     Err(_) => {
@@ -120,6 +122,7 @@ impl ConnectionService {
         }
 
         session_manager.remove_session_info(session_id).await;
+        session_manager.remove_scrollback(session_id).await;
 
         events::emit_connection_state(app, session_id, "disconnected");
         tracing::info!("Session {} disconnected", session_id);

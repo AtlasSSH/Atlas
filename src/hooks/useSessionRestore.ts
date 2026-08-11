@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { listActiveSessions, disconnectSession } from '@/lib/ipc';
+import { listActiveSessions, disconnectSession, getSessionBuffer } from '@/lib/ipc';
 import { useConnectionStore } from '@/stores/connectionStore';
 import { useTabStore } from '@/stores/tabStore';
+import { useTerminalStore } from '@/stores/terminalStore';
 import type { PaneNode } from '@/stores/tabStore';
 
 function collectSessionIdsFromPanes(pane: PaneNode | null): Set<string> {
@@ -53,6 +54,18 @@ export function useSessionRestore() {
                 }
 
                 restoreFromStorage(validSessionIds);
+
+                const scrollbackPromises = sessions.map(async (session) => {
+                    try {
+                        const buffer = await getSessionBuffer(session.sessionId);
+                        if (buffer) {
+                            useTerminalStore.getState().appendData(session.sessionId, buffer);
+                        }
+                    } catch {
+                        // ignore buffer fetch errors
+                    }
+                });
+                await Promise.all(scrollbackPromises);
 
                 const tabState = useTabStore.getState();
                 const referencedSessionIds = new Set<string>();

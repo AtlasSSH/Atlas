@@ -53,6 +53,9 @@ export const reconnectSession = (
 export const listActiveSessions = (): Promise<ActiveSessionInfo[]> =>
     invoke<ActiveSessionInfo[]>('list_active_sessions');
 
+export const getSessionBuffer = (sessionId: string): Promise<string> =>
+    invoke<string>('get_session_buffer', { sessionId });
+
 export const createLocalTerminal = (shell: string | null): Promise<string> =>
     invoke<string>('create_local_terminal', { shell });
 
