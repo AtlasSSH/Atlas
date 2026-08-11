@@ -1,0 +1,189 @@
+use std::path::Path;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use russh_sftp::client::SftpSession;
+use tokio::io::AsyncWriteExt;
+
+use crate::domain::files::models::FileEntry;
+use crate::domain::files::provider::FileProvider;
+use crate::error::domain::DomainError;
+
+pub struct SftpFileProvider {
+    session: Arc<SftpSession>,
+}
+
+impl SftpFileProvider {
+    pub fn new(session: Arc<SftpSession>) -> Self {
+        Self { session }
+    }
+}
+
+fn entry_to_file_entry(entry: &russh_sftp::client::fs::DirEntry) -> FileEntry {
+    let name = entry.file_name();
+    let meta = entry.metadata();
+    let ft = entry.file_type();
+
+    FileEntry {
+        name: name.clone(),
+        path: entry.path(),
+        is_dir: ft.is_dir(),
+        size: meta.size,
+        modified: meta.modified().ok().map(chrono::DateTime::<chrono::Utc>::from),
+        permissions: meta.permissions.map(|p| format!("{:o}", p)),
+        is_hidden: name.starts_with('.'),
+        is_symlink: ft.is_symlink(),
+    }
+}
+
+fn meta_to_entry(path: &str, meta: &russh_sftp::client::fs::Metadata) -> FileEntry {
+    let name = Path::new(path)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(path)
+        .to_string();
+
+    let ft = meta.file_type();
+
+    FileEntry {
+        name,
+        path: path.to_string(),
+        is_dir: ft.is_dir(),
+        size: meta.size,
+        modified: meta.modified().ok().map(chrono::DateTime::<chrono::Utc>::from),
+        permissions: meta.permissions.map(|p| format!("{:o}", p)),
+        is_hidden: path.rsplit('/').next().map_or(false, |s| s.starts_with('.')),
+        is_symlink: ft.is_symlink(),
+    }
+}
+
+#[async_trait]
+impl FileProvider for SftpFileProvider {
+    async fn list_dir(&self, path: &str) -> Result<Vec<FileEntry>, DomainError> {
+        tracing::debug!(path = %path, "Listing SFTP directory");
+
+        let dir = self
+            .session
+            .read_dir(path)
+            .await
+            .map_err(|e| DomainError::Sftp(format!("list_dir failed: {}", e)))?;
+
+        let mut entries: Vec<FileEntry> = dir.map(|entry| entry_to_file_entry(&entry)).collect();
+
+        entries.sort_by(|a, b| {
+            a.is_dir
+                .cmp(&b.is_dir)
+                .reverse()
+                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        });
+
+        Ok(entries)
+    }
+
+    async fn stat(&self, path: &str) -> Result<FileEntry, DomainError> {
+        let meta = self
+            .session
+            .metadata(path)
+            .await
+            .map_err(|e| DomainError::Sftp(format!("stat failed: {}", e)))?;
+
+        Ok(meta_to_entry(path, &meta))
+    }
+
+    async fn mkdir(&self, path: &str) -> Result<(), DomainError> {
+        tracing::debug!(path = %path, "Creating SFTP directory");
+        self.session
+            .create_dir(path)
+            .await
+            .map_err(|e| DomainError::Sftp(format!("mkdir failed: {}", e)))
+    }
+
+    async fn remove_file(&self, path: &str) -> Result<(), DomainError> {
+        tracing::debug!(path = %path, "Removing SFTP file");
+        self.session
+            .remove_file(path)
+            .await
+            .map_err(|e| DomainError::Sftp(format!("remove_file failed: {}", e)))
+    }
+
+    async fn remove_dir(&self, path: &str) -> Result<(), DomainError> {
+        tracing::debug!(path = %path, "Removing SFTP directory");
+        self.session
+            .remove_dir(path)
+            .await
+            .map_err(|e| DomainError::Sftp(format!("remove_dir failed: {}", e)))
+    }
+
+    async fn rename(&self, from: &str, to: &str) -> Result<(), DomainError> {
+        tracing::debug!(from = %from, to = %to, "Renaming SFTP entry");
+        self.session
+            .rename(from, to)
+            .await
+            .map_err(|e| DomainError::Sftp(format!("rename failed: {}", e)))
+    }
+
+    async fn upload(
+        &self,
+        local_path: &str,
+        remote_path: &str,
+        progress: Box<dyn Fn(u64, u64) + Send + 'static>,
+    ) -> Result<(), DomainError> {
+        tracing::info!(local = %local_path, remote = %remote_path, "Uploading file");
+
+        let metadata = tokio::fs::metadata(local_path)
+            .await
+            .map_err(|e| DomainError::FileNotFound(format!("{}: {}", local_path, e)))?;
+
+        let total = metadata.len();
+        progress(0, total);
+
+        let data = tokio::fs::read(local_path)
+            .await
+            .map_err(|e| DomainError::Sftp(format!("failed to read local file: {}", e)))?;
+
+        self.session
+            .write(remote_path, &data)
+            .await
+            .map_err(|e| DomainError::Sftp(format!("upload failed: {}", e)))?;
+
+        progress(total, total);
+        tracing::info!(local = %local_path, remote = %remote_path, "Upload complete");
+        Ok(())
+    }
+
+    async fn download(
+        &self,
+        remote_path: &str,
+        local_path: &str,
+        progress: Box<dyn Fn(u64, u64) + Send + 'static>,
+    ) -> Result<(), DomainError> {
+        tracing::info!(remote = %remote_path, local = %local_path, "Downloading file");
+
+        let data = self
+            .session
+            .read(remote_path)
+            .await
+            .map_err(|e| DomainError::Sftp(format!("download failed: {}", e)))?;
+
+        let total = data.len() as u64;
+        progress(0, total);
+
+        if let Some(parent) = Path::new(local_path).parent() {
+            tokio::fs::create_dir_all(parent)
+                .await
+                .map_err(|e| DomainError::Sftp(format!("failed to create download dir: {}", e)))?;
+        }
+
+        let mut file = tokio::fs::File::create(local_path)
+            .await
+            .map_err(|e| DomainError::Sftp(format!("failed to create local file: {}", e)))?;
+
+        file.write_all(&data)
+            .await
+            .map_err(|e| DomainError::Sftp(format!("failed to write local file: {}", e)))?;
+
+        progress(total, total);
+        tracing::info!(remote = %remote_path, local = %local_path, "Download complete");
+        Ok(())
+    }
+}

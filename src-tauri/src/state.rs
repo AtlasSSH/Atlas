@@ -4,8 +4,12 @@ use sqlx::SqlitePool;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
+use russh_sftp::client::SftpSession;
+
 use crate::application::credential_service::CredentialService;
 use crate::domain::credentials::cache::SessionCredentialCache;
+use crate::domain::transfers::manager::TransferManager;
+use crate::error::domain::DomainError;
 use crate::infrastructure::ssh::auth::{PassphraseResolver, PassphraseResolverHandle};
 use crate::infrastructure::ssh::host_keys::{HostKeyResolver, HostKeyResolverHandle};
 use crate::infrastructure::ssh::client::SshClient;
@@ -29,6 +33,7 @@ pub struct SessionManager {
     pub ssh_clients: Mutex<HashMap<Uuid, SshClient>>,
     pub pty_sessions: Mutex<HashMap<Uuid, Arc<SshPtySession>>>,
     pub sessions: Mutex<HashMap<Uuid, SessionInfo>>,
+    pub sftp_sessions: Mutex<HashMap<Uuid, Arc<SftpSession>>>,
     pub scrollback: Mutex<HashMap<Uuid, Vec<u8>>>,
     pub host_key_resolver: HostKeyResolver,
     pub passphrase_resolver: PassphraseResolver,
@@ -41,6 +46,7 @@ impl SessionManager {
             ssh_clients: Mutex::new(HashMap::new()),
             pty_sessions: Mutex::new(HashMap::new()),
             sessions: Mutex::new(HashMap::new()),
+            sftp_sessions: Mutex::new(HashMap::new()),
             scrollback: Mutex::new(HashMap::new()),
             host_key_resolver: HostKeyResolver::new(),
             passphrase_resolver: PassphraseResolver::new(),
@@ -66,6 +72,24 @@ impl SessionManager {
 
     pub async fn remove_client(&self, session_id: Uuid) -> Option<SshClient> {
         self.ssh_clients.lock().await.remove(&session_id)
+    }
+
+    pub async fn open_sftp_for_session(&self, session_id: Uuid) -> Result<Arc<SftpSession>, DomainError> {
+        let clients = self.ssh_clients.lock().await;
+        let client = clients.get(&session_id)
+            .ok_or_else(|| DomainError::SessionNotFound(session_id.to_string()))?;
+        let sftp = client.open_sftp().await?;
+        drop(clients);
+        self.sftp_sessions.lock().await.insert(session_id, sftp.clone());
+        Ok(sftp)
+    }
+
+    pub async fn get_sftp_session(&self, session_id: Uuid) -> Option<Arc<SftpSession>> {
+        self.sftp_sessions.lock().await.get(&session_id).cloned()
+    }
+
+    pub async fn remove_sftp_session(&self, session_id: Uuid) {
+        self.sftp_sessions.lock().await.remove(&session_id);
     }
 
     pub async fn insert_pty(&self, session_id: Uuid, pty: Arc<SshPtySession>) {
@@ -137,6 +161,7 @@ pub struct AppState {
     pub db: Option<SqlitePool>,
     pub credential_service: CredentialService,
     pub session_manager: Arc<SessionManager>,
+    pub transfer_manager: std::sync::Mutex<Option<Arc<TransferManager>>>,
 }
 
 impl AppState {
@@ -145,6 +170,7 @@ impl AppState {
             db: None,
             credential_service: CredentialService::new(),
             session_manager: Arc::new(SessionManager::new()),
+            transfer_manager: std::sync::Mutex::new(None),
         }
     }
 
