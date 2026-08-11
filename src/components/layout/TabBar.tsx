@@ -1,18 +1,44 @@
-import { Button } from '@/components/ui/button';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { TerminalIcon, XIcon } from 'lucide-react';
-import { useTabStore } from '@/stores/tabStore';
 import {
-    Tooltip,
-    TooltipTrigger,
-    TooltipContent,
-} from '@/components/ui/tooltip';
+    DndContext,
+    PointerSensor,
+    KeyboardSensor,
+    useSensor,
+    useSensors,
+    closestCorners,
+    type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+    SortableContext,
+    horizontalListSortingStrategy,
+    sortableKeyboardCoordinates,
+} from '@dnd-kit/sortable';
+import { restrictToHorizontalAxis } from '@dnd-kit/modifiers';
+import { Tabs, TabsList } from '@/components/ui/tabs';
+import { TerminalIcon } from 'lucide-react';
+import { useTabStore } from '@/stores/tabStore';
+import { SortableTabTrigger } from '@/components/layout/SortableTabTrigger';
 
 export function TabBar() {
     const tabs = useTabStore((s) => s.tabs);
     const activeTabId = useTabStore((s) => s.activeTabId);
     const switchTab = useTabStore((s) => s.switchTab);
     const closeTab = useTabStore((s) => s.closeTab);
+    const reorderTabs = useTabStore((s) => s.reorderTabs);
+
+    const sensors = useSensors(
+        useSensor(PointerSensor, {
+            activationConstraint: { distance: 5 },
+        }),
+        useSensor(KeyboardSensor, {
+            coordinateGetter: sortableKeyboardCoordinates,
+        }),
+    );
+
+    function handleDragEnd(event: DragEndEvent) {
+        const { active, over } = event;
+        if (!over || active.id === over.id) return;
+        reorderTabs(active.id as string, over.id as string);
+    }
 
     return (
         <Tabs value={activeTabId ?? undefined} onValueChange={switchTab}>
@@ -26,45 +52,25 @@ export function TabBar() {
                             </span>
                         </div>
                     ) : (
-                        tabs.map((tab) => (
-                            <TabsTrigger
-                                key={tab.id}
-                                value={tab.id}
-                                className='group text-muted-foreground data-active:bg-background data-active:border-b-background data-active:text-foreground dark:data-active:bg-background dark:data-active:border-b-background dark:data-active:text-foreground -mb-px h-full flex-none gap-2 rounded-t-xl rounded-b-none border-0 border-b-transparent bg-transparent pr-1 after:hidden'
+                        <DndContext
+                            sensors={sensors}
+                            collisionDetection={closestCorners}
+                            modifiers={[restrictToHorizontalAxis]}
+                            onDragEnd={handleDragEnd}
+                        >
+                            <SortableContext
+                                items={tabs.map((t) => t.id)}
+                                strategy={horizontalListSortingStrategy}
                             >
-                                <TerminalIcon
-                                    className='size-3.5'
-                                    style={{
-                                        color: tab.iconColor ?? undefined,
-                                    }}
-                                />
-                                <span>{tab.name}</span>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <Button
-                                            asChild
-                                            variant='ghost'
-                                            size='icon-xs'
-                                            className='ml-1'
-                                        >
-                                            <span
-                                                role='button'
-                                                tabIndex={0}
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    closeTab(tab.id);
-                                                }}
-                                            >
-                                                <XIcon className='size-3' />
-                                            </span>
-                                        </Button>
-                                    </TooltipTrigger>
-                                    <TooltipContent side='bottom'>
-                                        Close Tab
-                                    </TooltipContent>
-                                </Tooltip>
-                            </TabsTrigger>
-                        ))
+                                {tabs.map((tab) => (
+                                    <SortableTabTrigger
+                                        key={tab.id}
+                                        tab={tab}
+                                        onClose={closeTab}
+                                    />
+                                ))}
+                            </SortableContext>
+                        </DndContext>
                     )}
                 </TabsList>
             </div>
