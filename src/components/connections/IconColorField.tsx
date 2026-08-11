@@ -35,7 +35,8 @@ export function IconColorField({ value, onChange }: IconColorFieldProps) {
         inputRef.current?.click();
     }, []);
 
-    const selectedClass = 'ring-2 ring-offset-2 ring-ring scale-110';
+    const selectedClass = 'ring-2 ring-black/20 dark:ring-white/20';
+    const selectedDefaultClass = 'ring-1 ring-black/20 dark:ring-white/20';
 
     return (
         <Field>
@@ -46,8 +47,8 @@ export function IconColorField({ value, onChange }: IconColorFieldProps) {
                     variant='ghost'
                     size='icon-xs'
                     className={cn(
-                        'text-muted-foreground size-6 rounded-full',
-                        value === null && selectedClass,
+                        'text-muted-foreground size-6 rounded-full border border-border',
+                        value === null && selectedDefaultClass,
                     )}
                     onClick={() => onChange(null)}
                     title='Default'
