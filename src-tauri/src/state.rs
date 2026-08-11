@@ -22,10 +22,13 @@ pub struct SessionInfo {
     pub username: Option<String>,
 }
 
+const SCROLLBACK_MAX_BYTES: usize = 256 * 1024;
+
 pub struct SessionManager {
     pub ssh_clients: Mutex<HashMap<Uuid, SshClient>>,
     pub pty_sessions: Mutex<HashMap<Uuid, Arc<SshPtySession>>>,
     pub sessions: Mutex<HashMap<Uuid, SessionInfo>>,
+    pub scrollback: Mutex<HashMap<Uuid, Vec<u8>>>,
     pub host_key_resolver: HostKeyResolver,
     pub passphrase_resolver: PassphraseResolver,
     pub credential_cache: SessionCredentialCache,
@@ -37,6 +40,7 @@ impl SessionManager {
             ssh_clients: Mutex::new(HashMap::new()),
             pty_sessions: Mutex::new(HashMap::new()),
             sessions: Mutex::new(HashMap::new()),
+            scrollback: Mutex::new(HashMap::new()),
             host_key_resolver: HostKeyResolver::new(),
             passphrase_resolver: PassphraseResolver::new(),
             credential_cache: SessionCredentialCache::new(),
@@ -89,6 +93,24 @@ impl SessionManager {
 
     pub async fn list_sessions(&self) -> Vec<SessionInfo> {
         self.sessions.lock().await.values().cloned().collect()
+    }
+
+    pub async fn append_scrollback(&self, session_id: Uuid, data: &[u8]) {
+        let mut buffers = self.scrollback.lock().await;
+        let buf = buffers.entry(session_id).or_default();
+        buf.extend_from_slice(data);
+        if buf.len() > SCROLLBACK_MAX_BYTES {
+            let trim = buf.len() - SCROLLBACK_MAX_BYTES;
+            buf.drain(..trim);
+        }
+    }
+
+    pub async fn get_scrollback(&self, session_id: Uuid) -> Option<Vec<u8>> {
+        self.scrollback.lock().await.get(&session_id).cloned()
+    }
+
+    pub async fn remove_scrollback(&self, session_id: Uuid) {
+        self.scrollback.lock().await.remove(&session_id);
     }
 }
 
