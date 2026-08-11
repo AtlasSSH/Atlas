@@ -32,25 +32,12 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
     const reconnect = useConnectionStore((s) => s.reconnect);
     const shortcuts = useSettingsStore((s) => s.settings.shortcuts);
 
-    const exitedRef = useRef(false);
-    const reconnectKeyRef = useRef(shortcuts.reconnectKey);
-    const closeTabKeyRef = useRef(shortcuts.closeTabKey);
-    const isSshRef = useRef(session?.terminalType === 'ssh');
-    const profileIdRef = useRef(session?.profileId ?? null);
-    const isReconnectingRef = useRef(false);
-
-    exitedRef.current = buffer?.exited ?? false;
-    reconnectKeyRef.current = shortcuts.reconnectKey;
-    closeTabKeyRef.current = shortcuts.closeTabKey;
-    isSshRef.current = session?.terminalType === 'ssh';
-    profileIdRef.current = session?.profileId ?? null;
-    isReconnectingRef.current = session?.state === 'reconnecting';
-
     const handleReconnect = useCallback(async () => {
         const term = termRef.current;
         if (!term) return;
-        const profileId = profileIdRef.current;
+        const profileId = session?.profileId ?? null;
         if (!profileId) return;
+        if (session?.state === 'reconnecting') return;
 
         resetSession(sessionId);
         term.reset();
@@ -62,7 +49,7 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         } catch {
             // Error is shown via overlay (session state becomes 'failed')
         }
-    }, [sessionId, reconnect, resetSession]);
+    }, [sessionId, reconnect, resetSession, session?.profileId, session?.state]);
 
     const handleCloseTab = useCallback(() => {
         const tab = useTabStore.getState().findTabBySessionId(sessionId);
@@ -113,30 +100,6 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         termRef.current = term;
         fitRef.current = fit;
         searchRef.current = search;
-
-        term.attachCustomKeyEventHandler((event) => {
-            if (event.type !== 'keydown') return true;
-            if (!exitedRef.current) return true;
-
-            const key = event.key.toLowerCase();
-
-            if (
-                key === reconnectKeyRef.current &&
-                isSshRef.current &&
-                profileIdRef.current &&
-                !isReconnectingRef.current
-            ) {
-                void handleReconnect();
-                return false;
-            }
-
-            if (key === closeTabKeyRef.current) {
-                handleCloseTab();
-                return false;
-            }
-
-            return false;
-        });
 
         const onDataDisposable = term.onData((data) => {
             void writeTerminal(sessionId, data);
@@ -219,6 +182,31 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
             lastDataRef.current = newData;
         }
     }, [buffer]);
+
+    // Global keyboard shortcuts for exited sessions (works without xterm focus)
+    useEffect(() => {
+        if (!buffer?.exited || !isActive) return;
+
+        const handler = (e: KeyboardEvent) => {
+            const key = e.key.toLowerCase();
+
+            if (
+                key === shortcuts.reconnectKey &&
+                session?.terminalType === 'ssh' &&
+                session?.profileId &&
+                session?.state !== 'reconnecting'
+            ) {
+                e.preventDefault();
+                void handleReconnect();
+            } else if (key === shortcuts.closeTabKey) {
+                e.preventDefault();
+                handleCloseTab();
+            }
+        };
+
+        window.addEventListener('keydown', handler);
+        return () => window.removeEventListener('keydown', handler);
+    }, [buffer?.exited, isActive, shortcuts.reconnectKey, shortcuts.closeTabKey, session?.terminalType, session?.profileId, session?.state, handleReconnect, handleCloseTab]);
 
     return (
         <div className="relative h-full w-full overflow-hidden">

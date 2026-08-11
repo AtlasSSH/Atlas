@@ -58,6 +58,7 @@ impl ConnectionService {
             terminal_type: "ssh".to_string(),
             hostname: Some(profile.hostname.clone()),
             username: Some(profile.username.clone()),
+            exited: false,
         };
         session_manager.insert_session_info(session_id, session_info).await;
 
@@ -109,6 +110,7 @@ impl ConnectionService {
                         if let Some(client) = sm.remove_client(sid).await {
                             let _ = client.disconnect().await;
                         }
+                        sm.set_session_exited(sid).await;
 
                         tracing::info!(
                             "Session {} ended: {} (exit code {})",
@@ -191,6 +193,7 @@ impl ConnectionService {
         })?;
 
         session_manager.insert_client(session_id, client).await;
+        session_manager.set_session_active(session_id).await;
         events::emit_connection_state(app, session_id, "connected");
 
         tracing::info!("Session {} reconnected", session_id);
