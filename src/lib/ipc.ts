@@ -97,6 +97,11 @@ export const listSftpDirectory = (
 ): Promise<FileEntry[]> =>
     invoke<FileEntry[]>('list_sftp_directory', { sessionId, path });
 
+export const getSftpHomeDirectory = (
+    sessionId: string,
+): Promise<string> =>
+    invoke<string>('get_sftp_home_directory', { sessionId });
+
 export const statRemoteFile = (
     sessionId: string,
     path: string,

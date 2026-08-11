@@ -34,6 +34,7 @@ pub struct SessionManager {
     pub pty_sessions: Mutex<HashMap<Uuid, Arc<SshPtySession>>>,
     pub sessions: Mutex<HashMap<Uuid, SessionInfo>>,
     pub sftp_sessions: Mutex<HashMap<Uuid, Arc<SftpSession>>>,
+    pub home_dirs: Mutex<HashMap<Uuid, String>>,
     pub scrollback: Mutex<HashMap<Uuid, Vec<u8>>>,
     pub host_key_resolver: HostKeyResolver,
     pub passphrase_resolver: PassphraseResolver,
@@ -47,6 +48,7 @@ impl SessionManager {
             pty_sessions: Mutex::new(HashMap::new()),
             sessions: Mutex::new(HashMap::new()),
             sftp_sessions: Mutex::new(HashMap::new()),
+            home_dirs: Mutex::new(HashMap::new()),
             scrollback: Mutex::new(HashMap::new()),
             host_key_resolver: HostKeyResolver::new(),
             passphrase_resolver: PassphraseResolver::new(),
@@ -90,6 +92,18 @@ impl SessionManager {
 
     pub async fn remove_sftp_session(&self, session_id: Uuid) {
         self.sftp_sessions.lock().await.remove(&session_id);
+    }
+
+    pub async fn get_cached_home_dir(&self, session_id: Uuid) -> Option<String> {
+        self.home_dirs.lock().await.get(&session_id).cloned()
+    }
+
+    pub async fn set_home_dir(&self, session_id: Uuid, path: String) {
+        self.home_dirs.lock().await.insert(session_id, path);
+    }
+
+    pub async fn remove_home_dir(&self, session_id: Uuid) {
+        self.home_dirs.lock().await.remove(&session_id);
     }
 
     pub async fn insert_pty(&self, session_id: Uuid, pty: Arc<SshPtySession>) {

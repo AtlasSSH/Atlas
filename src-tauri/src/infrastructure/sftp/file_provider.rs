@@ -122,6 +122,14 @@ impl FileProvider for SftpFileProvider {
             .map_err(|e| DomainError::Sftp(format!("rename failed: {}", e)))
     }
 
+    async fn canonicalize(&self, path: &str) -> Result<String, DomainError> {
+        tracing::debug!(path = %path, "Canonicalizing SFTP path");
+        self.session
+            .canonicalize(path)
+            .await
+            .map_err(|e| DomainError::Sftp(format!("canonicalize failed: {}", e)))
+    }
+
     async fn upload(
         &self,
         local_path: &str,

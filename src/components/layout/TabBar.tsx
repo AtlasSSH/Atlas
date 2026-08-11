@@ -1,10 +1,12 @@
 import {
     DndContext,
+    DragOverlay,
     PointerSensor,
     KeyboardSensor,
     useSensor,
     useSensors,
-    closestCorners,
+    closestCenter,
+    type DragStartEvent,
     type DragEndEvent,
 } from '@dnd-kit/core';
 import {
@@ -13,10 +15,14 @@ import {
     sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
 import { restrictToHorizontalAxis } from '@dnd-kit/modifiers';
+import { useState } from 'react';
 import { Tabs, TabsList } from '@/components/ui/tabs';
 import { TerminalIcon } from 'lucide-react';
 import { useTabStore } from '@/stores/tabStore';
-import { SortableTabTrigger } from '@/components/layout/SortableTabTrigger';
+import {
+    SortableTabTrigger,
+    TabTriggerContent,
+} from '@/components/layout/SortableTabTrigger';
 
 export function TabBar() {
     const tabs = useTabStore((s) => s.tabs);
@@ -24,6 +30,8 @@ export function TabBar() {
     const switchTab = useTabStore((s) => s.switchTab);
     const closeTab = useTabStore((s) => s.closeTab);
     const reorderTabs = useTabStore((s) => s.reorderTabs);
+    const [activeDragId, setActiveDragId] = useState<string | null>(null);
+    const activeDragTab = tabs.find((t) => t.id === activeDragId) ?? null;
 
     const sensors = useSensors(
         useSensor(PointerSensor, {
@@ -34,8 +42,13 @@ export function TabBar() {
         }),
     );
 
+    function handleDragStart(event: DragStartEvent) {
+        setActiveDragId(event.active.id as string);
+    }
+
     function handleDragEnd(event: DragEndEvent) {
         const { active, over } = event;
+        setActiveDragId(null);
         if (!over || active.id === over.id) return;
         reorderTabs(active.id as string, over.id as string);
     }
@@ -54,8 +67,9 @@ export function TabBar() {
                     ) : (
                         <DndContext
                             sensors={sensors}
-                            collisionDetection={closestCorners}
+                            collisionDetection={closestCenter}
                             modifiers={[restrictToHorizontalAxis]}
+                            onDragStart={handleDragStart}
                             onDragEnd={handleDragEnd}
                         >
                             <SortableContext
@@ -70,6 +84,14 @@ export function TabBar() {
                                     />
                                 ))}
                             </SortableContext>
+                            <DragOverlay dropAnimation={null}>
+                                {activeDragTab ? (
+                                    <TabTriggerContent
+                                        tab={activeDragTab}
+                                        onClose={closeTab}
+                                    />
+                                ) : null}
+                            </DragOverlay>
                         </DndContext>
                     )}
                 </TabsList>

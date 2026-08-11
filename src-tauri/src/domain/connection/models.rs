@@ -43,9 +43,18 @@ pub struct TerminalPrefs {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+pub struct ColumnWidths {
+    pub name: Option<u32>,
+    pub size: Option<u32>,
+    pub modified: Option<u32>,
+    pub permissions: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct SftpPrefs {
-    pub default_remote_path: Option<String>,
     pub show_hidden: Option<bool>,
+    pub column_widths: Option<ColumnWidths>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

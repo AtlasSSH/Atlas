@@ -48,7 +48,15 @@ export function SftpPanel() {
     }, [sshSessionId, activeTabId, tabs, sessions]);
 
     if (sshSessionId) {
-        return <SftpBrowser sessionId={sshSessionId} compact />;
+        const session = sessions[sshSessionId];
+        return (
+            <SftpBrowser
+                key={sshSessionId}
+                sessionId={sshSessionId}
+                profileId={session?.profileId ?? null}
+                compact
+            />
+        );
     }
 
     return (
