@@ -62,7 +62,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                 sessions[sessionId] = {
                     sessionId,
                     profileId,
-                    state: 'connecting',
+                    state: 'connected',
                     terminalType: 'ssh',
                     error: null,
                 };
