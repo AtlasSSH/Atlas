@@ -6,6 +6,7 @@ export interface TerminalDataEvent {
 export interface TerminalExitEvent {
     sessionId: string;
     exitCode: number;
+    exitReason: string;
 }
 
 export interface ConnectionStateEvent {

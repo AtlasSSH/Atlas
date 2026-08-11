@@ -13,27 +13,42 @@ import {
     FolderTreeIcon,
     RefreshCwIcon,
 } from 'lucide-react';
+import {
+    Tooltip,
+    TooltipTrigger,
+    TooltipContent,
+} from '@/components/ui/tooltip';
 
 export function SftpPanel() {
     return (
         <div className='bg-sidebar text-sidebar-foreground flex h-full flex-col'>
             <div className='flex items-center gap-1 px-2 py-1.5'>
-                <Button
-                    variant='ghost'
-                    size='icon'
-                    className='size-7'
-                    disabled
-                >
-                    <RefreshCwIcon data-icon />
-                </Button>
-                <Button
-                    variant='ghost'
-                    size='icon'
-                    className='size-7'
-                    disabled
-                >
-                    <ArrowUpIcon data-icon />
-                </Button>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            variant='ghost'
+                            size='icon'
+                            className='size-7'
+                            disabled
+                        >
+                            <RefreshCwIcon data-icon />
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side='bottom'>Refresh</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            variant='ghost'
+                            size='icon'
+                            className='size-7'
+                            disabled
+                        >
+                            <ArrowUpIcon data-icon />
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side='bottom'>Go Up</TooltipContent>
+                </Tooltip>
                 <Input
                     readOnly
                     value='/'

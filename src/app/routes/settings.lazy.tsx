@@ -10,8 +10,14 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { ArrowLeftIcon } from 'lucide-react';
+import {
+    Tooltip,
+    TooltipTrigger,
+    TooltipContent,
+} from '@/components/ui/tooltip';
 import { KeyBrowser } from '@/components/settings/KeyBrowser';
 import { ProfileManagement } from '@/components/settings/ProfileManagement';
+import { ShortcutsSettings } from '@/components/settings/ShortcutsSettings';
 
 export const Route = createLazyFileRoute('/settings')({
     component: SettingsPage,
@@ -21,11 +27,16 @@ function SettingsPage() {
     return (
         <div className='flex h-full flex-col'>
             <div className='border-border flex items-center gap-3 border-b px-4 py-3'>
-                <Button variant='ghost' size='icon' asChild>
-                    <Link to='/'>
-                        <ArrowLeftIcon className='size-4' />
-                    </Link>
-                </Button>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button variant='ghost' size='icon' asChild>
+                            <Link to='/'>
+                                <ArrowLeftIcon className='size-4' />
+                            </Link>
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side='bottom'>Back</TooltipContent>
+                </Tooltip>
                 <h1 className='text-lg font-semibold'>Settings</h1>
             </div>
             <div className='flex-1 overflow-auto p-4'>
@@ -36,6 +47,7 @@ function SettingsPage() {
                         <TabsTrigger value='sftp'>SFTP</TabsTrigger>
                         <TabsTrigger value='appearance'>Appearance</TabsTrigger>
                         <TabsTrigger value='profiles'>Profiles</TabsTrigger>
+                        <TabsTrigger value='shortcuts'>Shortcuts</TabsTrigger>
                         <TabsTrigger value='security'>Security</TabsTrigger>
                     </TabsList>
                     <TabsContent value='terminal'>
@@ -84,6 +96,9 @@ function SettingsPage() {
                     </TabsContent>
                     <TabsContent value='profiles'>
                         <ProfileManagement />
+                    </TabsContent>
+                    <TabsContent value='shortcuts'>
+                        <ShortcutsSettings />
                     </TabsContent>
                     <TabsContent value='security'>
                         <SettingsCard

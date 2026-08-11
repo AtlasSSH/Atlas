@@ -26,6 +26,11 @@ import type { TreeNode } from '@/lib/tree';
 import { countDescendants, getItems } from '@/lib/tree';
 import { useDropIndicatorFor } from '@/contexts/drop-indicator';
 import { cn } from '@/lib/utils';
+import {
+    Tooltip,
+    TooltipTrigger,
+    TooltipContent,
+} from '@/components/ui/tooltip';
 import { MemoizedConnectionTreeItem } from './ConnectionTreeItem';
 
 interface FolderTreeItemProps {
@@ -115,27 +120,36 @@ function FolderTreeItem({
                     <div className='bg-primary absolute -bottom-px left-0 right-0 h-0.5 rounded-full' />
                 )}
                 <ContextMenu>
-                    <ContextMenuTrigger asChild>
-                        <CollapsibleTrigger asChild>
-                            <Button
-                                variant='ghost'
-                                size='sm'
-                                className='h-auto w-full justify-start py-1.5 transition-colors hover:bg-accent hover:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground'
-                            >
-                                {expanded ? (
-                                    <FolderOpenIcon data-icon='inline-start' />
-                                ) : (
-                                    <FolderIcon data-icon='inline-start' />
-                                )}
-                                <span className='truncate text-sm leading-none font-medium'>
-                                    {folder.name}
-                                </span>
-                                <span className='text-muted-foreground text-xs leading-none'>
-                                    {count}
-                                </span>
-                            </Button>
-                        </CollapsibleTrigger>
-                    </ContextMenuTrigger>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <ContextMenuTrigger asChild>
+                                <CollapsibleTrigger asChild>
+                                    <Button
+                                        variant='ghost'
+                                        size='sm'
+                                        className='h-auto w-full justify-start py-1.5 transition-colors hover:bg-accent hover:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground'
+                                    >
+                                        {expanded ? (
+                                            <FolderOpenIcon data-icon='inline-start' />
+                                        ) : (
+                                            <FolderIcon data-icon='inline-start' />
+                                        )}
+                                        <span className='truncate text-sm leading-none font-medium'>
+                                            {folder.name}
+                                        </span>
+                                        <span className='text-muted-foreground text-xs leading-none'>
+                                            {count}
+                                        </span>
+                                    </Button>
+                                </CollapsibleTrigger>
+                            </ContextMenuTrigger>
+                        </TooltipTrigger>
+                    <TooltipContent side='right' sideOffset={8}>
+                        <div className='text-xs'>
+                            {folder.name} ({count} items)
+                        </div>
+                    </TooltipContent>
+                    </Tooltip>
                 <ContextMenuContent>
                     <ContextMenuGroup>
                         <ContextMenuItem

@@ -25,6 +25,11 @@ import {
     FolderIcon,
 } from 'lucide-react';
 import {
+    Tooltip,
+    TooltipTrigger,
+    TooltipContent,
+} from '@/components/ui/tooltip';
+import {
     listManagedKeys,
     importKey,
     deleteManagedKey,
@@ -132,14 +137,19 @@ export function KeyBrowser() {
                         </CardDescription>
                     </div>
                     <div className='flex gap-2'>
-                        <Button
-                            variant='outline'
-                            size='icon'
-                            onClick={refresh}
-                            disabled={loading}
-                        >
-                            <RefreshCwIcon className='size-4' />
-                        </Button>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    variant='outline'
+                                    size='icon'
+                                    onClick={refresh}
+                                    disabled={loading}
+                                >
+                                    <RefreshCwIcon className='size-4' />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side='bottom'>Refresh</TooltipContent>
+                        </Tooltip>
                         <Button size='sm' onClick={handleImport}>
                             <PlusIcon className='mr-1 size-4' />
                             Import Key
@@ -228,14 +238,19 @@ export function KeyBrowser() {
                                         )}
                                     </div>
                                 </div>
-                                <Button
-                                    variant='ghost'
-                                    size='icon'
-                                    className='text-destructive shrink-0'
-                                    onClick={() => setDeleteTarget(key)}
-                                >
-                                    <Trash2Icon className='size-4' />
-                                </Button>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button
+                                            variant='ghost'
+                                            size='icon'
+                                            className='text-destructive shrink-0'
+                                            onClick={() => setDeleteTarget(key)}
+                                        >
+                                            <Trash2Icon className='size-4' />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side='top'>Delete Key</TooltipContent>
+                                </Tooltip>
                             </div>
                         ))}
                     </div>

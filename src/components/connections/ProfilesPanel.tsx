@@ -17,6 +17,11 @@ import {
     FolderPlusIcon,
     SearchIcon,
 } from 'lucide-react';
+import {
+    Tooltip,
+    TooltipTrigger,
+    TooltipContent,
+} from '@/components/ui/tooltip';
 import { AddConnectionDialog } from '@/components/connections/AddConnectionDialog';
 import { ConnectAsDialog } from '@/components/connections/ConnectAsDialog';
 import { DeleteConfirmDialog } from '@/components/connections/DeleteConfirmDialog';
@@ -432,28 +437,38 @@ export function ProfilesPanel() {
                         className='h-7 pl-7 text-xs'
                     />
                 </div>
-                <Button
-                    variant='ghost'
-                    size='icon'
-                    className='size-7'
-                    onClick={() => setDialogOpen(true)}
-                >
-                    <PlusIcon data-icon />
-                </Button>
-                <Button
-                    variant='ghost'
-                    size='icon'
-                    className='size-7'
-                    onClick={() =>
-                        setFolderDialog({
-                            mode: 'create',
-                            folder: null,
-                            parentId: null,
-                        })
-                    }
-                >
-                    <FolderPlusIcon data-icon />
-                </Button>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            variant='ghost'
+                            size='icon'
+                            className='size-7'
+                            onClick={() => setDialogOpen(true)}
+                        >
+                            <PlusIcon data-icon />
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side='bottom'>New Connection</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            variant='ghost'
+                            size='icon'
+                            className='size-7'
+                            onClick={() =>
+                                setFolderDialog({
+                                    mode: 'create',
+                                    folder: null,
+                                    parentId: null,
+                                })
+                            }
+                        >
+                            <FolderPlusIcon data-icon />
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side='bottom'>New Folder</TooltipContent>
+                </Tooltip>
             </div>
             <div className='flex-1 overflow-y-auto'>
                 {loading ? (

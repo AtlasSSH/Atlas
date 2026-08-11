@@ -38,6 +38,7 @@ interface TabStore {
     setActivePane: (paneId: string) => void;
     clearActivePane: (tabId: string) => void;
     getActiveTab: () => Tab | null;
+    findTabBySessionId: (sessionId: string) => Tab | null;
     restoreFromStorage: (validSessionIds: Set<string>) => void;
     clearStored: () => void;
 }
@@ -202,6 +203,15 @@ export const useTabStore = create<TabStore>((set, get) => ({
     getActiveTab: () => {
         const { tabs, activeTabId } = get();
         return tabs.find((t) => t.id === activeTabId) ?? null;
+    },
+
+    findTabBySessionId: (sessionId) => {
+        const { tabs } = get();
+        for (const tab of tabs) {
+            const ids = collectSessionIds(tab.paneLayout);
+            if (ids.includes(sessionId)) return tab;
+        }
+        return null;
     },
 
     restoreFromStorage: (validSessionIds) => {

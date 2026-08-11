@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebglAddon } from '@xterm/addon-webgl';
@@ -6,7 +6,11 @@ import { SearchAddon } from '@xterm/addon-search';
 import '@xterm/xterm/css/xterm.css';
 import { writeTerminal, resizeTerminal } from '@/lib/ipc';
 import { useTerminalStore } from '@/stores/terminalStore';
+import { useConnectionStore } from '@/stores/connectionStore';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { useTabStore } from '@/stores/tabStore';
 import { getTerminalTheme } from '@/lib/terminal-themes';
+import { SessionExitOverlay } from '@/components/terminal/SessionExitOverlay';
 
 interface TerminalViewProps {
     sessionId: string;
@@ -23,6 +27,49 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
     isActiveRef.current = isActive;
 
     const buffer = useTerminalStore((s) => s.buffers[sessionId]);
+    const resetSession = useTerminalStore((s) => s.resetSession);
+    const session = useConnectionStore((s) => s.sessions[sessionId]);
+    const reconnect = useConnectionStore((s) => s.reconnect);
+    const shortcuts = useSettingsStore((s) => s.settings.shortcuts);
+
+    const exitedRef = useRef(false);
+    const reconnectKeyRef = useRef(shortcuts.reconnectKey);
+    const closeTabKeyRef = useRef(shortcuts.closeTabKey);
+    const isSshRef = useRef(session?.terminalType === 'ssh');
+    const profileIdRef = useRef(session?.profileId ?? null);
+    const isReconnectingRef = useRef(false);
+
+    exitedRef.current = buffer?.exited ?? false;
+    reconnectKeyRef.current = shortcuts.reconnectKey;
+    closeTabKeyRef.current = shortcuts.closeTabKey;
+    isSshRef.current = session?.terminalType === 'ssh';
+    profileIdRef.current = session?.profileId ?? null;
+    isReconnectingRef.current = session?.state === 'reconnecting';
+
+    const handleReconnect = useCallback(async () => {
+        const term = termRef.current;
+        if (!term) return;
+        const profileId = profileIdRef.current;
+        if (!profileId) return;
+
+        resetSession(sessionId);
+        term.reset();
+        lastDataRef.current = '';
+
+        try {
+            await reconnect(sessionId, profileId);
+            void resizeTerminal(sessionId, term.cols, term.rows);
+        } catch {
+            // Error is shown via overlay (session state becomes 'failed')
+        }
+    }, [sessionId, reconnect, resetSession]);
+
+    const handleCloseTab = useCallback(() => {
+        const tab = useTabStore.getState().findTabBySessionId(sessionId);
+        if (tab) {
+            useTabStore.getState().closeTab(tab.id);
+        }
+    }, [sessionId]);
 
     useEffect(() => {
         if (!containerRef.current) return;
@@ -67,6 +114,30 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         fitRef.current = fit;
         searchRef.current = search;
 
+        term.attachCustomKeyEventHandler((event) => {
+            if (event.type !== 'keydown') return true;
+            if (!exitedRef.current) return true;
+
+            const key = event.key.toLowerCase();
+
+            if (
+                key === reconnectKeyRef.current &&
+                isSshRef.current &&
+                profileIdRef.current &&
+                !isReconnectingRef.current
+            ) {
+                void handleReconnect();
+                return false;
+            }
+
+            if (key === closeTabKeyRef.current) {
+                handleCloseTab();
+                return false;
+            }
+
+            return false;
+        });
+
         const onDataDisposable = term.onData((data) => {
             void writeTerminal(sessionId, data);
         });
@@ -107,7 +178,7 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
             fitRef.current = null;
             searchRef.current = null;
         };
-    }, [sessionId]);
+    }, [sessionId, handleReconnect, handleCloseTab]);
 
     // Re-fit and focus when this terminal becomes active
     useEffect(() => {
@@ -149,18 +220,20 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         }
     }, [buffer]);
 
-    // Handle exit
-    useEffect(() => {
-        const term = termRef.current;
-        if (!term || !buffer?.exited) return;
-
-        term.write(`\r\n\x1b[90m[Process exited with code ${buffer.exitCode}]\x1b[0m\r\n`);
-    }, [buffer?.exited, buffer?.exitCode]);
-
     return (
-        <div
-            ref={containerRef}
-            className="h-full w-full overflow-hidden"
-        />
+        <div className="relative h-full w-full overflow-hidden">
+            <div ref={containerRef} className="h-full w-full overflow-hidden" />
+            {buffer?.exited && (
+                <SessionExitOverlay
+                    sessionId={sessionId}
+                    exitCode={buffer.exitCode ?? -1}
+                    exitReason={buffer.exitReason ?? 'exit'}
+                    reconnectKey={shortcuts.reconnectKey}
+                    closeTabKey={shortcuts.closeTabKey}
+                    onReconnect={handleReconnect}
+                    onCloseTab={handleCloseTab}
+                />
+            )}
+        </div>
     );
 }

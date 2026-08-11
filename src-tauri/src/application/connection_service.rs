@@ -96,7 +96,24 @@ impl ConnectionService {
                         events::emit_terminal_data(&app_handle, sid, &data);
                     }
                     Err(_) => {
-                        events::emit_terminal_exit(&app_handle, sid, 0);
+                        let exit_code = pty.exit_status().await;
+                        let (code, reason) = match exit_code {
+                            Some(code) => (code as i32, "exit"),
+                            None => (-1, "disconnected"),
+                        };
+
+                        events::emit_connection_state(&app_handle, sid, "disconnected");
+                        events::emit_terminal_exit(&app_handle, sid, code, reason);
+
+                        sm.remove_pty(sid).await;
+                        if let Some(client) = sm.remove_client(sid).await {
+                            let _ = client.disconnect().await;
+                        }
+
+                        tracing::info!(
+                            "Session {} ended: {} (exit code {})",
+                            sid, reason, code
+                        );
                         break;
                     }
                 }
@@ -146,6 +163,8 @@ impl ConnectionService {
         if let Some(client) = session_manager.remove_client(session_id).await {
             let _ = client.disconnect().await;
         }
+
+        session_manager.clear_scrollback(session_id).await;
 
         let host_key_handle = session_manager.host_key_handle();
         let passphrase_handle = session_manager.passphrase_handle();
