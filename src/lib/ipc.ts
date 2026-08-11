@@ -183,8 +183,11 @@ export const getFolders = (): Promise<Folder[]> =>
 export const createFolder = (input: CreateFolderInput): Promise<Folder> =>
     invoke<Folder>('create_folder', { ...input });
 
-export const updateFolder = (id: string, name: string): Promise<Folder> =>
-    invoke<Folder>('update_folder', { id, name });
+export const updateFolder = (
+    id: string,
+    name: string,
+    iconColor: string | null,
+): Promise<Folder> => invoke<Folder>('update_folder', { id, name, iconColor });
 
 export const deleteFolder = (id: string): Promise<void> =>
     invoke<void>('delete_folder', { id });

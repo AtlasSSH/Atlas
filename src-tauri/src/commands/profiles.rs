@@ -45,11 +45,12 @@ pub async fn create_server_profile(app: AppHandle, profile: CreateProfileInput) 
         startup_command: profile.startup_command,
         terminal_prefs: profile.terminal_prefs,
         sftp_prefs: profile.sftp_prefs,
-        connection_prefs: profile.connection_prefs,
-        created_at: now,
-        updated_at: now,
-    };
-    let pool = get_pool(&app)?;
+connection_prefs: profile.connection_prefs,
+            icon_color: profile.icon_color,
+            created_at: now,
+            updated_at: now,
+        };
+        let pool = get_pool(&app)?;
     ProfileService::create_profile(&pool, &new_profile).await.map_err(|e| IpcError::new("DB_ERROR", e.to_string()))
 }
 
@@ -172,6 +173,7 @@ pub async fn import_profiles(app: AppHandle) -> Result<serde_json::Value, IpcErr
             terminal_prefs: export.profile.terminal_prefs,
             sftp_prefs: export.profile.sftp_prefs,
             connection_prefs: export.profile.connection_prefs,
+            icon_color: export.profile.icon_color,
             created_at: Utc::now(),
             updated_at: Utc::now(),
         };

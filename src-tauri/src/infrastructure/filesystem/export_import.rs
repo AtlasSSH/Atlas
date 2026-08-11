@@ -86,8 +86,9 @@ fn export_single_profile(
             startup_command: profile.startup_command.clone(),
             terminal_prefs: profile.terminal_prefs.clone(),
             sftp_prefs: profile.sftp_prefs.clone(),
-            connection_prefs: profile.connection_prefs.clone(),
-        },
+connection_prefs: profile.connection_prefs.clone(),
+                icon_color: profile.icon_color.clone(),
+            },
     };
 
     let json = serde_json::to_string_pretty(&export).map_err(|e| e.to_string())?;

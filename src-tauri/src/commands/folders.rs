@@ -21,7 +21,7 @@ pub async fn get_folders(app: AppHandle) -> Result<Vec<Folder>, IpcError> {
 }
 
 #[tauri::command]
-pub async fn create_folder(app: AppHandle, name: String, parent_id: Option<String>) -> Result<Folder, IpcError> {
+pub async fn create_folder(app: AppHandle, name: String, parent_id: Option<String>, icon_color: Option<String>) -> Result<Folder, IpcError> {
     let parent_uuid = match parent_id {
         Some(ref id) if !id.is_empty() => {
             Some(Uuid::parse_str(id).map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?)
@@ -29,15 +29,15 @@ pub async fn create_folder(app: AppHandle, name: String, parent_id: Option<Strin
         _ => None,
     };
     let pool = get_pool(&app)?;
-    FolderService::create_folder(&pool, &name, parent_uuid)
+    FolderService::create_folder(&pool, &name, parent_uuid, icon_color.as_deref())
         .await
         .map_err(|e| IpcError::new("DB_ERROR", e.to_string()))
 }
 
 #[tauri::command]
-pub async fn update_folder(app: AppHandle, id: String, name: String) -> Result<Folder, IpcError> {
+pub async fn update_folder(app: AppHandle, id: String, name: String, icon_color: Option<String>) -> Result<Folder, IpcError> {
     let pool = get_pool(&app)?;
-    FolderService::update_folder(&pool, &id, &name)
+    FolderService::update_folder(&pool, &id, &name, icon_color.as_deref())
         .await
         .map_err(|e| IpcError::new("DB_ERROR", e.to_string()))
 }

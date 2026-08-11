@@ -9,7 +9,7 @@ pub struct ProfileService;
 impl ProfileService {
     pub async fn get_all_profiles(pool: &SqlitePool) -> Result<Vec<ServerProfile>, sqlx::Error> {
         let rows = sqlx::query_as::<_, ProfileRow>(
-            "SELECT id, name, hostname, port, username, auth_type, credential_id, private_key_path, folder_id, sort_order, startup_command, terminal_prefs, sftp_prefs, connection_prefs, created_at, updated_at FROM server_profiles ORDER BY sort_order, name"
+            "SELECT id, name, hostname, port, username, auth_type, credential_id, private_key_path, folder_id, sort_order, startup_command, icon_color, terminal_prefs, sftp_prefs, connection_prefs, created_at, updated_at FROM server_profiles ORDER BY sort_order, name"
         )
         .fetch_all(pool)
         .await?;
@@ -19,7 +19,7 @@ impl ProfileService {
     pub async fn get_profile(pool: &SqlitePool, id: &str) -> Result<ServerProfile, sqlx::Error> {
         let uuid = Uuid::parse_str(id).map_err(|_| sqlx::Error::RowNotFound)?;
         let row = sqlx::query_as::<_, ProfileRow>(
-            "SELECT id, name, hostname, port, username, auth_type, credential_id, private_key_path, folder_id, sort_order, startup_command, terminal_prefs, sftp_prefs, connection_prefs, created_at, updated_at FROM server_profiles WHERE id = ?"
+            "SELECT id, name, hostname, port, username, auth_type, credential_id, private_key_path, folder_id, sort_order, startup_command, icon_color, terminal_prefs, sftp_prefs, connection_prefs, created_at, updated_at FROM server_profiles WHERE id = ?"
         )
         .bind(uuid)
         .fetch_one(pool)
@@ -35,7 +35,7 @@ impl ProfileService {
         profile.updated_at = now;
 
         sqlx::query(
-            "INSERT INTO server_profiles (id, name, hostname, port, username, auth_type, credential_id, private_key_path, folder_id, sort_order, startup_command, terminal_prefs, sftp_prefs, connection_prefs, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO server_profiles (id, name, hostname, port, username, auth_type, credential_id, private_key_path, folder_id, sort_order, startup_command, icon_color, terminal_prefs, sftp_prefs, connection_prefs, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )
         .bind(profile.id)
         .bind(&profile.name)
@@ -48,6 +48,7 @@ impl ProfileService {
         .bind(profile.folder_id)
         .bind(profile.sort_order)
         .bind(&profile.startup_command)
+        .bind(&profile.icon_color)
         .bind(serde_json::to_string(&profile.terminal_prefs).unwrap_or_default())
         .bind(serde_json::to_string(&profile.sftp_prefs).unwrap_or_default())
         .bind(serde_json::to_string(&profile.connection_prefs).unwrap_or_default())
@@ -67,7 +68,7 @@ impl ProfileService {
         profile.updated_at = now;
 
         sqlx::query(
-            "UPDATE server_profiles SET name = ?, hostname = ?, port = ?, username = ?, auth_type = ?, credential_id = ?, private_key_path = ?, folder_id = ?, sort_order = ?, startup_command = ?, terminal_prefs = ?, sftp_prefs = ?, connection_prefs = ?, updated_at = ? WHERE id = ?"
+            "UPDATE server_profiles SET name = ?, hostname = ?, port = ?, username = ?, auth_type = ?, credential_id = ?, private_key_path = ?, folder_id = ?, sort_order = ?, startup_command = ?, icon_color = ?, terminal_prefs = ?, sftp_prefs = ?, connection_prefs = ?, updated_at = ? WHERE id = ?"
         )
         .bind(&profile.name)
         .bind(&profile.hostname)
@@ -79,6 +80,7 @@ impl ProfileService {
         .bind(profile.folder_id)
         .bind(profile.sort_order)
         .bind(&profile.startup_command)
+        .bind(&profile.icon_color)
         .bind(serde_json::to_string(&profile.terminal_prefs).unwrap_or_default())
         .bind(serde_json::to_string(&profile.sftp_prefs).unwrap_or_default())
         .bind(serde_json::to_string(&profile.connection_prefs).unwrap_or_default())
@@ -114,6 +116,7 @@ impl ProfileService {
             folder_id: original.folder_id,
             sort_order: original.sort_order,
             startup_command: original.startup_command.clone(),
+            icon_color: original.icon_color.clone(),
             terminal_prefs: original.terminal_prefs.clone(),
             sftp_prefs: original.sftp_prefs.clone(),
             connection_prefs: original.connection_prefs.clone(),
@@ -153,6 +156,7 @@ struct ProfileRow {
     folder_id: Option<Uuid>,
     sort_order: i32,
     startup_command: Option<String>,
+    icon_color: Option<String>,
     terminal_prefs: String,
     sftp_prefs: String,
     connection_prefs: String,
@@ -180,6 +184,7 @@ impl ProfileRow {
             folder_id: self.folder_id,
             sort_order: self.sort_order,
             startup_command: self.startup_command,
+            icon_color: self.icon_color,
             terminal_prefs: serde_json::from_str(&self.terminal_prefs).unwrap_or_default(),
             sftp_prefs: serde_json::from_str(&self.sftp_prefs).unwrap_or_default(),
             connection_prefs: serde_json::from_str(&self.connection_prefs).unwrap_or_default(),

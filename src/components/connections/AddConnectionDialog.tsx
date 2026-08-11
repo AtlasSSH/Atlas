@@ -26,6 +26,7 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { KeyPicker } from '@/components/settings/KeyPicker';
+import { IconColorField } from '@/components/connections/IconColorField';
 import { ChevronDownIcon, KeyIcon } from 'lucide-react';
 import {
     createServerProfile,
@@ -93,6 +94,9 @@ export function AddConnectionDialog({
     const [keyPickerOpen, setKeyPickerOpen] = useState(false);
     const [startupCommand, setStartupCommand] = useState(
         editProfile?.startupCommand ?? '',
+    );
+    const [color, setColor] = useState<string | null>(
+        editProfile?.iconColor ?? null,
     );
     const [showAdvanced, setShowAdvanced] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -162,6 +166,7 @@ export function AddConnectionDialog({
                     folderId: selectedFolderId || null,
                     sortOrder: editProfile.sortOrder,
                     startupCommand: startupCommand.trim() || null,
+                    iconColor: color,
                     terminalPrefs: editProfile.terminalPrefs,
                     sftpPrefs: editProfile.sftpPrefs,
                     connectionPrefs: editProfile.connectionPrefs,
@@ -189,6 +194,7 @@ export function AddConnectionDialog({
                     credentialId,
                     folderId: selectedFolderId || null,
                     startupCommand: startupCommand.trim() || null,
+                    iconColor: color,
                 });
 
                 onCreated();
@@ -260,6 +266,7 @@ export function AddConnectionDialog({
                                     </SelectContent>
                                 </Select>
                             </Field>
+                            <IconColorField value={color} onChange={setColor} />
                             <div className='grid grid-cols-3 gap-3'>
                                 <Field className='col-span-2'>
                                     <FieldLabel htmlFor='conn-host'>

@@ -32,7 +32,12 @@ export function TabBar() {
                                 value={tab.id}
                                 className='group text-muted-foreground data-active:bg-background data-active:border-b-background data-active:text-foreground dark:data-active:bg-background dark:data-active:border-b-background dark:data-active:text-foreground -mb-px h-full flex-none gap-2 rounded-t-xl rounded-b-none border-0 border-b-transparent bg-transparent pr-1 after:hidden'
                             >
-                                <TerminalIcon className='size-3.5' />
+                                <TerminalIcon
+                                    className='size-3.5'
+                                    style={{
+                                        color: tab.iconColor ?? undefined,
+                                    }}
+                                />
                                 <span>{tab.name}</span>
                                 <Tooltip>
                                     <TooltipTrigger asChild>

@@ -106,6 +106,7 @@ pub async fn connect_ssh_inline(
         terminal_prefs: Default::default(),
         sftp_prefs: Default::default(),
         connection_prefs: ConnectionPrefs::default(),
+        icon_color: None,
         created_at: now,
         updated_at: now,
     };

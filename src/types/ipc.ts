@@ -19,6 +19,7 @@ export interface CreateServerProfileInput {
     credentialId: string | null;
     folderId: string | null;
     startupCommand: string | null;
+    iconColor?: string | null;
     terminalPrefs?: string;
     sftpPrefs?: string;
     connectionPrefs?: string;
@@ -42,6 +43,7 @@ export interface UpdateServerProfileInput {
 export interface CreateFolderInput {
     name: string;
     parentId: string | null;
+    iconColor: string | null;
 }
 
 export interface AppSettings {
