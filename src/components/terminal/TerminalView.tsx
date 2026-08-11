@@ -6,6 +6,7 @@ import { SearchAddon } from '@xterm/addon-search';
 import '@xterm/xterm/css/xterm.css';
 import { writeTerminal, resizeTerminal } from '@/lib/ipc';
 import { useTerminalStore } from '@/stores/terminalStore';
+import { getTerminalTheme } from '@/lib/terminal-themes';
 
 interface TerminalViewProps {
     sessionId: string;
@@ -24,11 +25,12 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
         if (!containerRef.current) return;
 
         const term = new Terminal({
-            fontFamily: 'Geist Variable, JetBrains Mono, monospace',
+            fontFamily: 'Geist Mono Variable, JetBrains Mono, monospace',
             fontSize: 14,
             cursorBlink: true,
             scrollback: 10000,
             allowProposedApi: true,
+            theme: getTerminalTheme(),
         });
 
         const fit = new FitAddon();
@@ -80,6 +82,21 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
             searchRef.current = null;
         };
     }, [sessionId]);
+
+    // Update terminal theme when app theme changes
+    useEffect(() => {
+        const observer = new MutationObserver(() => {
+            const term = termRef.current;
+            if (term) {
+                term.options.theme = getTerminalTheme();
+            }
+        });
+        observer.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['class'],
+        });
+        return () => observer.disconnect();
+    }, []);
 
     // Write accumulated buffer data to terminal
     useEffect(() => {
