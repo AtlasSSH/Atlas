@@ -111,6 +111,7 @@ export function ProfilesPanel() {
     );
 
     const connect = useConnectionStore((s) => s.connect);
+    const addSession = useConnectionStore((s) => s.addSession);
     const createTab = useTabStore((s) => s.createTab);
     const setPaneLayout = useTabStore((s) => s.setPaneLayout);
 
@@ -144,7 +145,7 @@ export function ProfilesPanel() {
     const handleConnect = useCallback(async (profile: ServerProfile) => {
         setError(null);
         try {
-            const sessionId = await connect(profile.id);
+            const sessionId = await connect(profile.id, profile.name);
             const tabId = createTab(profile.name);
             setPaneLayout(tabId, {
                 type: 'leaf',
@@ -609,6 +610,7 @@ export function ProfilesPanel() {
                 }
                 profile={connectAsProfile}
                 onConnect={(sessionId) => {
+                    addSession(sessionId, 'ssh', connectAsProfile?.id ?? null, connectAsProfile?.name ?? null);
                     const tabId = createTab(connectAsProfile?.name ?? 'Terminal');
                     setPaneLayout(tabId, {
                         type: 'leaf',

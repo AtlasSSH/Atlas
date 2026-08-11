@@ -8,15 +8,18 @@ import {
 } from '@/components/ui/resizable';
 import { cn } from '@/lib/utils';
 
-function PaneLeafView({ pane }: { pane: PaneLeaf }) {
+function PaneLeafView({ pane, onFocus }: { pane: PaneLeaf; onFocus: (paneId: string) => void }) {
     return (
-        <div className="bg-background h-full overflow-hidden">
+        <div
+            className="bg-background h-full overflow-hidden"
+            onMouseDown={() => onFocus(pane.id)}
+        >
             <TerminalView sessionId={pane.sessionId} />
         </div>
     );
 }
 
-function PaneSplitView({ pane }: { pane: PaneSplit }) {
+function PaneSplitView({ pane, onFocus }: { pane: PaneSplit; onFocus: (paneId: string) => void }) {
     const direction = pane.direction === 'horizontal' ? 'horizontal' : 'vertical';
 
     return (
@@ -30,7 +33,7 @@ function PaneSplitView({ pane }: { pane: PaneSplit }) {
                         defaultSize={`${(100 / pane.children.length).toFixed(2)}%`}
                         minSize="10%"
                     >
-                        <PaneNodeView node={child} />
+                        <PaneNodeView node={child} onFocus={onFocus} />
                     </ResizablePanel>
                     {i < pane.children.length - 1 && <ResizableHandle withHandle />}
                 </div>
@@ -39,16 +42,17 @@ function PaneSplitView({ pane }: { pane: PaneSplit }) {
     );
 }
 
-function PaneNodeView({ node }: { node: PaneNode }) {
+function PaneNodeView({ node, onFocus }: { node: PaneNode; onFocus: (paneId: string) => void }) {
     if (node.type === 'leaf') {
-        return <PaneLeafView pane={node as PaneLeaf} />;
+        return <PaneLeafView pane={node as PaneLeaf} onFocus={onFocus} />;
     }
-    return <PaneSplitView pane={node as PaneSplit} />;
+    return <PaneSplitView pane={node as PaneSplit} onFocus={onFocus} />;
 }
 
 export function PaneLayout() {
     const activeTabId = useTabStore((s) => s.activeTabId);
     const tabs = useTabStore((s) => s.tabs);
+    const setActivePane = useTabStore((s) => s.setActivePane);
     const activeTab = tabs.find((t) => t.id === activeTabId);
 
     if (!activeTab || !activeTab.paneLayout) {
@@ -72,7 +76,7 @@ export function PaneLayout() {
 
     return (
         <div className="bg-background flex-1 overflow-hidden">
-            <PaneNodeView node={activeTab.paneLayout} />
+            <PaneNodeView node={activeTab.paneLayout} onFocus={setActivePane} />
         </div>
     );
 }

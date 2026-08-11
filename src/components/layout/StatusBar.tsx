@@ -9,6 +9,12 @@ import { SettingsIcon } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { ModeToggle } from '@/components/mode-toggle';
 import { useConnectionStore } from '@/stores/connectionStore';
+import {
+    useTabStore,
+    findFirstLeafPaneId,
+    type PaneNode,
+    type PaneLeaf,
+} from '@/stores/tabStore';
 import { cn } from '@/lib/utils';
 
 const stateColors: Record<string, string> = {
@@ -22,13 +28,42 @@ const stateColors: Record<string, string> = {
     host_key_verification: 'text-yellow-500',
 };
 
-export function StatusBar() {
-    const sessions = useConnectionStore((s) => s.sessions);
-    const sessionList = Object.values(sessions);
-    const activeSession = sessionList[0];
+function findLeafById(pane: PaneNode, paneId: string | undefined): PaneLeaf | null {
+    if (!paneId) return null;
+    if (pane.type === 'leaf') {
+        return pane.id === paneId ? pane : null;
+    }
+    for (const child of pane.children) {
+        const leaf = findLeafById(child, paneId);
+        if (leaf) return leaf;
+    }
+    return null;
+}
 
-    const stateLabel = activeSession
-        ? `${activeSession.terminalType.toUpperCase()} — ${activeSession.state}`
+export function StatusBar() {
+    const activeSessionId = useTabStore((s) => {
+        const tab = s.tabs.find((t) => t.id === s.activeTabId);
+        if (!tab?.paneLayout) return null;
+        const focusedPaneId = s.activePaneByTab[s.activeTabId ?? ''];
+        const focusedLeaf = findLeafById(tab.paneLayout, focusedPaneId);
+        if (focusedLeaf) return focusedLeaf.sessionId;
+        const firstLeafId = findFirstLeafPaneId(tab.paneLayout);
+        if (firstLeafId) {
+            const firstLeaf = findLeafById(tab.paneLayout, firstLeafId);
+            if (firstLeaf) return firstLeaf.sessionId;
+        }
+        return null;
+    });
+
+    const activeSession = useConnectionStore((s) =>
+        activeSessionId ? s.sessions[activeSessionId] ?? null : null,
+    );
+
+    const displayLabel = activeSession
+        ? (activeSession.profileName ?? activeSession.terminalType.toUpperCase())
+        : null;
+    const stateLabel = displayLabel
+        ? `${displayLabel} — ${activeSession!.state}`
         : 'No connection';
     const stateColor = activeSession
         ? (stateColors[activeSession.state] ?? 'text-muted-foreground')
