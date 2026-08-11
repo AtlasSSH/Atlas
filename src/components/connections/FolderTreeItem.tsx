@@ -81,9 +81,7 @@ function FolderTreeItem({
         data: { type: 'folder', folder },
     });
 
-    const {
-        setNodeRef: setDroppableRef,
-    } = useDroppable({
+    const { setNodeRef: setDroppableRef } = useDroppable({
         id: `folder:${folder.id}`,
         data: { type: 'folder', folder },
     });
@@ -98,10 +96,7 @@ function FolderTreeItem({
     };
 
     return (
-        <Collapsible
-            open={expanded}
-            onOpenChange={() => toggle(folder.id)}
-        >
+        <Collapsible open={expanded} onOpenChange={() => toggle(folder.id)}>
             <div
                 ref={setNodeRef}
                 style={style}
@@ -109,15 +104,15 @@ function FolderTreeItem({
                 {...listeners}
                 className={cn('relative cursor-grab', {
                     'bg-sidebar-accent rounded-md': dropPos === 'inside',
-                    'ring-2 ring-ring ring-offset-1': isFocused,
+                    'ring-ring ring-2 ring-offset-1': isFocused,
                     'opacity-50': isDragging,
                 })}
             >
                 {dropPos === 'before' && (
-                    <div className='bg-primary absolute -top-px left-0 right-0 h-0.5 rounded-full' />
+                    <div className='bg-primary absolute -top-px right-0 left-0 h-0.5 rounded-full' />
                 )}
                 {dropPos === 'after' && (
-                    <div className='bg-primary absolute -bottom-px left-0 right-0 h-0.5 rounded-full' />
+                    <div className='bg-primary absolute right-0 -bottom-px left-0 h-0.5 rounded-full' />
                 )}
                 <ContextMenu>
                     <Tooltip>
@@ -127,7 +122,7 @@ function FolderTreeItem({
                                     <Button
                                         variant='ghost'
                                         size='sm'
-                                        className='h-auto w-full justify-start py-1.5 transition-colors hover:bg-accent hover:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground'
+                                        className='hover:bg-accent hover:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground h-auto w-full justify-start py-1.5 transition-colors'
                                     >
                                         {expanded ? (
                                             <FolderOpenIcon data-icon='inline-start' />
@@ -144,41 +139,41 @@ function FolderTreeItem({
                                 </CollapsibleTrigger>
                             </ContextMenuTrigger>
                         </TooltipTrigger>
-                    <TooltipContent side='right' sideOffset={8}>
-                        <div className='text-xs'>
-                            {folder.name} ({count} items)
-                        </div>
-                    </TooltipContent>
+                        <TooltipContent side='right' sideOffset={8}>
+                            <div className='text-xs'>
+                                {folder.name} ({count} items)
+                            </div>
+                        </TooltipContent>
                     </Tooltip>
-                <ContextMenuContent>
-                    <ContextMenuGroup>
-                        <ContextMenuItem
-                            onClick={() => onNewSubfolder(folder.id)}
-                        >
-                            <FolderPlusIcon data-icon='inline-start' />
-                            New Subfolder
-                        </ContextMenuItem>
-                        <ContextMenuItem
-                            onClick={() => onRenameFolder(folder)}
-                        >
-                            <PencilIcon data-icon='inline-start' />
-                            Rename...
-                        </ContextMenuItem>
-                    </ContextMenuGroup>
-                    <ContextMenuSeparator />
-                    <ContextMenuGroup>
-                        <ContextMenuItem
-                            variant='destructive'
-                            onClick={() => onDeleteFolder(folder)}
-                        >
-                            <TrashIcon data-icon='inline-start' />
-                            Delete
-                        </ContextMenuItem>
-                    </ContextMenuGroup>
-                </ContextMenuContent>
-            </ContextMenu>
+                    <ContextMenuContent>
+                        <ContextMenuGroup>
+                            <ContextMenuItem
+                                onClick={() => onNewSubfolder(folder.id)}
+                            >
+                                <FolderPlusIcon data-icon='inline-start' />
+                                New Subfolder
+                            </ContextMenuItem>
+                            <ContextMenuItem
+                                onClick={() => onRenameFolder(folder)}
+                            >
+                                <PencilIcon data-icon='inline-start' />
+                                Rename...
+                            </ContextMenuItem>
+                        </ContextMenuGroup>
+                        <ContextMenuSeparator />
+                        <ContextMenuGroup>
+                            <ContextMenuItem
+                                variant='destructive'
+                                onClick={() => onDeleteFolder(folder)}
+                            >
+                                <TrashIcon data-icon='inline-start' />
+                                Delete
+                            </ContextMenuItem>
+                        </ContextMenuGroup>
+                    </ContextMenuContent>
+                </ContextMenu>
             </div>
-            <CollapsibleContent className='relative ml-4 border-l border-sidebar-border'>
+            <CollapsibleContent className='border-sidebar-border relative ml-4 border-l'>
                 <div className='flex flex-col gap-0.5 py-0.5'>
                     {items.length === 0 ? (
                         <div

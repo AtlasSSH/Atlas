@@ -31,7 +31,9 @@ export function KeyPicker({
     const [keys, setKeys] = useState<KeyMetadata[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [passphraseKeyPath, setPassphraseKeyPath] = useState<string | null>(null);
+    const [passphraseKeyPath, setPassphraseKeyPath] = useState<string | null>(
+        null,
+    );
 
     const refresh = useCallback(async () => {
         setLoading(true);
@@ -73,90 +75,90 @@ export function KeyPicker({
 
     return (
         <>
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className='max-w-lg'>
-                <DialogHeader>
-                    <DialogTitle>Select SSH Key</DialogTitle>
-                </DialogHeader>
-                {error && (
-                    <div className='bg-destructive/10 text-destructive rounded-md p-3 text-sm'>
-                        {error}
-                    </div>
-                )}
-                <ScrollArea className='border-border h-[300px] rounded-md border p-2'>
-                    {loading ? (
-                        <div className='text-muted-foreground p-4 text-sm'>
-                            Loading keys...
-                        </div>
-                    ) : keys.length === 0 ? (
-                        <div className='text-muted-foreground flex flex-col items-center gap-2 p-8'>
-                            <KeyIcon className='size-8 opacity-50' />
-                            <p className='text-sm'>No managed SSH keys.</p>
-                            <Button
-                                variant='outline'
-                                size='sm'
-                                onClick={handleImport}
-                            >
-                                <PlusIcon className='mr-1 size-4' />
-                                Import a key
-                            </Button>
-                        </div>
-                    ) : (
-                        <div className='space-y-1'>
-                            {keys.map((key) => (
-                                <button
-                                    key={key.managedPath}
-                                    onClick={() => handleSelect(key)}
-                                    className={`hover:bg-accent flex w-full items-center gap-3 rounded-md p-2 text-left transition-colors ${
-                                        selectedPath === key.managedPath
-                                            ? 'bg-accent'
-                                            : ''
-                                    }`}
-                                >
-                                    <KeyIcon className='text-muted-foreground size-4 shrink-0' />
-                                    <div className='min-w-0 flex-1'>
-                                        <div className='flex items-center gap-2'>
-                                            <span className='truncate text-sm font-medium'>
-                                                {key.filename}
-                                            </span>
-                                            <Badge
-                                                variant='secondary'
-                                                className='shrink-0'
-                                            >
-                                                {key.keyType}
-                                            </Badge>
-                                            {key.hasPassphrase && (
-                                                <Badge
-                                                    variant='outline'
-                                                    className='shrink-0'
-                                                >
-                                                    encrypted
-                                                </Badge>
-                                            )}
-                                        </div>
-                                        <div className='text-muted-foreground truncate font-mono text-xs'>
-                                            {key.fingerprint}
-                                        </div>
-                                    </div>
-                                </button>
-                            ))}
+            <Dialog open={open} onOpenChange={onOpenChange}>
+                <DialogContent className='max-w-lg'>
+                    <DialogHeader>
+                        <DialogTitle>Select SSH Key</DialogTitle>
+                    </DialogHeader>
+                    {error && (
+                        <div className='bg-destructive/10 text-destructive rounded-md p-3 text-sm'>
+                            {error}
                         </div>
                     )}
-                </ScrollArea>
-                <DialogFooter>
-                    <Button variant='outline' onClick={handleImport}>
-                        <PlusIcon className='mr-1 size-4' />
-                        Import Key
-                    </Button>
-                    <Button
-                        variant='outline'
-                        onClick={() => onOpenChange(false)}
-                    >
-                        Cancel
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                    <ScrollArea className='border-border h-[300px] rounded-md border p-2'>
+                        {loading ? (
+                            <div className='text-muted-foreground p-4 text-sm'>
+                                Loading keys...
+                            </div>
+                        ) : keys.length === 0 ? (
+                            <div className='text-muted-foreground flex flex-col items-center gap-2 p-8'>
+                                <KeyIcon className='size-8 opacity-50' />
+                                <p className='text-sm'>No managed SSH keys.</p>
+                                <Button
+                                    variant='outline'
+                                    size='sm'
+                                    onClick={handleImport}
+                                >
+                                    <PlusIcon className='mr-1 size-4' />
+                                    Import a key
+                                </Button>
+                            </div>
+                        ) : (
+                            <div className='space-y-1'>
+                                {keys.map((key) => (
+                                    <button
+                                        key={key.managedPath}
+                                        onClick={() => handleSelect(key)}
+                                        className={`hover:bg-accent flex w-full items-center gap-3 rounded-md p-2 text-left transition-colors ${
+                                            selectedPath === key.managedPath
+                                                ? 'bg-accent'
+                                                : ''
+                                        }`}
+                                    >
+                                        <KeyIcon className='text-muted-foreground size-4 shrink-0' />
+                                        <div className='min-w-0 flex-1'>
+                                            <div className='flex items-center gap-2'>
+                                                <span className='truncate text-sm font-medium'>
+                                                    {key.filename}
+                                                </span>
+                                                <Badge
+                                                    variant='secondary'
+                                                    className='shrink-0'
+                                                >
+                                                    {key.keyType}
+                                                </Badge>
+                                                {key.hasPassphrase && (
+                                                    <Badge
+                                                        variant='outline'
+                                                        className='shrink-0'
+                                                    >
+                                                        encrypted
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                            <div className='text-muted-foreground truncate font-mono text-xs'>
+                                                {key.fingerprint}
+                                            </div>
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </ScrollArea>
+                    <DialogFooter>
+                        <Button variant='outline' onClick={handleImport}>
+                            <PlusIcon className='mr-1 size-4' />
+                            Import Key
+                        </Button>
+                        <Button
+                            variant='outline'
+                            onClick={() => onOpenChange(false)}
+                        >
+                            Cancel
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
             <PassphraseDialog
                 open={passphraseKeyPath !== null}
                 onOpenChange={(open) => !open && setPassphraseKeyPath(null)}

@@ -28,7 +28,10 @@ const stateColors: Record<string, string> = {
     host_key_verification: 'text-yellow-500',
 };
 
-function findLeafById(pane: PaneNode, paneId: string | undefined): PaneLeaf | null {
+function findLeafById(
+    pane: PaneNode,
+    paneId: string | undefined,
+): PaneLeaf | null {
     if (!paneId) return null;
     if (pane.type === 'leaf') {
         return pane.id === paneId ? pane : null;
@@ -56,11 +59,12 @@ export function StatusBar() {
     });
 
     const activeSession = useConnectionStore((s) =>
-        activeSessionId ? s.sessions[activeSessionId] ?? null : null,
+        activeSessionId ? (s.sessions[activeSessionId] ?? null) : null,
     );
 
     const displayLabel = activeSession
-        ? (activeSession.profileName ?? activeSession.terminalType.toUpperCase())
+        ? (activeSession.profileName ??
+          activeSession.terminalType.toUpperCase())
         : null;
     const stateLabel = displayLabel
         ? `${displayLabel} — ${activeSession!.state}`
@@ -75,13 +79,11 @@ export function StatusBar() {
                 {stateLabel}
             </Badge>
             {activeSession?.error && (
-                <span className='text-red-500 truncate max-w-xs'>
+                <span className='max-w-xs truncate text-red-500'>
                     {activeSession.error}
                 </span>
             )}
-            <span className='text-muted-foreground'>
-                Klyra — Phase 5 SSH
-            </span>
+            <span className='text-muted-foreground'>Klyra — Phase 5 SSH</span>
             <div className='ml-auto flex items-center gap-1'>
                 <ModeToggle />
                 <Tooltip>

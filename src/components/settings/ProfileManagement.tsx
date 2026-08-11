@@ -169,7 +169,9 @@ export function ProfileManagement() {
                                     <RefreshCwIcon className='size-4' />
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent side='bottom'>Refresh</TooltipContent>
+                            <TooltipContent side='bottom'>
+                                Refresh
+                            </TooltipContent>
                         </Tooltip>
                         <Button
                             variant='outline'
@@ -269,7 +271,9 @@ export function ProfileManagement() {
                                                 <CopyIcon className='size-4' />
                                             </Button>
                                         </TooltipTrigger>
-                                        <TooltipContent side='top'>Duplicate</TooltipContent>
+                                        <TooltipContent side='top'>
+                                            Duplicate
+                                        </TooltipContent>
                                     </Tooltip>
                                     <Tooltip>
                                         <TooltipTrigger asChild>
@@ -277,12 +281,16 @@ export function ProfileManagement() {
                                                 variant='ghost'
                                                 size='icon'
                                                 className='text-destructive'
-                                                onClick={() => setDeleteTarget(profile)}
+                                                onClick={() =>
+                                                    setDeleteTarget(profile)
+                                                }
                                             >
                                                 <Trash2Icon className='size-4' />
                                             </Button>
                                         </TooltipTrigger>
-                                        <TooltipContent side='top'>Delete</TooltipContent>
+                                        <TooltipContent side='top'>
+                                            Delete
+                                        </TooltipContent>
                                     </Tooltip>
                                 </div>
                             </div>

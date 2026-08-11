@@ -59,7 +59,8 @@ export function PassphraseDialog({
                 <DialogHeader>
                     <DialogTitle>Passphrase Required</DialogTitle>
                     <DialogDescription>
-                        This SSH key is encrypted. Enter the passphrase to decrypt it.
+                        This SSH key is encrypted. Enter the passphrase to
+                        decrypt it.
                     </DialogDescription>
                 </DialogHeader>
                 {error && (
@@ -87,7 +88,10 @@ export function PassphraseDialog({
                         >
                             Cancel
                         </Button>
-                        <Button type='submit' disabled={submitting || !passphrase}>
+                        <Button
+                            type='submit'
+                            disabled={submitting || !passphrase}
+                        >
                             {submitting ? 'Decrypting...' : 'Decrypt'}
                         </Button>
                     </DialogFooter>

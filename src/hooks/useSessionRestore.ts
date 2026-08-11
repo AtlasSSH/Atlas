@@ -1,5 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { listActiveSessions, disconnectSession, getSessionBuffer } from '@/lib/ipc';
+import {
+    listActiveSessions,
+    disconnectSession,
+    getSessionBuffer,
+} from '@/lib/ipc';
 import { useConnectionStore } from '@/stores/connectionStore';
 import { useTabStore } from '@/stores/tabStore';
 import { useTerminalStore } from '@/stores/terminalStore';
@@ -52,7 +56,9 @@ export function useSessionRestore() {
                     );
                     if (session.exited) {
                         updateSessionState(session.sessionId, 'disconnected');
-                        useTerminalStore.getState().setExited(session.sessionId, -1, 'disconnected');
+                        useTerminalStore
+                            .getState()
+                            .setExited(session.sessionId, -1, 'disconnected');
                     } else {
                         updateSessionState(session.sessionId, 'connected');
                     }
@@ -62,9 +68,13 @@ export function useSessionRestore() {
 
                 const scrollbackPromises = sessions.map(async (session) => {
                     try {
-                        const buffer = await getSessionBuffer(session.sessionId);
+                        const buffer = await getSessionBuffer(
+                            session.sessionId,
+                        );
                         if (buffer) {
-                            useTerminalStore.getState().appendData(session.sessionId, buffer);
+                            useTerminalStore
+                                .getState()
+                                .appendData(session.sessionId, buffer);
                         }
                     } catch {
                         // ignore buffer fetch errors
@@ -75,22 +85,30 @@ export function useSessionRestore() {
                 const tabState = useTabStore.getState();
                 const referencedSessionIds = new Set<string>();
                 for (const tab of tabState.tabs) {
-                    for (const id of collectSessionIdsFromPanes(tab.paneLayout)) {
+                    for (const id of collectSessionIdsFromPanes(
+                        tab.paneLayout,
+                    )) {
                         referencedSessionIds.add(id);
                     }
                 }
 
                 for (const session of sessions) {
                     if (!referencedSessionIds.has(session.sessionId)) {
-                        void disconnectSession(session.sessionId).catch(() => {});
-                        useConnectionStore.getState().removeSession(session.sessionId);
+                        void disconnectSession(session.sessionId).catch(
+                            () => {},
+                        );
+                        useConnectionStore
+                            .getState()
+                            .removeSession(session.sessionId);
                     }
                 }
             } catch (e) {
-                console.error('[useSessionRestore] Failed to restore sessions:', e);
+                console.error(
+                    '[useSessionRestore] Failed to restore sessions:',
+                    e,
+                );
                 clearStored();
             }
         })();
     }, [addSession, updateSessionState, restoreFromStorage, clearStored]);
 }
-

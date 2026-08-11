@@ -7,9 +7,17 @@ import type {
 
 interface ConnectionStore {
     sessions: Record<string, SessionMeta>;
-    connect: (profileId: string, profileName: string | null, password?: string) => Promise<string>;
+    connect: (
+        profileId: string,
+        profileName: string | null,
+        password?: string,
+    ) => Promise<string>;
     disconnect: (sessionId: string) => Promise<void>;
-    reconnect: (sessionId: string, profileId: string, password?: string) => Promise<void>;
+    reconnect: (
+        sessionId: string,
+        profileId: string,
+        password?: string,
+    ) => Promise<void>;
     createLocalTerminal: (shell: string | null) => Promise<string>;
     createWslTerminal: (distribution: string | null) => Promise<string>;
     updateSessionState: (sessionId: string, state: ConnectionState) => void;

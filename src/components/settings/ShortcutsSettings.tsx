@@ -28,7 +28,7 @@ export function ShortcutsSettings() {
     );
 
     return (
-        <Card className="max-w-2xl">
+        <Card className='max-w-2xl'>
             <CardHeader>
                 <CardTitle>Shortcuts</CardTitle>
                 <CardDescription>
@@ -38,70 +38,61 @@ export function ShortcutsSettings() {
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                <Separator className="mb-4" />
-                <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-4">
-                        <div className="flex flex-col gap-1">
-                            <Label htmlFor="reconnect-key">Reconnect key</Label>
-                            <p className="text-muted-foreground text-xs">
+                <Separator className='mb-4' />
+                <div className='space-y-4'>
+                    <div className='flex items-center justify-between gap-4'>
+                        <div className='flex flex-col gap-1'>
+                            <Label htmlFor='reconnect-key'>Reconnect key</Label>
+                            <p className='text-muted-foreground text-xs'>
                                 Press this key to reconnect an exited SSH
                                 session.
                             </p>
                         </div>
                         <Input
-                            id="reconnect-key"
-                            className="w-16 text-center font-mono uppercase"
+                            id='reconnect-key'
+                            className='w-16 text-center font-mono uppercase'
                             maxLength={1}
                             value={shortcuts.reconnectKey}
                             onChange={(e) =>
-                                handleKeyChange(
-                                    'reconnectKey',
-                                    e.target.value,
-                                )
+                                handleKeyChange('reconnectKey', e.target.value)
                             }
                         />
                     </div>
                     <Separator />
-                    <div className="flex items-center justify-between gap-4">
-                        <div className="flex flex-col gap-1">
-                            <Label htmlFor="close-tab-key">Close tab key</Label>
-                            <p className="text-muted-foreground text-xs">
+                    <div className='flex items-center justify-between gap-4'>
+                        <div className='flex flex-col gap-1'>
+                            <Label htmlFor='close-tab-key'>Close tab key</Label>
+                            <p className='text-muted-foreground text-xs'>
                                 Press this key to close the current tab when a
                                 session has ended.
                             </p>
                         </div>
                         <Input
-                            id="close-tab-key"
-                            className="w-16 text-center font-mono uppercase"
+                            id='close-tab-key'
+                            className='w-16 text-center font-mono uppercase'
                             maxLength={1}
                             value={shortcuts.closeTabKey}
                             onChange={(e) =>
-                                handleKeyChange(
-                                    'closeTabKey',
-                                    e.target.value,
-                                )
+                                handleKeyChange('closeTabKey', e.target.value)
                             }
                         />
                     </div>
                     <Separator />
-                    <div className="flex items-center justify-between gap-4">
-                        <div className="flex flex-col gap-1">
-                            <Label htmlFor="search-key">Search key</Label>
-                            <p className="text-muted-foreground text-xs">
+                    <div className='flex items-center justify-between gap-4'>
+                        <div className='flex flex-col gap-1'>
+                            <Label htmlFor='search-key'>Search key</Label>
+                            <p className='text-muted-foreground text-xs'>
                                 Press Ctrl+Shift+this key to search in the
                                 terminal.
                             </p>
                         </div>
                         <Input
-                            id="search-key"
-                            className="w-16 text-center font-mono uppercase"
+                            id='search-key'
+                            className='w-16 text-center font-mono uppercase'
                             maxLength={1}
                             value={shortcuts.searchKey}
                             onChange={(e) =>
-                                handleKeyChange(
-                                    'searchKey',
-                                    e.target.value,
-                                )
+                                handleKeyChange('searchKey', e.target.value)
                             }
                         />
                     </div>

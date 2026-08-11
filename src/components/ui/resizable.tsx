@@ -25,10 +25,7 @@ function ResizablePanelGroup({
 
 const ResizablePanel = Allotment.Pane;
 
-function ResizableHandle(_props: {
-    withHandle?: boolean;
-    className?: string;
-}) {
+function ResizableHandle(_props: { withHandle?: boolean; className?: string }) {
     return null;
 }
 

@@ -1,6 +1,24 @@
 import type { ITheme } from '@xterm/xterm';
 
-const darkAnsi: Pick<ITheme, 'black' | 'red' | 'green' | 'yellow' | 'blue' | 'magenta' | 'cyan' | 'white' | 'brightBlack' | 'brightRed' | 'brightGreen' | 'brightYellow' | 'brightBlue' | 'brightMagenta' | 'brightCyan' | 'brightWhite'> = {
+const darkAnsi: Pick<
+    ITheme,
+    | 'black'
+    | 'red'
+    | 'green'
+    | 'yellow'
+    | 'blue'
+    | 'magenta'
+    | 'cyan'
+    | 'white'
+    | 'brightBlack'
+    | 'brightRed'
+    | 'brightGreen'
+    | 'brightYellow'
+    | 'brightBlue'
+    | 'brightMagenta'
+    | 'brightCyan'
+    | 'brightWhite'
+> = {
     black: '#45475a',
     red: '#f38ba8',
     green: '#a6e3a1',
@@ -19,7 +37,25 @@ const darkAnsi: Pick<ITheme, 'black' | 'red' | 'green' | 'yellow' | 'blue' | 'ma
     brightWhite: '#a6adc8',
 };
 
-const lightAnsi: Pick<ITheme, 'black' | 'red' | 'green' | 'yellow' | 'blue' | 'magenta' | 'cyan' | 'white' | 'brightBlack' | 'brightRed' | 'brightGreen' | 'brightYellow' | 'brightBlue' | 'brightMagenta' | 'brightCyan' | 'brightWhite'> = {
+const lightAnsi: Pick<
+    ITheme,
+    | 'black'
+    | 'red'
+    | 'green'
+    | 'yellow'
+    | 'blue'
+    | 'magenta'
+    | 'cyan'
+    | 'white'
+    | 'brightBlack'
+    | 'brightRed'
+    | 'brightGreen'
+    | 'brightYellow'
+    | 'brightBlue'
+    | 'brightMagenta'
+    | 'brightCyan'
+    | 'brightWhite'
+> = {
     black: '#1e1e2e',
     red: '#d20f39',
     green: '#40a02b',
@@ -39,7 +75,9 @@ const lightAnsi: Pick<ITheme, 'black' | 'red' | 'green' | 'yellow' | 'blue' | 'm
 };
 
 function readCssVar(name: string, fallback: string): string {
-    const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const value = getComputedStyle(document.documentElement)
+        .getPropertyValue(name)
+        .trim();
     return value || fallback;
 }
 

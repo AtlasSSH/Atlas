@@ -1,9 +1,9 @@
 @import 'tailwindcss';
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/geist-mono";
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
 @import 'allotment/dist/style.css';
 
 @custom-variant dark (&:is(.dark *));
@@ -150,7 +150,7 @@
 @layer base {
     * {
         border-color: var(--color-border);
-    @apply border-border outline-ring/50;
+        @apply border-border outline-ring/50;
     }
     body {
         background-color: var(--color-background);
@@ -158,10 +158,10 @@
         font-family: Inter, system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
-    @apply bg-background text-foreground;
+        @apply bg-background text-foreground;
     }
-  html {
-    @apply font-sans;
+    html {
+        @apply font-sans;
     }
 }
 

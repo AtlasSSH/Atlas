@@ -1,8 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import {
-    ResizablePanel,
-    ResizablePanelGroup,
-} from '@/components/ui/resizable';
+import { ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { TabBar } from '@/components/layout/TabBar';
 import { PaneLayout } from '@/components/layout/PaneLayout';
@@ -27,7 +24,7 @@ function WorkspacePage() {
             >
                 <Sidebar />
             </ResizablePanel>
-            <ResizablePanel className='h-full flex flex-col'>
+            <ResizablePanel className='flex h-full flex-col'>
                 <TabBar />
                 <PaneLayout />
                 <StatusBar />

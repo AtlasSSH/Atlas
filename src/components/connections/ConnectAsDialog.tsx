@@ -154,7 +154,8 @@ export function ConnectAsDialog({
                                     autoFocus
                                 />
                                 <FieldDescription>
-                                    Uses the profile's saved authentication ({profile?.authType}).
+                                    Uses the profile's saved authentication (
+                                    {profile?.authType}).
                                 </FieldDescription>
                             </Field>
                             {history.length > 0 && (

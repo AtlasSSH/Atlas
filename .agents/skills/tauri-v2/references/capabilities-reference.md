@@ -19,6 +19,7 @@
 Tauri v2 replaces the v1 `allowlist` with a capabilities-first security model. In v1, you listed allowed API calls in `tauri.conf.json`'s `allowlist`. In v2, permissions must be explicitly granted via capability files in `src-tauri/capabilities/`.
 
 **Three-layer security model:**
+
 - **Capability**: A named collection of permissions, scoped to specific windows/webviews. Lives in `src-tauri/capabilities/*.json`.
 - **Permission**: An identifier that grants access to a specific command or feature (e.g., `fs:allow-read-file`). Defined per-plugin.
 - **Scope**: Optional constraint on a permission that limits what it can access (e.g., only `$APPDATA/*` paths). Part of a permission object.
@@ -27,7 +28,7 @@ Tauri v2 replaces the v1 `allowlist` with a capabilities-first security model. I
 
 Tauri v2+ uses a capabilities-based security model. By default, **nothing is allowed** - you must explicitly grant permissions through capability files.
 
-*Last verified: 2026-04-02. Check the official Tauri changelog when capability semantics or permission names change.*
+_Last verified: 2026-04-02. Check the official Tauri changelog when capability semantics or permission names change._
 
 ## Capability File Structure
 
@@ -40,10 +41,7 @@ Location: `src-tauri/capabilities/`
     "description": "What this capability allows",
     "windows": ["main", "settings"],
     "webviews": [],
-    "permissions": [
-        "core:default",
-        "plugin-name:permission-name"
-    ]
+    "permissions": ["core:default", "plugin-name:permission-name"]
 }
 ```
 
@@ -53,33 +51,29 @@ Location: `src-tauri/capabilities/`
 
 ```json
 {
-    "permissions": [
-        "core:default",
-        "core:window:default",
-        "core:event:default"
-    ]
+    "permissions": ["core:default", "core:window:default", "core:event:default"]
 }
 ```
 
 ### Window Permissions
 
-| Permission | Description |
-|------------|-------------|
-| `core:window:default` | Basic window operations |
-| `core:window:allow-close` | Allow closing windows |
-| `core:window:allow-set-title` | Allow changing window title |
-| `core:window:allow-minimize` | Allow minimizing |
-| `core:window:allow-maximize` | Allow maximizing |
-| `core:window:allow-set-size` | Allow resizing |
-| `core:window:allow-set-position` | Allow repositioning |
-| `core:window:allow-set-fullscreen` | Allow fullscreen toggle |
+| Permission                         | Description                 |
+| ---------------------------------- | --------------------------- |
+| `core:window:default`              | Basic window operations     |
+| `core:window:allow-close`          | Allow closing windows       |
+| `core:window:allow-set-title`      | Allow changing window title |
+| `core:window:allow-minimize`       | Allow minimizing            |
+| `core:window:allow-maximize`       | Allow maximizing            |
+| `core:window:allow-set-size`       | Allow resizing              |
+| `core:window:allow-set-position`   | Allow repositioning         |
+| `core:window:allow-set-fullscreen` | Allow fullscreen toggle     |
 
 ### Event Permissions
 
-| Permission | Description |
-|------------|-------------|
-| `core:event:default` | Basic event listening |
-| `core:event:allow-emit` | Allow emitting events |
+| Permission                | Description               |
+| ------------------------- | ------------------------- |
+| `core:event:default`      | Basic event listening     |
+| `core:event:allow-emit`   | Allow emitting events     |
 | `core:event:allow-listen` | Allow listening to events |
 
 ## Plugin Permissions
@@ -101,15 +95,13 @@ Location: `src-tauri/capabilities/`
 ```
 
 **With Scopes:**
+
 ```json
 {
     "permissions": [
         {
             "identifier": "fs:allow-read-file",
-            "allow": [
-                { "path": "$APPDATA/*" },
-                { "path": "$HOME/Documents/*" }
-            ]
+            "allow": [{ "path": "$APPDATA/*" }, { "path": "$HOME/Documents/*" }]
         }
     ]
 }
@@ -134,15 +126,12 @@ Location: `src-tauri/capabilities/`
 
 ```json
 {
-    "permissions": [
-        "shell:default",
-        "shell:allow-open",
-        "shell:allow-execute"
-    ]
+    "permissions": ["shell:default", "shell:allow-open", "shell:allow-execute"]
 }
 ```
 
 **Scoped Execute:**
+
 ```json
 {
     "permissions": [
@@ -161,13 +150,12 @@ Location: `src-tauri/capabilities/`
 
 ```json
 {
-    "permissions": [
-        "http:default"
-    ]
+    "permissions": ["http:default"]
 }
 ```
 
 **With URL Scopes:**
+
 ```json
 {
     "permissions": [
@@ -239,14 +227,14 @@ Permission sets allow grouping multiple permissions into a single reusable ident
 
 ```json
 {
-  "permissions": [
-    "fs:default",          // Permission set: includes common fs operations
-    "fs:allow-read-file",  // Individual permission: specific operation
-    {
-      "identifier": "fs:allow-read-file",  // Permission with scope
-      "allow": [{ "path": "$APPDATA/*" }]
-    }
-  ]
+    "permissions": [
+        "fs:default", // Permission set: includes common fs operations
+        "fs:allow-read-file", // Individual permission: specific operation
+        {
+            "identifier": "fs:allow-read-file", // Permission with scope
+            "allow": [{ "path": "$APPDATA/*" }]
+        }
+    ]
 }
 ```
 
@@ -274,10 +262,10 @@ Capabilities are applied to specific windows and webviews by their labels. A win
 
 ```json
 {
-  "identifier": "main-window-cap",
-  "windows": ["main"],        // Target by window label
-  "webviews": [],             // Or target specific webviews
-  "permissions": ["core:default", "fs:default"]
+    "identifier": "main-window-cap",
+    "windows": ["main"], // Target by window label
+    "webviews": [], // Or target specific webviews
+    "permissions": ["core:default", "fs:default"]
 }
 ```
 
@@ -300,6 +288,7 @@ Allow Tauri commands from remote URLs:
 Create custom permissions in `src-tauri/permissions/`:
 
 **`custom.toml`:**
+
 ```toml
 [[permission]]
 identifier = "allow-home-documents"
@@ -311,6 +300,7 @@ path = "$HOME/Documents/**"
 ```
 
 Reference in capability:
+
 ```json
 {
     "permissions": ["custom:allow-home-documents"]
@@ -364,11 +354,7 @@ Plugin installed but **NOT** in capabilities = silent permission denied at runti
 {
     "identifier": "web-app",
     "windows": ["main"],
-    "permissions": [
-        "core:default",
-        "http:default",
-        "shell:allow-open"
-    ]
+    "permissions": ["core:default", "http:default", "shell:allow-open"]
 }
 ```
 

@@ -45,7 +45,11 @@ import {
     useSensors,
     closestCorners,
 } from '@dnd-kit/core';
-import type { DragEndEvent, DragStartEvent, DragMoveEvent } from '@dnd-kit/core';
+import type {
+    DragEndEvent,
+    DragStartEvent,
+    DragMoveEvent,
+} from '@dnd-kit/core';
 import {
     getServerProfiles,
     getFolders,
@@ -59,7 +63,12 @@ import { useConnectionStore } from '@/stores/connectionStore';
 import { useTabStore } from '@/stores/tabStore';
 import { useExpandedFolders } from '@/hooks/useExpandedFolders';
 import { useTreeKeyboardNav } from '@/hooks/useTreeKeyboardNav';
-import { buildTree, flattenVisibleTree, filterTree, getItems } from '@/lib/tree';
+import {
+    buildTree,
+    flattenVisibleTree,
+    filterTree,
+    getItems,
+} from '@/lib/tree';
 import type { DropPosition } from '@/lib/tree';
 import type { ServerProfile, Folder } from '@/types/domain';
 import { extractErrorMessage } from '@/lib/errors';
@@ -71,11 +80,7 @@ interface FolderDialogState {
 }
 
 function RootDropZone({ children }: { children: React.ReactNode }) {
-    return (
-        <div className='flex-1'>
-            {children}
-        </div>
-    );
+    return <div className='flex-1'>{children}</div>;
 }
 
 export function ProfilesPanel() {
@@ -86,9 +91,8 @@ export function ProfilesPanel() {
     const [editingProfile, setEditingProfile] = useState<ServerProfile | null>(
         null,
     );
-    const [connectAsProfile, setConnectAsProfile] = useState<ServerProfile | null>(
-        null,
-    );
+    const [connectAsProfile, setConnectAsProfile] =
+        useState<ServerProfile | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<ServerProfile | null>(
         null,
     );
@@ -147,31 +151,37 @@ export function ProfilesPanel() {
         }
     }, []);
 
-    const handleConnect = useCallback(async (profile: ServerProfile) => {
-        setError(null);
-        try {
-            const sessionId = await connect(profile.id, profile.name);
-            const tabId = createTab(profile.name);
-            setPaneLayout(tabId, {
-                type: 'leaf',
-                id: crypto.randomUUID(),
-                sessionId,
-                contentType: 'terminal',
-            });
-        } catch (e) {
-            setError(extractErrorMessage(e));
-        }
-    }, [connect, createTab, setPaneLayout]);
+    const handleConnect = useCallback(
+        async (profile: ServerProfile) => {
+            setError(null);
+            try {
+                const sessionId = await connect(profile.id, profile.name);
+                const tabId = createTab(profile.name);
+                setPaneLayout(tabId, {
+                    type: 'leaf',
+                    id: crypto.randomUUID(),
+                    sessionId,
+                    contentType: 'terminal',
+                });
+            } catch (e) {
+                setError(extractErrorMessage(e));
+            }
+        },
+        [connect, createTab, setPaneLayout],
+    );
 
-    const handleDuplicate = useCallback(async (profile: ServerProfile) => {
-        setError(null);
-        try {
-            await duplicateServerProfile(profile.id);
-            await refresh();
-        } catch (e) {
-            setError(extractErrorMessage(e));
-        }
-    }, [refresh]);
+    const handleDuplicate = useCallback(
+        async (profile: ServerProfile) => {
+            setError(null);
+            try {
+                await duplicateServerProfile(profile.id);
+                await refresh();
+            } catch (e) {
+                setError(extractErrorMessage(e));
+            }
+        },
+        [refresh],
+    );
 
     const handleNewSubfolder = useCallback((parentId: string) => {
         setFolderDialog({ mode: 'create', folder: null, parentId });
@@ -275,9 +285,7 @@ export function ProfilesPanel() {
         return relativeY < height / 2 ? 'before' : 'after';
     };
 
-    const computeEndSortOrder = (
-        parentId: string | null,
-    ): number => {
+    const computeEndSortOrder = (parentId: string | null): number => {
         if (parentId) {
             const childFolders = folders
                 .filter((f) => f.parentId === parentId)
@@ -337,9 +345,10 @@ export function ProfilesPanel() {
         if (!activeData) return;
 
         const activeType = activeData.type;
-        const activeId = activeData.type === 'profile'
-            ? activeData.profile.id
-            : activeData.folder.id;
+        const activeId =
+            activeData.type === 'profile'
+                ? activeData.profile.id
+                : activeData.folder.id;
 
         const pointerY = (activatorEvent as MouseEvent).clientY + delta.y;
 
@@ -371,17 +380,32 @@ export function ProfilesPanel() {
                 const endSort = computeEndSortOrder(targetFolder.id);
                 if (activeType === 'profile') {
                     handleMoveProfile(activeId, targetFolder.id, endSort);
-                } else if (activeType === 'folder' && activeId !== targetFolder.id) {
+                } else if (
+                    activeType === 'folder' &&
+                    activeId !== targetFolder.id
+                ) {
                     handleMoveFolder(activeId, targetFolder.id, endSort);
                 }
             } else if (pos === 'before' || pos === 'after') {
-                const sortOrder = pos === 'before'
-                    ? targetFolder.sortOrder
-                    : targetFolder.sortOrder + 1;
+                const sortOrder =
+                    pos === 'before'
+                        ? targetFolder.sortOrder
+                        : targetFolder.sortOrder + 1;
                 if (activeType === 'profile') {
-                    handleMoveProfile(activeId, targetFolder.parentId, sortOrder);
-                } else if (activeType === 'folder' && activeId !== targetFolder.id) {
-                    handleMoveFolder(activeId, targetFolder.parentId, sortOrder);
+                    handleMoveProfile(
+                        activeId,
+                        targetFolder.parentId,
+                        sortOrder,
+                    );
+                } else if (
+                    activeType === 'folder' &&
+                    activeId !== targetFolder.id
+                ) {
+                    handleMoveFolder(
+                        activeId,
+                        targetFolder.parentId,
+                        sortOrder,
+                    );
                 }
             }
             return;
@@ -390,9 +414,10 @@ export function ProfilesPanel() {
         // Profile target
         if (overData?.type === 'profile' && overData.profile) {
             const targetProfile = overData.profile;
-            const sortOrder = pos === 'before'
-                ? targetProfile.sortOrder
-                : targetProfile.sortOrder + 1;
+            const sortOrder =
+                pos === 'before'
+                    ? targetProfile.sortOrder
+                    : targetProfile.sortOrder + 1;
             if (activeType === 'profile' && activeId !== targetProfile.id) {
                 handleMoveProfile(activeId, targetProfile.folderId, sortOrder);
             } else if (activeType === 'folder') {
@@ -420,254 +445,299 @@ export function ProfilesPanel() {
         };
     }, []);
 
-    const isEmpty =
-        !loading &&
-        profiles.length === 0 &&
-        folders.length === 0;
+    const isEmpty = !loading && profiles.length === 0 && folders.length === 0;
 
     return (
-        <div className='flex h-full flex-col'>
-            <div className='flex items-center gap-1 px-2 py-1.5'>
-                <div className='relative flex-1'>
-                    <SearchIcon className='text-muted-foreground absolute top-1/2 left-2 size-3.5 -translate-y-1/2' />
-                    <Input
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder='Search...'
-                        className='h-7 pl-7 text-xs'
-                    />
-                </div>
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <Button
-                            variant='ghost'
-                            size='icon'
-                            className='size-7'
-                            onClick={() => setDialogOpen(true)}
-                        >
-                            <PlusIcon data-icon />
-                        </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side='bottom'>New Connection</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <Button
-                            variant='ghost'
-                            size='icon'
-                            className='size-7'
-                            onClick={() =>
-                                setFolderDialog({
-                                    mode: 'create',
-                                    folder: null,
-                                    parentId: null,
-                                })
-                            }
-                        >
-                            <FolderPlusIcon data-icon />
-                        </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side='bottom'>New Folder</TooltipContent>
-                </Tooltip>
-            </div>
-            <div className='flex-1 overflow-y-auto'>
-                {loading ? (
-                    <div className='text-muted-foreground px-4 py-8 text-center text-sm'>
-                        Loading...
-                    </div>
-                ) : isEmpty ? (
-                    <div className='p-2'>
-                        <Empty>
-                            <EmptyHeader>
-                                <EmptyMedia variant='icon'>
-                                    <ServerIcon />
-                                </EmptyMedia>
-                                <EmptyTitle>No servers yet</EmptyTitle>
-                                <EmptyDescription>
-                                    Add a connection to get started.
-                                </EmptyDescription>
-                            </EmptyHeader>
-                            <EmptyContent>
+        <ContextMenu>
+            <ContextMenuTrigger asChild>
+                <div className='flex h-full flex-col'>
+                    <div className='flex items-center gap-1 px-2 py-1.5'>
+                        <div className='relative flex-1'>
+                            <SearchIcon className='text-muted-foreground absolute top-1/2 left-2 size-3.5 -translate-y-1/2' />
+                            <Input
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                placeholder='Search...'
+                                className='h-7 pl-7 text-xs'
+                            />
+                        </div>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
                                 <Button
-                                    variant='outline'
-                                    size='sm'
+                                    variant='ghost'
+                                    size='icon'
+                                    className='size-7'
                                     onClick={() => setDialogOpen(true)}
                                 >
-                                    <PlusIcon data-icon='inline-start' />
-                                    Add Connection
+                                    <PlusIcon data-icon />
                                 </Button>
-                            </EmptyContent>
-                        </Empty>
+                            </TooltipTrigger>
+                            <TooltipContent side='bottom'>
+                                New Connection
+                            </TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    variant='ghost'
+                                    size='icon'
+                                    className='size-7'
+                                    onClick={() =>
+                                        setFolderDialog({
+                                            mode: 'create',
+                                            folder: null,
+                                            parentId: null,
+                                        })
+                                    }
+                                >
+                                    <FolderPlusIcon data-icon />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side='bottom'>
+                                New Folder
+                            </TooltipContent>
+                        </Tooltip>
                     </div>
-                ) : (
-                    <DndContext
-                        sensors={sensors}
-                        collisionDetection={closestCorners}
-                        onDragStart={handleDragStart}
-                        onDragMove={handleDragMove}
-                        onDragEnd={handleDragEnd}
-                        onDragCancel={() => {
-                            setActiveDrag(null);
-                            if (rafRef.current !== null) {
-                                cancelAnimationFrame(rafRef.current);
-                                rafRef.current = null;
-                            }
-                            dropIndicatorStore.clear();
-                        }}
-                    >
-                        <RootDropZone>
-                            <div
-                                tabIndex={0}
-                                onKeyDown={handleKeyDown}
-                                className='flex flex-col gap-0.5 p-2 outline-none'
+                    <div className='flex-1 overflow-y-auto'>
+                        {loading ? (
+                            <div className='text-muted-foreground px-4 py-8 text-center text-sm'>
+                                Loading...
+                            </div>
+                        ) : isEmpty ? (
+                            <div className='p-2'>
+                                <Empty>
+                                    <EmptyHeader>
+                                        <EmptyMedia variant='icon'>
+                                            <ServerIcon />
+                                        </EmptyMedia>
+                                        <EmptyTitle>No servers yet</EmptyTitle>
+                                        <EmptyDescription>
+                                            Add a connection to get started.
+                                        </EmptyDescription>
+                                    </EmptyHeader>
+                                    <EmptyContent>
+                                        <Button
+                                            variant='outline'
+                                            size='sm'
+                                            onClick={() => setDialogOpen(true)}
+                                        >
+                                            <PlusIcon data-icon='inline-start' />
+                                            Add Connection
+                                        </Button>
+                                    </EmptyContent>
+                                </Empty>
+                            </div>
+                        ) : (
+                            <DndContext
+                                sensors={sensors}
+                                collisionDetection={closestCorners}
+                                onDragStart={handleDragStart}
+                                onDragMove={handleDragMove}
+                                onDragEnd={handleDragEnd}
+                                onDragCancel={() => {
+                                    setActiveDrag(null);
+                                    if (rafRef.current !== null) {
+                                        cancelAnimationFrame(rafRef.current);
+                                        rafRef.current = null;
+                                    }
+                                    dropIndicatorStore.clear();
+                                }}
                             >
-                                <ContextMenu>
-                                    <ContextMenuTrigger asChild>
-                                        <div className='data-[state=open]:bg-sidebar-accent/50 flex flex-col gap-0.5 rounded-md'>
-                                            {getItems(visibleTree).map((entry) =>
-                                                entry.kind === 'folder' ? (
-                                                    <MemoizedFolderTreeItem
-                                                        key={entry.folder.id}
-                                                        node={entry.node}
-                                                        depth={0}
-                                                        isExpanded={effectiveIsExpanded}
-                                                        toggle={toggle}
-                                                        focusedId={focusedId}
-                                                        onNewSubfolder={handleNewSubfolder}
-                                                        onRenameFolder={handleRenameFolder}
-                                                        onDeleteFolder={handleDeleteFolderRequest}
-                                                        onConnect={handleConnect}
-                                                        onConnectAs={setConnectAsProfile}
-                                                        onEdit={setEditingProfile}
-                                                        onDuplicate={handleDuplicate}
-                                                        onDelete={setDeleteTarget}
-                                                    />
-                                                ) : (
-                                                    <MemoizedConnectionTreeItem
-                                                        key={entry.profile.id}
-                                                        profile={entry.profile}
-                                                        depth={0}
-                                                        focusedId={focusedId}
-                                                        onConnect={handleConnect}
-                                                        onConnectAs={setConnectAsProfile}
-                                                        onEdit={setEditingProfile}
-                                                        onDuplicate={handleDuplicate}
-                                                        onDelete={setDeleteTarget}
-                                                    />
-                                                ),
+                                <RootDropZone>
+                                    <div
+                                        tabIndex={0}
+                                        onKeyDown={handleKeyDown}
+                                        className='flex flex-col gap-0.5 p-2 outline-none'
+                                    >
+                                        <div className='flex flex-col gap-0.5 rounded-md'>
+                                            {getItems(visibleTree).map(
+                                                (entry) =>
+                                                    entry.kind === 'folder' ? (
+                                                        <MemoizedFolderTreeItem
+                                                            key={
+                                                                entry.folder.id
+                                                            }
+                                                            node={entry.node}
+                                                            depth={0}
+                                                            isExpanded={
+                                                                effectiveIsExpanded
+                                                            }
+                                                            toggle={toggle}
+                                                            focusedId={
+                                                                focusedId
+                                                            }
+                                                            onNewSubfolder={
+                                                                handleNewSubfolder
+                                                            }
+                                                            onRenameFolder={
+                                                                handleRenameFolder
+                                                            }
+                                                            onDeleteFolder={
+                                                                handleDeleteFolderRequest
+                                                            }
+                                                            onConnect={
+                                                                handleConnect
+                                                            }
+                                                            onConnectAs={
+                                                                setConnectAsProfile
+                                                            }
+                                                            onEdit={
+                                                                setEditingProfile
+                                                            }
+                                                            onDuplicate={
+                                                                handleDuplicate
+                                                            }
+                                                            onDelete={
+                                                                setDeleteTarget
+                                                            }
+                                                        />
+                                                    ) : (
+                                                        <MemoizedConnectionTreeItem
+                                                            key={
+                                                                entry.profile.id
+                                                            }
+                                                            profile={
+                                                                entry.profile
+                                                            }
+                                                            depth={0}
+                                                            focusedId={
+                                                                focusedId
+                                                            }
+                                                            onConnect={
+                                                                handleConnect
+                                                            }
+                                                            onConnectAs={
+                                                                setConnectAsProfile
+                                                            }
+                                                            onEdit={
+                                                                setEditingProfile
+                                                            }
+                                                            onDuplicate={
+                                                                handleDuplicate
+                                                            }
+                                                            onDelete={
+                                                                setDeleteTarget
+                                                            }
+                                                        />
+                                                    ),
                                             )}
                                         </div>
-                                    </ContextMenuTrigger>
-                                <ContextMenuContent>
-                                    <ContextMenuItem
-                                        onClick={() =>
-                                            setFolderDialog({
-                                                mode: 'create',
-                                                folder: null,
-                                                parentId: null,
-                                            })
-                                        }
-                                    >
-                                        <FolderPlusIcon data-icon='inline-start' />
-                                        New Folder
-                                    </ContextMenuItem>
-                                    <ContextMenuItem onClick={() => setDialogOpen(true)}>
-                                        <PlusIcon data-icon='inline-start' />
-                                        Add Connection
-                                    </ContextMenuItem>
-                                </ContextMenuContent>
-                            </ContextMenu>
-                            </div>
-                        </RootDropZone>
-                        <DragOverlay>
-                            {activeDrag?.type === 'profile' && (
-                                <div className='bg-sidebar flex items-center gap-2 rounded-md px-2 py-1.5 shadow-md'>
-                                    <ServerIcon className='text-muted-foreground size-4 shrink-0' />
-                                    <span className='truncate text-sm'>
-                                        {activeDrag.profile.name}
-                                    </span>
-                                </div>
-                            )}
-                            {activeDrag?.type === 'folder' && (
-                                <div className='bg-sidebar flex items-center gap-2 rounded-md px-2 py-1.5 shadow-md'>
-                                    <FolderIcon className='text-muted-foreground size-4 shrink-0' />
-                                    <span className='truncate text-sm font-medium'>
-                                        {activeDrag.folder.name}
-                                    </span>
-                                </div>
-                            )}
-                        </DragOverlay>
-                    </DndContext>
-                )}
-            </div>
-            {error && (
-                <div className='px-2 py-1'>
-                    <Alert variant='destructive'>
-                        <AlertDescription>{error}</AlertDescription>
-                    </Alert>
+                                    </div>
+                                </RootDropZone>
+                                <DragOverlay>
+                                    {activeDrag?.type === 'profile' && (
+                                        <div className='bg-sidebar flex items-center gap-2 rounded-md px-2 py-1.5 shadow-md'>
+                                            <ServerIcon className='text-muted-foreground size-4 shrink-0' />
+                                            <span className='truncate text-sm'>
+                                                {activeDrag.profile.name}
+                                            </span>
+                                        </div>
+                                    )}
+                                    {activeDrag?.type === 'folder' && (
+                                        <div className='bg-sidebar flex items-center gap-2 rounded-md px-2 py-1.5 shadow-md'>
+                                            <FolderIcon className='text-muted-foreground size-4 shrink-0' />
+                                            <span className='truncate text-sm font-medium'>
+                                                {activeDrag.folder.name}
+                                            </span>
+                                        </div>
+                                    )}
+                                </DragOverlay>
+                            </DndContext>
+                        )}
+                    </div>
+                    {error && (
+                        <div className='px-2 py-1'>
+                            <Alert variant='destructive'>
+                                <AlertDescription>{error}</AlertDescription>
+                            </Alert>
+                        </div>
+                    )}
+                    <AddConnectionDialog
+                        key={editingProfile?.id ?? 'create'}
+                        open={dialogOpen || editingProfile !== null}
+                        onOpenChange={(open) => {
+                            if (!open) setEditingProfile(null);
+                            setDialogOpen(open);
+                        }}
+                        onCreated={refresh}
+                        editProfile={editingProfile}
+                        onUpdated={refresh}
+                    />
+                    <ConnectAsDialog
+                        open={connectAsProfile !== null}
+                        onOpenChange={(open) =>
+                            !open && setConnectAsProfile(null)
+                        }
+                        profile={connectAsProfile}
+                        onConnect={(sessionId) => {
+                            addSession(
+                                sessionId,
+                                'ssh',
+                                connectAsProfile?.id ?? null,
+                                connectAsProfile?.name ?? null,
+                            );
+                            const tabId = createTab(
+                                connectAsProfile?.name ?? 'Terminal',
+                            );
+                            setPaneLayout(tabId, {
+                                type: 'leaf',
+                                id: crypto.randomUUID(),
+                                sessionId,
+                                contentType: 'terminal',
+                            });
+                            setConnectAsProfile(null);
+                        }}
+                    />
+                    <DeleteConfirmDialog
+                        open={deleteTarget !== null}
+                        onOpenChange={(open) => !open && setDeleteTarget(null)}
+                        profile={deleteTarget}
+                        onConfirm={async () => {
+                            if (!deleteTarget) return;
+                            await deleteServerProfile(deleteTarget.id);
+                            await refresh();
+                        }}
+                    />
+                    {folderDialog && (
+                        <FolderDialog
+                            open={folderDialog !== null}
+                            onOpenChange={(open) =>
+                                !open && setFolderDialog(null)
+                            }
+                            mode={folderDialog.mode}
+                            folder={folderDialog.folder}
+                            parentId={folderDialog.parentId}
+                            onDone={refresh}
+                        />
+                    )}
+                    <FolderDeleteDialog
+                        open={deleteFolderTarget !== null}
+                        onOpenChange={(open) =>
+                            !open && setDeleteFolderTarget(null)
+                        }
+                        folder={deleteFolderTarget}
+                        onConfirm={handleDeleteFolder}
+                    />
                 </div>
-            )}
-            <AddConnectionDialog
-                key={editingProfile?.id ?? 'create'}
-                open={dialogOpen || editingProfile !== null}
-                onOpenChange={(open) => {
-                    if (!open) setEditingProfile(null);
-                    setDialogOpen(open);
-                }}
-                onCreated={refresh}
-                editProfile={editingProfile}
-                onUpdated={refresh}
-            />
-            <ConnectAsDialog
-                open={connectAsProfile !== null}
-                onOpenChange={(open) =>
-                    !open && setConnectAsProfile(null)
-                }
-                profile={connectAsProfile}
-                onConnect={(sessionId) => {
-                    addSession(sessionId, 'ssh', connectAsProfile?.id ?? null, connectAsProfile?.name ?? null);
-                    const tabId = createTab(connectAsProfile?.name ?? 'Terminal');
-                    setPaneLayout(tabId, {
-                        type: 'leaf',
-                        id: crypto.randomUUID(),
-                        sessionId,
-                        contentType: 'terminal',
-                    });
-                    setConnectAsProfile(null);
-                }}
-            />
-            <DeleteConfirmDialog
-                open={deleteTarget !== null}
-                onOpenChange={(open) =>
-                    !open && setDeleteTarget(null)
-                }
-                profile={deleteTarget}
-                onConfirm={async () => {
-                    if (!deleteTarget) return;
-                    await deleteServerProfile(deleteTarget.id);
-                    await refresh();
-                }}
-            />
-            {folderDialog && (
-                <FolderDialog
-                    open={folderDialog !== null}
-                    onOpenChange={(open) =>
-                        !open && setFolderDialog(null)
+            </ContextMenuTrigger>
+            <ContextMenuContent>
+                <ContextMenuItem
+                    onClick={() =>
+                        setFolderDialog({
+                            mode: 'create',
+                            folder: null,
+                            parentId: null,
+                        })
                     }
-                    mode={folderDialog.mode}
-                    folder={folderDialog.folder}
-                    parentId={folderDialog.parentId}
-                    onDone={refresh}
-                />
-            )}
-            <FolderDeleteDialog
-                open={deleteFolderTarget !== null}
-                onOpenChange={(open) =>
-                    !open && setDeleteFolderTarget(null)
-                }
-                folder={deleteFolderTarget}
-                onConfirm={handleDeleteFolder}
-            />
-        </div>
+                >
+                    <FolderPlusIcon data-icon='inline-start' />
+                    New Folder
+                </ContextMenuItem>
+                <ContextMenuItem onClick={() => setDialogOpen(true)}>
+                    <PlusIcon data-icon='inline-start' />
+                    Add Connection
+                </ContextMenuItem>
+            </ContextMenuContent>
+        </ContextMenu>
     );
 }

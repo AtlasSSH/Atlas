@@ -57,8 +57,8 @@ export function DeleteConfirmDialog({
                     <AlertDialogTitle>Delete Server</AlertDialogTitle>
                     <AlertDialogDescription>
                         Are you sure you want to delete{' '}
-                        <span className='font-mono'>{profile?.name}</span>?
-                        This action cannot be undone.
+                        <span className='font-mono'>{profile?.name}</span>? This
+                        action cannot be undone.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 {error && (

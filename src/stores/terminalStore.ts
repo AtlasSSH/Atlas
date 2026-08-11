@@ -19,7 +19,11 @@ interface TerminalStore {
     passphraseRequest: PassphraseRequiredEvent | null;
 
     appendData: (sessionId: string, data: string) => void;
-    setExited: (sessionId: string, exitCode: number, exitReason: string) => void;
+    setExited: (
+        sessionId: string,
+        exitCode: number,
+        exitReason: string,
+    ) => void;
     clearBuffer: (sessionId: string) => void;
     resetSession: (sessionId: string) => void;
 
