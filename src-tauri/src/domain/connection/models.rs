@@ -21,6 +21,7 @@ pub struct ServerProfile {
     pub connection_prefs: ConnectionPrefs,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub icon_color: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -69,6 +70,7 @@ pub struct Folder {
     pub sort_order: i32,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub icon_color: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -90,6 +92,7 @@ pub struct ExportedProfile {
     pub private_key_path: Option<String>,
     pub folder_name: Option<String>,
     pub startup_command: Option<String>,
+    pub icon_color: Option<String>,
     pub terminal_prefs: TerminalPrefs,
     pub sftp_prefs: SftpPrefs,
     pub connection_prefs: ConnectionPrefs,
@@ -107,6 +110,8 @@ pub struct CreateProfileInput {
     pub credential_id: Option<String>,
     pub folder_id: Option<Uuid>,
     pub startup_command: Option<String>,
+    #[serde(default)]
+    pub icon_color: Option<String>,
     #[serde(default)]
     pub terminal_prefs: TerminalPrefs,
     #[serde(default)]

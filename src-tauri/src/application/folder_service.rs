@@ -8,7 +8,7 @@ pub struct FolderService;
 impl FolderService {
     pub async fn get_all_folders(pool: &SqlitePool) -> Result<Vec<Folder>, sqlx::Error> {
         let rows = sqlx::query_as::<_, FolderRow>(
-            "SELECT id, name, parent_id, sort_order, created_at, updated_at FROM folders ORDER BY sort_order, name"
+            "SELECT id, name, parent_id, sort_order, icon_color, created_at, updated_at FROM folders ORDER BY sort_order, name"
         )
         .fetch_all(pool)
         .await?;
@@ -19,17 +19,19 @@ impl FolderService {
         pool: &SqlitePool,
         name: &str,
         parent_id: Option<Uuid>,
+        icon_color: Option<&str>,
     ) -> Result<Folder, sqlx::Error> {
         let now = Utc::now();
         let id = Uuid::new_v4();
 
         sqlx::query(
-            "INSERT INTO folders (id, name, parent_id, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+            "INSERT INTO folders (id, name, parent_id, sort_order, icon_color, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
         )
         .bind(id)
         .bind(name)
         .bind(parent_id)
         .bind(0i32)
+        .bind(icon_color)
         .bind(now)
         .bind(now)
         .execute(pool)
@@ -40,6 +42,7 @@ impl FolderService {
             name: name.to_string(),
             parent_id,
             sort_order: 0,
+            icon_color: icon_color.map(|s| s.to_string()),
             created_at: now,
             updated_at: now,
         })
@@ -49,19 +52,21 @@ impl FolderService {
         pool: &SqlitePool,
         id: &str,
         name: &str,
+        icon_color: Option<&str>,
     ) -> Result<Folder, sqlx::Error> {
         let uuid = Uuid::parse_str(id).map_err(|_| sqlx::Error::RowNotFound)?;
         let now = Utc::now();
 
-        sqlx::query("UPDATE folders SET name = ?, updated_at = ? WHERE id = ?")
+        sqlx::query("UPDATE folders SET name = ?, icon_color = ?, updated_at = ? WHERE id = ?")
             .bind(name)
+            .bind(icon_color)
             .bind(now)
             .bind(uuid)
             .execute(pool)
             .await?;
 
         let row = sqlx::query_as::<_, FolderRow>(
-            "SELECT id, name, parent_id, sort_order, created_at, updated_at FROM folders WHERE id = ?"
+            "SELECT id, name, parent_id, sort_order, icon_color, created_at, updated_at FROM folders WHERE id = ?"
         )
         .bind(uuid)
         .fetch_one(pool)
@@ -431,6 +436,7 @@ struct FolderRow {
     name: String,
     parent_id: Option<Uuid>,
     sort_order: i32,
+    icon_color: Option<String>,
     created_at: chrono::DateTime<Utc>,
     updated_at: chrono::DateTime<Utc>,
 }
@@ -442,6 +448,7 @@ impl FolderRow {
             name: self.name,
             parent_id: self.parent_id,
             sort_order: self.sort_order,
+            icon_color: self.icon_color,
             created_at: self.created_at,
             updated_at: self.updated_at,
         }

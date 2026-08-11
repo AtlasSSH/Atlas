@@ -125,9 +125,23 @@ function FolderTreeItem({
                                         className='hover:bg-accent hover:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground h-auto w-full justify-start py-1.5 transition-colors'
                                     >
                                         {expanded ? (
-                                            <FolderOpenIcon data-icon='inline-start' />
+                                            <FolderOpenIcon
+                                                data-icon='inline-start'
+                                                style={{
+                                                    color:
+                                                        folder.iconColor ??
+                                                        undefined,
+                                                }}
+                                            />
                                         ) : (
-                                            <FolderIcon data-icon='inline-start' />
+                                            <FolderIcon
+                                                data-icon='inline-start'
+                                                style={{
+                                                    color:
+                                                        folder.iconColor ??
+                                                        undefined,
+                                                }}
+                                            />
                                         )}
                                         <span className='truncate text-sm leading-none font-medium'>
                                             {folder.name}

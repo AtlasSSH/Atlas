@@ -12,6 +12,7 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Spinner } from '@/components/ui/spinner';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { IconColorField } from '@/components/connections/IconColorField';
 import { createFolder, updateFolder } from '@/lib/ipc';
 import type { Folder } from '@/types/domain';
 import { extractErrorMessage } from '@/lib/errors';
@@ -34,12 +35,14 @@ export function FolderDialog({
     onDone,
 }: FolderDialogProps) {
     const [name, setName] = useState('');
+    const [color, setColor] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         if (open) {
             setName(folder?.name ?? '');
+            setColor(folder?.iconColor ?? null);
             setError(null);
         }
     }, [open, folder]);
@@ -61,9 +64,13 @@ export function FolderDialog({
         setSubmitting(true);
         try {
             if (mode === 'rename' && folder) {
-                await updateFolder(folder.id, name.trim());
+                await updateFolder(folder.id, name.trim(), color);
             } else {
-                await createFolder({ name: name.trim(), parentId });
+                await createFolder({
+                    name: name.trim(),
+                    parentId,
+                    iconColor: color,
+                });
             }
             onDone();
             handleClose(false);
@@ -76,7 +83,7 @@ export function FolderDialog({
 
     return (
         <Dialog open={open} onOpenChange={handleClose}>
-            <DialogContent className='max-w-sm'>
+            <DialogContent className='max-w-md'>
                 <DialogHeader>
                     <DialogTitle>
                         {mode === 'rename' ? 'Rename Folder' : 'New Folder'}
@@ -104,6 +111,7 @@ export function FolderDialog({
                                 autoFocus
                             />
                         </Field>
+                        <IconColorField value={color} onChange={setColor} />
                         <DialogFooter>
                             <Button
                                 type='button'

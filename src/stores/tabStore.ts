@@ -24,13 +24,14 @@ export interface Tab {
     id: string;
     name: string;
     paneLayout: PaneNode | null;
+    iconColor: string | null;
 }
 
 interface TabStore {
     tabs: Tab[];
     activeTabId: string | null;
     activePaneByTab: Record<string, string>;
-    createTab: (name: string) => string;
+    createTab: (name: string, iconColor?: string | null) => string;
     closeTab: (id: string) => void;
     switchTab: (id: string) => void;
     renameTab: (id: string, name: string) => void;
@@ -116,11 +117,19 @@ export const useTabStore = create<TabStore>((set, get) => ({
     activeTabId: null,
     activePaneByTab: {},
 
-    createTab: (name) => {
+    createTab: (name, iconColor = null) => {
         const id = generateTabId();
         set((state) => {
             const newState = {
-                tabs: [...state.tabs, { id, name, paneLayout: null }],
+                tabs: [
+                    ...state.tabs,
+                    {
+                        id,
+                        name,
+                        paneLayout: null,
+                        iconColor: iconColor ?? null,
+                    },
+                ],
                 activeTabId: id,
             };
             persistTabState({ ...state, ...newState });

@@ -17,6 +17,7 @@ export interface ServerProfile {
     connectionPrefs: ConnectionPrefs;
     createdAt: string;
     updatedAt: string;
+    iconColor: string | null;
 }
 
 export interface TerminalPrefs {
@@ -49,6 +50,7 @@ export interface Folder {
     sortOrder: number;
     createdAt: string;
     updatedAt: string;
+    iconColor: string | null;
 }
 
 export type ConnectionState =

@@ -95,7 +95,12 @@ function ConnectionTreeItem({
                     <TooltipTrigger asChild>
                         <ContextMenuTrigger asChild>
                             <div className='hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent flex cursor-default items-center gap-1 rounded-md py-1.5 pr-3 pl-2 transition-colors'>
-                                <ServerIcon className='size-3.5 shrink-0' />
+                                <ServerIcon
+                                    className='size-3.5 shrink-0'
+                                    style={{
+                                        color: profile.iconColor ?? undefined,
+                                    }}
+                                />
                                 <span className='truncate text-sm leading-none font-medium'>
                                     {profile.name}
                                 </span>

@@ -156,7 +156,7 @@ export function ProfilesPanel() {
             setError(null);
             try {
                 const sessionId = await connect(profile.id, profile.name);
-                const tabId = createTab(profile.name);
+                const tabId = createTab(profile.name, profile.iconColor);
                 setPaneLayout(tabId, {
                     type: 'leaf',
                     id: crypto.randomUUID(),
@@ -678,6 +678,7 @@ export function ProfilesPanel() {
                             );
                             const tabId = createTab(
                                 connectAsProfile?.name ?? 'Terminal',
+                                connectAsProfile?.iconColor ?? null,
                             );
                             setPaneLayout(tabId, {
                                 type: 'leaf',
