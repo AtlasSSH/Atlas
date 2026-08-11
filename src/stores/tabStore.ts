@@ -28,11 +28,14 @@ export interface Tab {
 interface TabStore {
     tabs: Tab[];
     activeTabId: string | null;
+    activePaneByTab: Record<string, string>;
     createTab: (name: string) => string;
     closeTab: (id: string) => void;
     switchTab: (id: string) => void;
     renameTab: (id: string, name: string) => void;
     setPaneLayout: (tabId: string, layout: PaneNode) => void;
+    setActivePane: (paneId: string) => void;
+    clearActivePane: (tabId: string) => void;
     getActiveTab: () => Tab | null;
 }
 
@@ -43,9 +46,20 @@ function generateTabId(): string {
     return `tab-${Date.now()}-${tabCounter}`;
 }
 
+export function findFirstLeafPaneId(pane: PaneNode | null): string | null {
+    if (!pane) return null;
+    if (pane.type === 'leaf') return pane.id;
+    for (const child of pane.children) {
+        const leafId = findFirstLeafPaneId(child);
+        if (leafId) return leafId;
+    }
+    return null;
+}
+
 export const useTabStore = create<TabStore>((set, get) => ({
     tabs: [],
     activeTabId: null,
+    activePaneByTab: {},
 
     createTab: (name) => {
         const id = generateTabId();
@@ -63,7 +77,9 @@ export const useTabStore = create<TabStore>((set, get) => ({
                 state.activeTabId === id
                     ? (tabs[tabs.length - 1]?.id ?? null)
                     : state.activeTabId;
-            return { tabs, activeTabId };
+            const activePaneByTab = { ...state.activePaneByTab };
+            delete activePaneByTab[id];
+            return { tabs, activeTabId, activePaneByTab };
         }),
 
     switchTab: (id) => set({ activeTabId: id }),
@@ -79,6 +95,24 @@ export const useTabStore = create<TabStore>((set, get) => ({
                 t.id === tabId ? { ...t, paneLayout: layout } : t,
             ),
         })),
+
+    setActivePane: (paneId) =>
+        set((state) => {
+            if (!state.activeTabId) return {};
+            return {
+                activePaneByTab: {
+                    ...state.activePaneByTab,
+                    [state.activeTabId]: paneId,
+                },
+            };
+        }),
+
+    clearActivePane: (tabId) =>
+        set((state) => {
+            const activePaneByTab = { ...state.activePaneByTab };
+            delete activePaneByTab[tabId];
+            return { activePaneByTab };
+        }),
 
     getActiveTab: () => {
         const { tabs, activeTabId } = get();

@@ -7,7 +7,7 @@ import type {
 
 interface ConnectionStore {
     sessions: Record<string, SessionMeta>;
-    connect: (profileId: string, password?: string) => Promise<string>;
+    connect: (profileId: string, profileName: string | null, password?: string) => Promise<string>;
     disconnect: (sessionId: string) => Promise<void>;
     reconnect: (sessionId: string, profileId: string, password?: string) => Promise<void>;
     createLocalTerminal: (shell: string | null) => Promise<string>;
@@ -19,19 +19,21 @@ interface ConnectionStore {
         sessionId: string,
         terminalType: TerminalType,
         profileId: string | null,
+        profileName?: string | null,
     ) => void;
 }
 
 export const useConnectionStore = create<ConnectionStore>((set) => ({
     sessions: {},
 
-    addSession: (sessionId, terminalType, profileId) =>
+    addSession: (sessionId, terminalType, profileId, profileName = null) =>
         set((state) => ({
             sessions: {
                 ...state.sessions,
                 [sessionId]: {
                     sessionId,
                     profileId,
+                    profileName,
                     state: 'connecting',
                     terminalType,
                     error: null,
@@ -39,7 +41,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
             },
         })),
 
-    connect: async (profileId, password) => {
+    connect: async (profileId, profileName, password) => {
         const { connectSsh } = await import('@/lib/ipc');
         const tempId = crypto.randomUUID();
         set((state) => ({
@@ -48,6 +50,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                 [tempId]: {
                     sessionId: tempId,
                     profileId,
+                    profileName,
                     state: 'connecting',
                     terminalType: 'ssh',
                     error: null,
@@ -62,6 +65,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                 sessions[sessionId] = {
                     sessionId,
                     profileId,
+                    profileName,
                     state: 'connected',
                     terminalType: 'ssh',
                     error: null,
@@ -125,6 +129,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                 [sessionId]: {
                     sessionId,
                     profileId: null,
+                    profileName: null,
                     state: 'connected',
                     terminalType: 'local_pty',
                     error: null,
@@ -143,6 +148,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                 [sessionId]: {
                     sessionId,
                     profileId: null,
+                    profileName: null,
                     state: 'connected',
                     terminalType: 'wsl',
                     error: null,

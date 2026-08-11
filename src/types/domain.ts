@@ -66,6 +66,7 @@ export type TerminalType = 'ssh' | 'local_pty' | 'wsl';
 export interface SessionMeta {
     sessionId: string;
     profileId: string | null;
+    profileName: string | null;
     state: ConnectionState;
     terminalType: TerminalType;
     error: string | null;
