@@ -1,2 +1,165 @@
-// ConnectionService — orchestrates SSH connections
-// To be implemented in Phase 4
+use std::sync::Arc;
+use sqlx::SqlitePool;
+use tauri::AppHandle;
+use uuid::Uuid;
+
+use crate::domain::connection::models::ServerProfile;
+use crate::error::domain::DomainError;
+use crate::events;
+use crate::infrastructure::ssh::client::SshClient;
+use crate::infrastructure::ssh::pty::SshPtySession;
+use crate::state::SessionManager;
+
+pub struct ConnectionService;
+
+impl ConnectionService {
+    pub async fn connect(
+        app: &AppHandle,
+        pool: &SqlitePool,
+        session_manager: &SessionManager,
+        profile: &ServerProfile,
+        password: Option<&str>,
+    ) -> Result<Uuid, DomainError> {
+        let session_id = Uuid::new_v4();
+
+        events::emit_connection_state(app, session_id, "connecting");
+
+        let host_key_handle = session_manager.host_key_handle();
+        let passphrase_handle = session_manager.passphrase_handle();
+
+        let client = SshClient::connect(
+            app.clone(),
+            pool.clone(),
+            &profile.hostname,
+            profile.port,
+            &profile.username,
+            &profile.auth_type,
+            profile.private_key_path.as_deref(),
+            password,
+            host_key_handle,
+            &passphrase_handle,
+            &session_manager.credential_cache,
+        )
+        .await
+        .map_err(|e| {
+            let err_msg = format!("{:?}", e);
+            tracing::error!("Connection failed to {}@{}: {}", profile.username, profile.hostname, err_msg);
+            events::emit_connection_error(app, session_id, &err_msg, "connection_error");
+            events::emit_connection_state(app, session_id, "failed");
+            e
+        })?;
+
+        session_manager.insert_client(session_id, client).await;
+
+        events::emit_connection_state(app, session_id, "connected");
+        tracing::info!("Session {} connected to {}@{}", session_id, profile.username, profile.hostname);
+
+        Ok(session_id)
+    }
+
+    pub async fn open_terminal(
+        session_manager: &SessionManager,
+        session_id: Uuid,
+        app: &AppHandle,
+        cols: u16,
+        rows: u16,
+    ) -> Result<(), DomainError> {
+        let mut client = session_manager
+            .get_client(session_id)
+            .await
+            .ok_or_else(|| DomainError::SessionNotFound(session_id.to_string()))?;
+
+        let channel = client.open_shell(cols, rows).await?;
+        session_manager.insert_client(session_id, client).await;
+
+        let pty = Arc::new(SshPtySession::new(channel));
+        session_manager.insert_pty(session_id, pty.clone()).await;
+
+        let app_handle = app.clone();
+        let sid = session_id;
+        tokio::spawn(async move {
+            loop {
+                match pty.read().await {
+                    Ok(data) => {
+                        events::emit_terminal_data(&app_handle, sid, &data);
+                    }
+                    Err(_) => {
+                        events::emit_terminal_exit(&app_handle, sid, 0);
+                        break;
+                    }
+                }
+            }
+        });
+
+        Ok(())
+    }
+
+    pub async fn disconnect(
+        app: &AppHandle,
+        session_manager: &SessionManager,
+        session_id: Uuid,
+    ) -> Result<(), DomainError> {
+        events::emit_connection_state(app, session_id, "disconnecting");
+
+        if let Some(pty) = session_manager.remove_pty(session_id).await {
+            let _ = pty.close().await;
+        }
+
+        if let Some(client) = session_manager.remove_client(session_id).await {
+            let _ = client.disconnect().await;
+        }
+
+        events::emit_connection_state(app, session_id, "disconnected");
+        tracing::info!("Session {} disconnected", session_id);
+
+        Ok(())
+    }
+
+    pub async fn reconnect(
+        app: &AppHandle,
+        pool: &SqlitePool,
+        session_manager: &SessionManager,
+        session_id: Uuid,
+        profile: &ServerProfile,
+        password: Option<&str>,
+    ) -> Result<(), DomainError> {
+        events::emit_connection_state(app, session_id, "reconnecting");
+
+        if let Some(pty) = session_manager.remove_pty(session_id).await {
+            let _ = pty.close().await;
+        }
+        if let Some(client) = session_manager.remove_client(session_id).await {
+            let _ = client.disconnect().await;
+        }
+
+        let host_key_handle = session_manager.host_key_handle();
+        let passphrase_handle = session_manager.passphrase_handle();
+        let client = SshClient::connect(
+            app.clone(),
+            pool.clone(),
+            &profile.hostname,
+            profile.port,
+            &profile.username,
+            &profile.auth_type,
+            profile.private_key_path.as_deref(),
+            password,
+            host_key_handle,
+            &passphrase_handle,
+            &session_manager.credential_cache,
+        )
+        .await
+        .map_err(|e| {
+            let err_msg = format!("{:?}", e);
+            tracing::error!("Reconnect failed to {}@{}: {}", profile.username, profile.hostname, err_msg);
+            events::emit_connection_error(app, session_id, &err_msg, "connection_error");
+            events::emit_connection_state(app, session_id, "failed");
+            e
+        })?;
+
+        session_manager.insert_client(session_id, client).await;
+        events::emit_connection_state(app, session_id, "connected");
+
+        tracing::info!("Session {} reconnected", session_id);
+        Ok(())
+    }
+}

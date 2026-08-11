@@ -112,6 +112,7 @@ export function ProfilesPanel() {
 
     const connect = useConnectionStore((s) => s.connect);
     const createTab = useTabStore((s) => s.createTab);
+    const setPaneLayout = useTabStore((s) => s.setPaneLayout);
 
     const folderIds = useMemo(() => folders.map((f) => f.id), [folders]);
     const { isExpanded, toggle } = useExpandedFolders(folderIds);
@@ -143,12 +144,18 @@ export function ProfilesPanel() {
     const handleConnect = useCallback(async (profile: ServerProfile) => {
         setError(null);
         try {
-            await connect(profile.id);
-            createTab(profile.name);
+            const sessionId = await connect(profile.id);
+            const tabId = createTab(profile.name);
+            setPaneLayout(tabId, {
+                type: 'leaf',
+                id: crypto.randomUUID(),
+                sessionId,
+                contentType: 'terminal',
+            });
         } catch (e) {
             setError(extractErrorMessage(e));
         }
-    }, [connect, createTab]);
+    }, [connect, createTab, setPaneLayout]);
 
     const handleDuplicate = useCallback(async (profile: ServerProfile) => {
         setError(null);
@@ -601,8 +608,14 @@ export function ProfilesPanel() {
                     !open && setConnectAsProfile(null)
                 }
                 profile={connectAsProfile}
-                onConnect={() => {
-                    createTab(connectAsProfile?.name ?? 'Terminal');
+                onConnect={(sessionId) => {
+                    const tabId = createTab(connectAsProfile?.name ?? 'Terminal');
+                    setPaneLayout(tabId, {
+                        type: 'leaf',
+                        id: crypto.randomUUID(),
+                        sessionId,
+                        contentType: 'terminal',
+                    });
                     setConnectAsProfile(null);
                 }}
             />

@@ -1,3 +1,7 @@
+use tauri::{AppHandle, Emitter};
+use uuid::Uuid;
+use serde::Serialize;
+
 pub const TERMINAL_DATA: &str = "terminal:data";
 pub const TERMINAL_EXIT: &str = "terminal:exit";
 pub const CONNECTION_STATE: &str = "connection:state";
@@ -9,3 +13,146 @@ pub const TRANSFER_PROGRESS: &str = "transfer:progress";
 pub const TRANSFER_COMPLETE: &str = "transfer:complete";
 pub const TRANSFER_ERROR: &str = "transfer:error";
 pub const SFTP_DIRECTORY_CHANGED: &str = "sftp:directory-changed";
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TerminalDataPayload {
+    pub session_id: String,
+    pub data: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TerminalExitPayload {
+    pub session_id: String,
+    pub exit_code: i32,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectionStatePayload {
+    pub session_id: String,
+    pub state: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectionErrorPayload {
+    pub session_id: String,
+    pub error: String,
+    pub error_type: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostKeyRequiredPayload {
+    pub request_id: String,
+    pub hostname: String,
+    pub port: u16,
+    pub fingerprint: String,
+    pub algorithm: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostKeyChangedPayload {
+    pub request_id: String,
+    pub hostname: String,
+    pub port: u16,
+    pub old_fingerprint: String,
+    pub new_fingerprint: String,
+    pub algorithm: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PassphraseRequiredPayload {
+    pub request_id: String,
+    pub key_path: String,
+    pub fingerprint: Option<String>,
+}
+
+pub fn emit_terminal_data(app: &AppHandle, session_id: Uuid, data: &[u8]) {
+    let payload = TerminalDataPayload {
+        session_id: session_id.to_string(),
+        data: String::from_utf8_lossy(data).into_owned(),
+    };
+    let _ = app.emit(TERMINAL_DATA, payload);
+}
+
+pub fn emit_terminal_exit(app: &AppHandle, session_id: Uuid, exit_code: i32) {
+    let payload = TerminalExitPayload {
+        session_id: session_id.to_string(),
+        exit_code,
+    };
+    let _ = app.emit(TERMINAL_EXIT, payload);
+}
+
+pub fn emit_connection_state(app: &AppHandle, session_id: Uuid, state: &str) {
+    let payload = ConnectionStatePayload {
+        session_id: session_id.to_string(),
+        state: state.to_string(),
+    };
+    let _ = app.emit(CONNECTION_STATE, payload);
+}
+
+pub fn emit_connection_error(app: &AppHandle, session_id: Uuid, error: &str, error_type: &str) {
+    let payload = ConnectionErrorPayload {
+        session_id: session_id.to_string(),
+        error: error.to_string(),
+        error_type: error_type.to_string(),
+    };
+    let _ = app.emit(CONNECTION_ERROR, payload);
+}
+
+pub fn emit_host_key_required(
+    app: &AppHandle,
+    request_id: &str,
+    hostname: &str,
+    port: u16,
+    fingerprint: &str,
+    algorithm: &str,
+) {
+    let payload = HostKeyRequiredPayload {
+        request_id: request_id.to_string(),
+        hostname: hostname.to_string(),
+        port,
+        fingerprint: fingerprint.to_string(),
+        algorithm: algorithm.to_string(),
+    };
+    let _ = app.emit(HOST_KEY_REQUIRED, payload);
+}
+
+pub fn emit_host_key_changed(
+    app: &AppHandle,
+    request_id: &str,
+    hostname: &str,
+    port: u16,
+    old_fingerprint: &str,
+    new_fingerprint: &str,
+    algorithm: &str,
+) {
+    let payload = HostKeyChangedPayload {
+        request_id: request_id.to_string(),
+        hostname: hostname.to_string(),
+        port,
+        old_fingerprint: old_fingerprint.to_string(),
+        new_fingerprint: new_fingerprint.to_string(),
+        algorithm: algorithm.to_string(),
+    };
+    let _ = app.emit(HOST_KEY_CHANGED, payload);
+}
+
+pub fn emit_passphrase_required(
+    app: &AppHandle,
+    request_id: &str,
+    key_path: &str,
+    fingerprint: Option<String>,
+) {
+    let payload = PassphraseRequiredPayload {
+        request_id: request_id.to_string(),
+        key_path: key_path.to_string(),
+        fingerprint,
+    };
+    let _ = app.emit(PASSPHRASE_REQUIRED, payload);
+}

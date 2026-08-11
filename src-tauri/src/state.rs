@@ -1,9 +1,72 @@
+use std::collections::HashMap;
+use std::sync::Arc;
 use sqlx::SqlitePool;
+use tokio::sync::Mutex;
+use uuid::Uuid;
+
 use crate::application::credential_service::CredentialService;
+use crate::domain::credentials::cache::SessionCredentialCache;
+use crate::infrastructure::ssh::auth::{PassphraseResolver, PassphraseResolverHandle};
+use crate::infrastructure::ssh::host_keys::{HostKeyResolver, HostKeyResolverHandle};
+use crate::infrastructure::ssh::client::SshClient;
+use crate::infrastructure::ssh::pty::SshPtySession;
+
+pub struct SessionManager {
+    pub ssh_clients: Mutex<HashMap<Uuid, SshClient>>,
+    pub pty_sessions: Mutex<HashMap<Uuid, Arc<SshPtySession>>>,
+    pub host_key_resolver: HostKeyResolver,
+    pub passphrase_resolver: PassphraseResolver,
+    pub credential_cache: SessionCredentialCache,
+}
+
+impl SessionManager {
+    pub fn new() -> Self {
+        Self {
+            ssh_clients: Mutex::new(HashMap::new()),
+            pty_sessions: Mutex::new(HashMap::new()),
+            host_key_resolver: HostKeyResolver::new(),
+            passphrase_resolver: PassphraseResolver::new(),
+            credential_cache: SessionCredentialCache::new(),
+        }
+    }
+
+    pub fn host_key_handle(&self) -> HostKeyResolverHandle {
+        self.host_key_resolver.clone_handle()
+    }
+
+    pub fn passphrase_handle(&self) -> PassphraseResolverHandle {
+        self.passphrase_resolver.clone_handle()
+    }
+
+    pub async fn insert_client(&self, session_id: Uuid, client: SshClient) {
+        self.ssh_clients.lock().await.insert(session_id, client);
+    }
+
+    pub async fn get_client(&self, session_id: Uuid) -> Option<SshClient> {
+        self.ssh_clients.lock().await.remove(&session_id)
+    }
+
+    pub async fn remove_client(&self, session_id: Uuid) -> Option<SshClient> {
+        self.ssh_clients.lock().await.remove(&session_id)
+    }
+
+    pub async fn insert_pty(&self, session_id: Uuid, pty: Arc<SshPtySession>) {
+        self.pty_sessions.lock().await.insert(session_id, pty);
+    }
+
+    pub async fn get_pty(&self, session_id: Uuid) -> Option<Arc<SshPtySession>> {
+        self.pty_sessions.lock().await.get(&session_id).cloned()
+    }
+
+    pub async fn remove_pty(&self, session_id: Uuid) -> Option<Arc<SshPtySession>> {
+        self.pty_sessions.lock().await.remove(&session_id)
+    }
+}
 
 pub struct AppState {
     pub db: Option<SqlitePool>,
     pub credential_service: CredentialService,
+    pub session_manager: Arc<SessionManager>,
 }
 
 impl AppState {
@@ -11,6 +74,7 @@ impl AppState {
         Self {
             db: None,
             credential_service: CredentialService::new(),
+            session_manager: Arc::new(SessionManager::new()),
         }
     }
 

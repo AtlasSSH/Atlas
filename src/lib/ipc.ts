@@ -17,8 +17,11 @@ import type { TerminalSearchResult } from '@/types/terminal';
 
 // --- Connection commands ---
 
-export const connectSsh = (profileId: string): Promise<string> =>
-    invoke<string>('connect_ssh', { profileId });
+export const connectSsh = (
+    profileId: string,
+    password?: string,
+): Promise<string> =>
+    invoke<string>('connect_ssh', { profileId, password });
 
 export const connectSshInline = (params: {
     hostname: string;
@@ -26,19 +29,25 @@ export const connectSshInline = (params: {
     username: string;
     authType: string;
     privateKeyPath: string | null;
+    password?: string;
 }): Promise<string> => invoke<string>('connect_ssh_inline', {
     hostname: params.hostname,
     port: params.port,
     username: params.username,
     authType: params.authType,
     privateKeyPath: params.privateKeyPath,
+    password: params.password,
 });
 
 export const disconnectSession = (sessionId: string): Promise<void> =>
     invoke<void>('disconnect_session', { sessionId });
 
-export const reconnectSession = (sessionId: string): Promise<void> =>
-    invoke<void>('reconnect_session', { sessionId });
+export const reconnectSession = (
+    sessionId: string,
+    profileId: string,
+    password?: string,
+): Promise<void> =>
+    invoke<void>('reconnect_session', { sessionId, profileId, password });
 
 export const createLocalTerminal = (shell: string | null): Promise<string> =>
     invoke<string>('create_local_terminal', { shell });
@@ -232,15 +241,12 @@ export const acceptNewHostKey = (
 
 // --- Passphrase commands ---
 
-export const providePassphrase = (
+export const confirmPassphrase = (
     requestId: string,
-    passphrase: string,
+    passphrase: string | null,
     remember: boolean,
 ): Promise<void> =>
-    invoke<void>('provide_passphrase', { requestId, passphrase, remember });
-
-export const cancelPassphrase = (requestId: string): Promise<void> =>
-    invoke<void>('cancel_passphrase', { requestId });
+    invoke<void>('confirm_passphrase', { requestId, passphrase, remember });
 
 // --- Settings commands ---
 

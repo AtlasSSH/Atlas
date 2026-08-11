@@ -2,8 +2,15 @@ use crate::error::ipc::IpcError;
 use crate::state::AppState;
 use crate::infrastructure::credentials::keyring_store::KeyringStore;
 use crate::domain::credentials::store::CredentialStore;
-use std::sync::Mutex;
+use crate::infrastructure::ssh::auth::PassphraseResponse;
+use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager};
+
+fn get_session_manager(app: &AppHandle) -> Result<Arc<crate::state::SessionManager>, IpcError> {
+    let state = app.state::<Mutex<AppState>>();
+    let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+    Ok(s.session_manager.clone())
+}
 
 #[tauri::command]
 pub async fn store_credential(_app: AppHandle, credential_id: String, secret: String) -> Result<(), IpcError> {
@@ -37,4 +44,24 @@ pub async fn forget_cached_passphrase(app: AppHandle, key_path: String) -> Resul
     let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
     s.credential_service.forget_cached_passphrase(&key_path);
     Ok(())
+}
+
+#[tauri::command]
+pub async fn confirm_passphrase(
+    app: AppHandle,
+    request_id: String,
+    passphrase: Option<String>,
+    remember: bool,
+) -> Result<(), IpcError> {
+    let session_manager = get_session_manager(&app)?;
+    let response = match passphrase {
+        Some(p) => PassphraseResponse::Passphrase { passphrase: p, remember },
+        None => PassphraseResponse::Cancelled,
+    };
+    let resolved = session_manager.passphrase_handle().resolve(&request_id, response);
+    if resolved {
+        Ok(())
+    } else {
+        Err(IpcError::new("PASSPHRASE_NOT_FOUND", "No pending passphrase request with that ID"))
+    }
 }
