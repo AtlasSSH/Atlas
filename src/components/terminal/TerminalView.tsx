@@ -10,14 +10,17 @@ import { getTerminalTheme } from '@/lib/terminal-themes';
 
 interface TerminalViewProps {
     sessionId: string;
+    isActive: boolean;
 }
 
-export function TerminalView({ sessionId }: TerminalViewProps) {
+export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
     const containerRef = useRef<HTMLDivElement>(null);
     const termRef = useRef<Terminal | null>(null);
     const fitRef = useRef<FitAddon | null>(null);
     const searchRef = useRef<SearchAddon | null>(null);
     const lastDataRef = useRef<string>('');
+    const isActiveRef = useRef(isActive);
+    isActiveRef.current = isActive;
 
     const buffer = useTerminalStore((s) => s.buffers[sessionId]);
 
@@ -47,7 +50,9 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
 
         term.open(containerRef.current);
         fit.fit();
-        term.focus();
+        if (isActiveRef.current) {
+            term.focus();
+        }
 
         termRef.current = term;
         fitRef.current = fit;
@@ -62,7 +67,9 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
         });
 
         const resizeObserver = new ResizeObserver(() => {
-            fit.fit();
+            if (containerRef.current?.offsetParent !== null) {
+                fit.fit();
+            }
         });
         resizeObserver.observe(containerRef.current);
 
@@ -82,6 +89,18 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
             searchRef.current = null;
         };
     }, [sessionId]);
+
+    // Re-fit and focus when this terminal becomes active
+    useEffect(() => {
+        if (!isActive) return;
+        const term = termRef.current;
+        const fit = fitRef.current;
+        if (!term || !fit) return;
+        requestAnimationFrame(() => {
+            fit.fit();
+            term.focus();
+        });
+    }, [isActive]);
 
     // Update terminal theme when app theme changes
     useEffect(() => {

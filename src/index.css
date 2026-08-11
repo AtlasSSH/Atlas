@@ -74,11 +74,11 @@
     --terminal-scrollbar-thumb: rgba(0, 0, 0, 0.3);
     --terminal-scrollbar-thumb-hover: rgba(0, 0, 0, 0.5);
     --terminal-scrollbar-track: transparent;
-    --terminal-bg: #ffffff;
+    --terminal-bg: var(--background);
 }
 
 .dark {
-    --color-background: hsl(240 10% 3.9%);
+    --color-background: #0a0a0a;
     --color-foreground: hsl(0 0% 98%);
     --color-card: hsl(240 10% 3.9%);
     --color-card-foreground: hsl(0 0% 98%);
@@ -105,7 +105,7 @@
     --color-sidebar-accent-foreground: hsl(240 4.8% 95.9%);
     --color-sidebar-border: hsl(240 3.7% 15.9%);
     --color-sidebar-ring: hsl(217.2 91.2% 59.8%);
-    --background: oklch(0.145 0 0);
+    --background: #0a0a0a;
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
     --card-foreground: oklch(0.985 0 0);
@@ -139,7 +139,7 @@
     --terminal-scrollbar-thumb: rgba(255, 255, 255, 0.25);
     --terminal-scrollbar-thumb-hover: rgba(255, 255, 255, 0.4);
     --terminal-scrollbar-track: transparent;
-    --terminal-bg: #1e1e2e;
+    --terminal-bg: var(--background);
 }
 
 @layer base {

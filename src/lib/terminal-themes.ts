@@ -1,11 +1,6 @@
 import type { ITheme } from '@xterm/xterm';
 
-const darkTheme: ITheme = {
-    background: '#1e1e2e',
-    foreground: '#cdd6f4',
-    cursor: '#f5e0dc',
-    cursorAccent: '#1e1e2e',
-    selectionBackground: '#585b7080',
+const darkAnsi: Pick<ITheme, 'black' | 'red' | 'green' | 'yellow' | 'blue' | 'magenta' | 'cyan' | 'white' | 'brightBlack' | 'brightRed' | 'brightGreen' | 'brightYellow' | 'brightBlue' | 'brightMagenta' | 'brightCyan' | 'brightWhite'> = {
     black: '#45475a',
     red: '#f38ba8',
     green: '#a6e3a1',
@@ -24,12 +19,7 @@ const darkTheme: ITheme = {
     brightWhite: '#a6adc8',
 };
 
-const lightTheme: ITheme = {
-    background: '#ffffff',
-    foreground: '#1e1e2e',
-    cursor: '#1e1e2e',
-    cursorAccent: '#ffffff',
-    selectionBackground: '#acb0be80',
+const lightAnsi: Pick<ITheme, 'black' | 'red' | 'green' | 'yellow' | 'blue' | 'magenta' | 'cyan' | 'white' | 'brightBlack' | 'brightRed' | 'brightGreen' | 'brightYellow' | 'brightBlue' | 'brightMagenta' | 'brightCyan' | 'brightWhite'> = {
     black: '#1e1e2e',
     red: '#d20f39',
     green: '#40a02b',
@@ -48,8 +38,22 @@ const lightTheme: ITheme = {
     brightWhite: '#bcc0cc',
 };
 
+function readCssVar(name: string, fallback: string): string {
+    const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return value || fallback;
+}
+
 export function getTerminalTheme(): ITheme {
-    return document.documentElement.classList.contains('dark')
-        ? darkTheme
-        : lightTheme;
+    const isDark = document.documentElement.classList.contains('dark');
+    const ansi = isDark ? darkAnsi : lightAnsi;
+    const bg = readCssVar('--background', isDark ? '#0a0a0a' : '#ffffff');
+    const fg = readCssVar('--foreground', isDark ? '#fafafa' : '#1e1e2e');
+    return {
+        background: bg,
+        foreground: fg,
+        cursor: fg,
+        cursorAccent: bg,
+        selectionBackground: isDark ? '#585b7080' : '#acb0be80',
+        ...ansi,
+    };
 }
