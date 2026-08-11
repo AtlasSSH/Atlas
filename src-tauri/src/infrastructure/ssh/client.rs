@@ -5,6 +5,7 @@ use russh::client::{self, Handle, AuthResult};
 use russh::keys::{self, Algorithm, HashAlg, PrivateKeyWithHashAlg};
 use russh::keys::agent::client::AgentClient;
 use russh::Channel;
+use russh_sftp::client::SftpSession;
 use sqlx::SqlitePool;
 use tauri::AppHandle;
 
@@ -232,6 +233,27 @@ impl SshClient {
             .map_err(|e| DomainError::Terminal(e.to_string()))?;
 
         Ok(channel)
+    }
+
+    pub async fn open_sftp(&self) -> Result<Arc<SftpSession>, DomainError> {
+        tracing::info!("Opening SFTP subsystem");
+
+        let channel = self.handle.channel_open_session()
+            .await
+            .map_err(|e| DomainError::Sftp(e.to_string()))?;
+
+        channel.request_subsystem(true, "sftp")
+            .await
+            .map_err(|e| DomainError::Sftp(format!("SFTP subsystem request failed: {}", e)))?;
+
+        let stream = channel.into_stream();
+
+        let session = SftpSession::new(stream)
+            .await
+            .map_err(|e| DomainError::Sftp(format!("SFTP session init failed: {}", e)))?;
+
+        tracing::info!("SFTP subsystem connected");
+        Ok(Arc::new(session))
     }
 
     pub async fn disconnect(self) -> Result<(), DomainError> {
