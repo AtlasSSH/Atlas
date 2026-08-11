@@ -7,9 +7,11 @@ mod infrastructure;
 mod logging;
 mod state;
 
+use std::sync::{Arc, Mutex};
 use state::AppState;
-use std::sync::Mutex;
 use tauri::Manager;
+
+use crate::domain::transfers::manager::TransferManager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -32,6 +34,17 @@ pub fn run() {
                     }
                 });
             }
+
+            if let Ok(mut s) = state.lock() {
+                let session_manager = s.session_manager.clone();
+                let mgr = Arc::new(TransferManager::new(
+                    app.handle().clone(),
+                    session_manager,
+                    4,
+                ));
+                s.transfer_manager = Mutex::new(Some(mgr));
+            }
+
             tracing::info!("Klyra application starting up");
 
             #[cfg(debug_assertions)]
@@ -67,6 +80,10 @@ pub fn run() {
             commands::sftp::rename_remote_file,
             commands::sftp::upload_file,
             commands::sftp::download_file,
+            // Files
+            commands::files::pick_local_file,
+            commands::files::pick_local_folder,
+            commands::files::get_home_directory,
             // Profiles
             commands::profiles::get_server_profiles,
             commands::profiles::get_server_profile,
@@ -112,6 +129,7 @@ pub fn run() {
             commands::transfers::cancel_transfer,
             commands::transfers::retry_transfer,
             commands::transfers::clear_completed_transfers,
+            commands::transfers::list_transfers,
             // WSL
             commands::wsl::list_wsl_distributions,
         ])
