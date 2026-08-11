@@ -44,13 +44,13 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         term.loadAddon(fit);
         term.loadAddon(search);
 
+        term.open(containerRef.current);
+
         try {
             term.loadAddon(new WebglAddon());
         } catch {
             // WebGL not available, fall back to canvas renderer
         }
-
-        term.open(containerRef.current);
 
         const doInitialFit = () => {
             fit.fit();
