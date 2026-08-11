@@ -1,5 +1,6 @@
 pub mod connection;
 pub mod credentials;
+pub mod files;
 pub mod folders;
 pub mod host_keys;
 pub mod keys;

@@ -1,42 +1,204 @@
-use crate::error::ipc::IpcError;
+use std::sync::Mutex;
+use tauri::{AppHandle, Manager};
+use uuid::Uuid;
+
 use crate::domain::files::models::FileEntry;
+use crate::domain::files::provider::FileProvider;
+use crate::domain::transfers::models::TransferDirection;
+use crate::error::domain::DomainError;
+use crate::error::ipc::IpcError;
+use crate::domain::transfers::manager::TransferManager;
+use crate::infrastructure::sftp::file_provider::SftpFileProvider;
+use crate::state::{AppState, SessionManager};
+use std::sync::Arc;
 
-#[tauri::command]
-pub async fn list_sftp_directory(_session_id: String, _path: String) -> Result<Vec<FileEntry>, IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "SFTP will be available in Phase 6"))
+fn get_session_manager(app: &AppHandle) -> Result<Arc<SessionManager>, IpcError> {
+    let state = app.state::<Mutex<AppState>>();
+    let s = state
+        .lock()
+        .map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+    Ok(s.session_manager.clone())
+}
+
+fn get_transfer_manager(app: &AppHandle) -> Result<Arc<TransferManager>, IpcError> {
+    let state = app.state::<Mutex<AppState>>();
+    let s = state
+        .lock()
+        .map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+    let guard = s.transfer_manager
+        .lock()
+        .map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+    guard
+        .clone()
+        .ok_or_else(|| IpcError::new("NOT_INITIALIZED", "Transfer manager not initialized"))
+}
+
+fn validate_remote_path(path: &str) -> Result<(), IpcError> {
+    if path.contains('\0') {
+        return Err(IpcError::new(
+            "PATH_TRAVERSAL",
+            "Remote path contains null byte",
+        ));
+    }
+    Ok(())
+}
+
+async fn ensure_provider(
+    session_manager: &SessionManager,
+    session_id: &str,
+) -> Result<SftpFileProvider, IpcError> {
+    let sid = Uuid::parse_str(session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?;
+
+    if session_manager.get_sftp_session(sid).await.is_none() {
+        session_manager
+            .open_sftp_for_session(sid)
+            .await
+            .map_err(|e| IpcError::new("SFTP_ERROR", e.to_string()))?;
+    }
+
+    let session = session_manager
+        .get_sftp_session(sid)
+        .await
+        .ok_or_else(|| IpcError::new("SFTP_ERROR", "SFTP session not available"))?;
+
+    Ok(SftpFileProvider::new(session))
+}
+
+fn domain_to_ipc(e: DomainError) -> IpcError {
+    match &e {
+        DomainError::FileNotFound(_) => IpcError::new("FILE_NOT_FOUND", e.to_string()),
+        DomainError::PermissionDenied(_) => IpcError::new("PERMISSION_DENIED", e.to_string()),
+        DomainError::PathTraversal(_) => IpcError::new("PATH_TRAVERSAL", e.to_string()),
+        DomainError::Sftp(_) => IpcError::new("SFTP_ERROR", e.to_string()),
+        _ => IpcError::new("INTERNAL", e.to_string()),
+    }
 }
 
 #[tauri::command]
-pub async fn stat_remote_file(_session_id: String, _path: String) -> Result<FileEntry, IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "SFTP will be available in Phase 6"))
+pub async fn list_sftp_directory(
+    app: AppHandle,
+    session_id: String,
+    path: String,
+) -> Result<Vec<FileEntry>, IpcError> {
+    validate_remote_path(&path)?;
+    let sm = get_session_manager(&app)?;
+    let provider = ensure_provider(&sm, &session_id).await?;
+    provider.list_dir(&path).await.map_err(domain_to_ipc)
 }
 
 #[tauri::command]
-pub async fn create_remote_directory(_session_id: String, _path: String) -> Result<(), IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "SFTP will be available in Phase 6"))
+pub async fn stat_remote_file(
+    app: AppHandle,
+    session_id: String,
+    path: String,
+) -> Result<FileEntry, IpcError> {
+    validate_remote_path(&path)?;
+    let sm = get_session_manager(&app)?;
+    let provider = ensure_provider(&sm, &session_id).await?;
+    provider.stat(&path).await.map_err(domain_to_ipc)
 }
 
 #[tauri::command]
-pub async fn delete_remote_file(_session_id: String, _path: String) -> Result<(), IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "SFTP will be available in Phase 6"))
+pub async fn create_remote_directory(
+    app: AppHandle,
+    session_id: String,
+    path: String,
+) -> Result<(), IpcError> {
+    validate_remote_path(&path)?;
+    let sm = get_session_manager(&app)?;
+    let provider = ensure_provider(&sm, &session_id).await?;
+    provider.mkdir(&path).await.map_err(domain_to_ipc)
 }
 
 #[tauri::command]
-pub async fn delete_remote_directory(_session_id: String, _path: String) -> Result<(), IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "SFTP will be available in Phase 6"))
+pub async fn delete_remote_file(
+    app: AppHandle,
+    session_id: String,
+    path: String,
+) -> Result<(), IpcError> {
+    validate_remote_path(&path)?;
+    let sm = get_session_manager(&app)?;
+    let provider = ensure_provider(&sm, &session_id).await?;
+    provider.remove_file(&path).await.map_err(domain_to_ipc)
 }
 
 #[tauri::command]
-pub async fn rename_remote_file(_session_id: String, _from: String, _to: String) -> Result<(), IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "SFTP will be available in Phase 6"))
+pub async fn delete_remote_directory(
+    app: AppHandle,
+    session_id: String,
+    path: String,
+) -> Result<(), IpcError> {
+    validate_remote_path(&path)?;
+    let sm = get_session_manager(&app)?;
+    let provider = ensure_provider(&sm, &session_id).await?;
+    provider.remove_dir(&path).await.map_err(domain_to_ipc)
 }
 
 #[tauri::command]
-pub async fn upload_file(_session_id: String, _local_path: String, _remote_path: String) -> Result<String, IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "File transfers will be available in Phase 7"))
+pub async fn rename_remote_file(
+    app: AppHandle,
+    session_id: String,
+    from: String,
+    to: String,
+) -> Result<(), IpcError> {
+    validate_remote_path(&from)?;
+    validate_remote_path(&to)?;
+    let sm = get_session_manager(&app)?;
+    let provider = ensure_provider(&sm, &session_id).await?;
+    provider.rename(&from, &to).await.map_err(domain_to_ipc)
 }
 
 #[tauri::command]
-pub async fn download_file(_session_id: String, _remote_path: String, _local_path: String) -> Result<String, IpcError> {
-    Err(IpcError::new("NOT_IMPLEMENTED", "File transfers will be available in Phase 7"))
+pub async fn upload_file(
+    app: AppHandle,
+    session_id: String,
+    local_path: String,
+    remote_path: String,
+) -> Result<String, IpcError> {
+    validate_remote_path(&remote_path)?;
+    let sid = Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?;
+
+    let sm = get_session_manager(&app)?;
+    if sm.get_sftp_session(sid).await.is_none() {
+        sm.open_sftp_for_session(sid)
+            .await
+            .map_err(|e| IpcError::new("SFTP_ERROR", e.to_string()))?;
+    }
+
+    let tm = get_transfer_manager(&app)?;
+    let transfer_id = tm
+        .start_transfer(sid, TransferDirection::Upload, local_path, remote_path)
+        .await
+        .map_err(|e| IpcError::new("TRANSFER_FAILED", e.to_string()))?;
+
+    Ok(transfer_id.to_string())
+}
+
+#[tauri::command]
+pub async fn download_file(
+    app: AppHandle,
+    session_id: String,
+    remote_path: String,
+    local_path: String,
+) -> Result<String, IpcError> {
+    validate_remote_path(&remote_path)?;
+    let sid = Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?;
+
+    let sm = get_session_manager(&app)?;
+    if sm.get_sftp_session(sid).await.is_none() {
+        sm.open_sftp_for_session(sid)
+            .await
+            .map_err(|e| IpcError::new("SFTP_ERROR", e.to_string()))?;
+    }
+
+    let tm = get_transfer_manager(&app)?;
+    let transfer_id = tm
+        .start_transfer(sid, TransferDirection::Download, remote_path, local_path)
+        .await
+        .map_err(|e| IpcError::new("TRANSFER_FAILED", e.to_string()))?;
+
+    Ok(transfer_id.to_string())
 }
