@@ -61,6 +61,7 @@ import {
 } from '@/lib/ipc';
 import { useConnectionStore } from '@/stores/connectionStore';
 import { useTabStore } from '@/stores/tabStore';
+import { useSidebarStore } from '@/stores/sidebarStore';
 import { useExpandedFolders } from '@/hooks/useExpandedFolders';
 import { useTreeKeyboardNav } from '@/hooks/useTreeKeyboardNav';
 import {
@@ -181,6 +182,42 @@ export function ProfilesPanel() {
             }
         },
         [refresh],
+    );
+
+    const sessions = useConnectionStore((s) => s.sessions);
+
+    const handleBrowseFiles = useCallback(
+        async (profile: ServerProfile) => {
+            setError(null);
+            try {
+                const existingSession = Object.values(sessions).find(
+                    (s) => s.profileId === profile.id && s.state !== 'failed' && s.state !== 'disconnected',
+                );
+
+                let sessionId = existingSession?.sessionId;
+                if (!sessionId) {
+                    sessionId = await connect(profile.id, profile.name);
+                }
+
+                const existingTab = useTabStore.getState().findTabBySessionId(sessionId);
+                if (existingTab) {
+                    useTabStore.getState().switchTab(existingTab.id);
+                } else {
+                    const tabId = createTab(profile.name, profile.iconColor);
+                    setPaneLayout(tabId, {
+                        type: 'leaf',
+                        id: crypto.randomUUID(),
+                        sessionId,
+                        contentType: 'terminal',
+                    });
+                }
+
+                useSidebarStore.getState().setActiveTab('sftp');
+            } catch (e) {
+                setError(extractErrorMessage(e));
+            }
+        },
+        [connect, createTab, setPaneLayout, sessions],
     );
 
     const handleNewSubfolder = useCallback((parentId: string) => {
@@ -581,6 +618,9 @@ export function ProfilesPanel() {
                                                             onConnectAs={
                                                                 setConnectAsProfile
                                                             }
+                                                            onBrowseFiles={
+                                                                handleBrowseFiles
+                                                            }
                                                             onEdit={
                                                                 setEditingProfile
                                                             }
@@ -608,6 +648,9 @@ export function ProfilesPanel() {
                                                             }
                                                             onConnectAs={
                                                                 setConnectAsProfile
+                                                            }
+                                                            onBrowseFiles={
+                                                                handleBrowseFiles
                                                             }
                                                             onEdit={
                                                                 setEditingProfile
