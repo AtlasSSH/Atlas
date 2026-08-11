@@ -37,7 +37,11 @@ interface SftpStore {
     clearSession: (sessionId: string) => void;
     getPaths: (sessionId: string) => string[];
     getCachedDir: (sessionId: string, path: string) => FileEntry[] | null;
-    setCachedDir: (sessionId: string, path: string, entries: FileEntry[]) => void;
+    setCachedDir: (
+        sessionId: string,
+        path: string,
+        entries: FileEntry[],
+    ) => void;
     clearCachedDir: (sessionId: string, path: string) => void;
 }
 

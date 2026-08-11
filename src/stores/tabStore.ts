@@ -247,7 +247,8 @@ export const useTabStore = create<TabStore>((set, get) => ({
         function filterPanes(pane: PaneNode | null): PaneNode | null {
             if (!pane) return null;
             if (pane.type === 'leaf') {
-                if ((pane.contentType as unknown as string) === 'sftp') return null;
+                if ((pane.contentType as unknown as string) === 'sftp')
+                    return null;
                 if (validSessionIds.has(pane.sessionId)) return pane;
                 return null;
             }

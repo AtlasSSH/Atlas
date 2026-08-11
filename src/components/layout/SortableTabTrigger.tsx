@@ -17,10 +17,7 @@ interface SortableTabTriggerProps {
     onClose: (id: string) => void;
 }
 
-function SortableTabTriggerImpl({
-    tab,
-    onClose,
-}: SortableTabTriggerProps) {
+function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
     const {
         attributes,
         listeners,

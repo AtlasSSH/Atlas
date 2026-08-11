@@ -191,7 +191,10 @@ export function ProfilesPanel() {
             setError(null);
             try {
                 const existingSession = Object.values(sessions).find(
-                    (s) => s.profileId === profile.id && s.state !== 'failed' && s.state !== 'disconnected',
+                    (s) =>
+                        s.profileId === profile.id &&
+                        s.state !== 'failed' &&
+                        s.state !== 'disconnected',
                 );
 
                 let sessionId = existingSession?.sessionId;
@@ -199,7 +202,9 @@ export function ProfilesPanel() {
                     sessionId = await connect(profile.id, profile.name);
                 }
 
-                const existingTab = useTabStore.getState().findTabBySessionId(sessionId);
+                const existingTab = useTabStore
+                    .getState()
+                    .findTabBySessionId(sessionId);
                 if (existingTab) {
                     useTabStore.getState().switchTab(existingTab.id);
                 } else {

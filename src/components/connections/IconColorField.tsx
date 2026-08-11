@@ -47,7 +47,7 @@ export function IconColorField({ value, onChange }: IconColorFieldProps) {
                     variant='ghost'
                     size='icon-xs'
                     className={cn(
-                        'text-muted-foreground size-6 rounded-full border border-border',
+                        'text-muted-foreground border-border size-6 rounded-full border',
                         value === null && selectedDefaultClass,
                     )}
                     onClick={() => onChange(null)}
