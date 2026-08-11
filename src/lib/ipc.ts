@@ -7,6 +7,7 @@ import type {
     ExportResult,
     ImportResult,
     WslDistribution,
+    ActiveSessionInfo,
 } from '@/types/domain';
 import type {
     CreateServerProfileInput,
@@ -48,6 +49,9 @@ export const reconnectSession = (
     password?: string,
 ): Promise<void> =>
     invoke<void>('reconnect_session', { sessionId, profileId, password });
+
+export const listActiveSessions = (): Promise<ActiveSessionInfo[]> =>
+    invoke<ActiveSessionInfo[]>('list_active_sessions');
 
 export const createLocalTerminal = (shell: string | null): Promise<string> =>
     invoke<string>('create_local_terminal', { shell });

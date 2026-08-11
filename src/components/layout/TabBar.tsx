@@ -11,8 +11,8 @@ export function TabBar() {
 
     return (
         <Tabs value={activeTabId ?? undefined} onValueChange={switchTab}>
-            <div className='border-border flex items-center gap-1 border-b'>
-                <TabsList variant='line' className='bg-transparent'>
+            <div className='flex items-end gap-1 bg-muted pt-0'>
+                <TabsList className='bg-transparent p-0 h-9'>
                     {tabs.length === 0 ? (
                         <div className='flex items-center gap-2 px-3'>
                             <TerminalIcon className='text-muted-foreground size-4' />
@@ -25,7 +25,7 @@ export function TabBar() {
                             <TabsTrigger
                                 key={tab.id}
                                 value={tab.id}
-                                className='group flex-none gap-2'
+                                className='group flex-none gap-2 h-full -mb-px rounded-t-xl rounded-b-none border-0 border-b-transparent bg-transparent pr-1 text-muted-foreground after:hidden data-active:bg-background data-active:border-b-background data-active:text-foreground dark:data-active:bg-background dark:data-active:border-b-background dark:data-active:text-foreground'
                             >
                                 <TerminalIcon className='size-3.5' />
                                 <span>{tab.name}</span>
@@ -33,7 +33,7 @@ export function TabBar() {
                                     asChild
                                     variant='ghost'
                                     size='icon-xs'
-                                    className='ml-1 opacity-0 transition-opacity group-hover:opacity-100'
+                                    className='ml-1'
                                 >
                                     <span
                                         role='button'

@@ -1,6 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 import {
-    ResizableHandle,
     ResizablePanel,
     ResizablePanelGroup,
 } from '@/components/ui/resizable';
@@ -15,17 +14,23 @@ export const Route = createFileRoute('/')({
 
 function WorkspacePage() {
     return (
-        <ResizablePanelGroup orientation='horizontal' className='flex-1'>
-            <ResizablePanel defaultSize='18%' minSize='15%' maxSize='35%'>
+        <ResizablePanelGroup
+            orientation='horizontal'
+            proportionalLayout={false}
+            className='flex-1'
+        >
+            <ResizablePanel
+                preferredSize={300}
+                minSize={300}
+                maxSize={500}
+                className='h-full'
+            >
                 <Sidebar />
             </ResizablePanel>
-            <ResizableHandle withHandle />
-            <ResizablePanel minSize='65%'>
-                <div className='flex h-full flex-col'>
-                    <TabBar />
-                    <PaneLayout />
-                    <StatusBar />
-                </div>
+            <ResizablePanel className='h-full flex flex-col'>
+                <TabBar />
+                <PaneLayout />
+                <StatusBar />
             </ResizablePanel>
         </ResizablePanelGroup>
     );

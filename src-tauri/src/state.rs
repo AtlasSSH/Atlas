@@ -11,9 +11,21 @@ use crate::infrastructure::ssh::host_keys::{HostKeyResolver, HostKeyResolverHand
 use crate::infrastructure::ssh::client::SshClient;
 use crate::infrastructure::ssh::pty::SshPtySession;
 
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionInfo {
+    pub session_id: Uuid,
+    pub profile_id: Option<Uuid>,
+    pub profile_name: Option<String>,
+    pub terminal_type: String,
+    pub hostname: Option<String>,
+    pub username: Option<String>,
+}
+
 pub struct SessionManager {
     pub ssh_clients: Mutex<HashMap<Uuid, SshClient>>,
     pub pty_sessions: Mutex<HashMap<Uuid, Arc<SshPtySession>>>,
+    pub sessions: Mutex<HashMap<Uuid, SessionInfo>>,
     pub host_key_resolver: HostKeyResolver,
     pub passphrase_resolver: PassphraseResolver,
     pub credential_cache: SessionCredentialCache,
@@ -24,6 +36,7 @@ impl SessionManager {
         Self {
             ssh_clients: Mutex::new(HashMap::new()),
             pty_sessions: Mutex::new(HashMap::new()),
+            sessions: Mutex::new(HashMap::new()),
             host_key_resolver: HostKeyResolver::new(),
             passphrase_resolver: PassphraseResolver::new(),
             credential_cache: SessionCredentialCache::new(),
@@ -60,6 +73,22 @@ impl SessionManager {
 
     pub async fn remove_pty(&self, session_id: Uuid) -> Option<Arc<SshPtySession>> {
         self.pty_sessions.lock().await.remove(&session_id)
+    }
+
+    pub async fn insert_session_info(&self, session_id: Uuid, info: SessionInfo) {
+        self.sessions.lock().await.insert(session_id, info);
+    }
+
+    pub async fn get_session_info(&self, session_id: Uuid) -> Option<SessionInfo> {
+        self.sessions.lock().await.get(&session_id).cloned()
+    }
+
+    pub async fn remove_session_info(&self, session_id: Uuid) -> Option<SessionInfo> {
+        self.sessions.lock().await.remove(&session_id)
+    }
+
+    pub async fn list_sessions(&self) -> Vec<SessionInfo> {
+        self.sessions.lock().await.values().cloned().collect()
     }
 }
 

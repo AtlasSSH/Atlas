@@ -8,7 +8,7 @@ use crate::error::domain::DomainError;
 use crate::events;
 use crate::infrastructure::ssh::client::SshClient;
 use crate::infrastructure::ssh::pty::SshPtySession;
-use crate::state::SessionManager;
+use crate::state::{SessionInfo, SessionManager};
 
 pub struct ConnectionService;
 
@@ -50,6 +50,16 @@ impl ConnectionService {
         })?;
 
         session_manager.insert_client(session_id, client).await;
+
+        let session_info = SessionInfo {
+            session_id,
+            profile_id: Some(profile.id),
+            profile_name: Some(profile.name.clone()),
+            terminal_type: "ssh".to_string(),
+            hostname: Some(profile.hostname.clone()),
+            username: Some(profile.username.clone()),
+        };
+        session_manager.insert_session_info(session_id, session_info).await;
 
         events::emit_connection_state(app, session_id, "connected");
         tracing::info!("Session {} connected to {}@{}", session_id, profile.username, profile.hostname);
@@ -108,6 +118,8 @@ impl ConnectionService {
         if let Some(client) = session_manager.remove_client(session_id).await {
             let _ = client.disconnect().await;
         }
+
+        session_manager.remove_session_info(session_id).await;
 
         events::emit_connection_state(app, session_id, "disconnected");
         tracing::info!("Session {} disconnected", session_id);
