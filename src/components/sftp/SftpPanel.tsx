@@ -1,5 +1,4 @@
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { useMemo } from 'react';
 import {
     Empty,
     EmptyContent,
@@ -8,54 +7,71 @@ import {
     EmptyMedia,
     EmptyTitle,
 } from '@/components/ui/empty';
-import { ArrowUpIcon, FolderTreeIcon, RefreshCwIcon } from 'lucide-react';
-import {
-    Tooltip,
-    TooltipTrigger,
-    TooltipContent,
-} from '@/components/ui/tooltip';
+import { FolderTreeIcon, TerminalIcon } from 'lucide-react';
+import { useTabStore, type PaneNode } from '@/stores/tabStore';
+import { useConnectionStore } from '@/stores/connectionStore';
+import { SftpBrowser } from '@/components/sftp/SftpBrowser';
+
+function collectLeafSessionIds(pane: PaneNode | null): string[] {
+    if (!pane) return [];
+    if (pane.type === 'leaf') return [pane.sessionId];
+    return pane.children.flatMap((child) => collectLeafSessionIds(child));
+}
 
 export function SftpPanel() {
+    const activeTabId = useTabStore((s) => s.activeTabId);
+    const tabs = useTabStore((s) => s.tabs);
+    const sessions = useConnectionStore((s) => s.sessions);
+
+    const sshSessionId = useMemo(() => {
+        const activeTab = tabs.find((t) => t.id === activeTabId);
+        if (!activeTab?.paneLayout) return null;
+        const sessionIds = collectLeafSessionIds(activeTab.paneLayout);
+        for (const sid of sessionIds) {
+            const session = sessions[sid];
+            if (session?.terminalType === 'ssh' && session.state === 'connected') {
+                return sid;
+            }
+        }
+        return null;
+    }, [activeTabId, tabs, sessions]);
+
+    const hasNonSshSession = useMemo(() => {
+        if (sshSessionId) return false;
+        const activeTab = tabs.find((t) => t.id === activeTabId);
+        if (!activeTab?.paneLayout) return false;
+        const sessionIds = collectLeafSessionIds(activeTab.paneLayout);
+        return sessionIds.some((sid) => {
+            const session = sessions[sid];
+            return session && session.state === 'connected';
+        });
+    }, [sshSessionId, activeTabId, tabs, sessions]);
+
+    if (sshSessionId) {
+        return <SftpBrowser sessionId={sshSessionId} compact />;
+    }
+
     return (
-        <div className='bg-sidebar text-sidebar-foreground flex h-full flex-col'>
-            <div className='flex items-center gap-1 px-2 py-1.5'>
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <Button
-                            variant='ghost'
-                            size='icon'
-                            className='size-7'
-                            disabled
-                        >
-                            <RefreshCwIcon data-icon />
-                        </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side='bottom'>Refresh</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <Button
-                            variant='ghost'
-                            size='icon'
-                            className='size-7'
-                            disabled
-                        >
-                            <ArrowUpIcon data-icon />
-                        </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side='bottom'>Go Up</TooltipContent>
-                </Tooltip>
-                <Input readOnly value='/' className='h-7 text-xs' />
-            </div>
+        <div className='bg-sidebar text-sidebar-foreground flex flex-1 min-h-0 flex-col'>
             <div className='flex-1 overflow-y-auto p-2'>
                 <Empty>
                     <EmptyHeader>
                         <EmptyMedia variant='icon'>
-                            <FolderTreeIcon />
+                            {hasNonSshSession ? (
+                                <TerminalIcon />
+                            ) : (
+                                <FolderTreeIcon />
+                            )}
                         </EmptyMedia>
-                        <EmptyTitle>No active session</EmptyTitle>
+                        <EmptyTitle>
+                            {hasNonSshSession
+                                ? 'SSH sessions only'
+                                : 'No active session'}
+                        </EmptyTitle>
                         <EmptyDescription>
-                            Connect to a server to browse remote files.
+                            {hasNonSshSession
+                                ? 'SFTP is only available for SSH sessions. Switch to an SSH terminal tab.'
+                                : 'Connect to a server to browse remote files.'}
                         </EmptyDescription>
                     </EmptyHeader>
                     <EmptyContent />

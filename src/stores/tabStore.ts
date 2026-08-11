@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { useConnectionStore } from '@/stores/connectionStore';
+import { useSftpStore } from '@/stores/sftpStore';
 
-export type PaneContentType = 'terminal' | 'sftp';
+export type PaneContentType = 'terminal';
 
 export type PaneNode = PaneLeaf | PaneSplit;
 
@@ -154,9 +155,11 @@ export const useTabStore = create<TabStore>((set, get) => ({
             return newState;
         });
         const { disconnect, removeSession } = useConnectionStore.getState();
+        const { clearSession } = useSftpStore.getState();
         for (const sessionId of sessionIds) {
             void disconnect(sessionId).catch(() => {});
             removeSession(sessionId);
+            clearSession(sessionId);
         }
     },
 
@@ -229,6 +232,7 @@ export const useTabStore = create<TabStore>((set, get) => ({
         function filterPanes(pane: PaneNode | null): PaneNode | null {
             if (!pane) return null;
             if (pane.type === 'leaf') {
+                if ((pane.contentType as unknown as string) === 'sftp') return null;
                 if (validSessionIds.has(pane.sessionId)) return pane;
                 return null;
             }

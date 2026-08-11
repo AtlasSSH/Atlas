@@ -45,6 +45,7 @@ export interface PassphraseRequiredEvent {
 
 export interface TransferProgressEvent {
     transferId: string;
+    sessionId: string;
     transferredBytes: number;
     totalBytes: number | null;
     speedBps: number | null;
@@ -53,10 +54,12 @@ export interface TransferProgressEvent {
 
 export interface TransferCompleteEvent {
     transferId: string;
+    sessionId: string;
 }
 
 export interface TransferErrorEvent {
     transferId: string;
+    sessionId: string;
     error: string;
 }
 
