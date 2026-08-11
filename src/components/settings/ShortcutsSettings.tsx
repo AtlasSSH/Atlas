@@ -16,7 +16,7 @@ export function ShortcutsSettings() {
     const updateSettings = useSettingsStore((s) => s.updateSettings);
 
     const handleKeyChange = useCallback(
-        (key: 'reconnectKey' | 'closeTabKey', value: string) => {
+        (key: 'reconnectKey' | 'closeTabKey' | 'searchKey', value: string) => {
             const normalized = value.toLowerCase().slice(0, 1);
             if (/^[a-z0-9]$/.test(normalized) || normalized === '') {
                 void updateSettings({
@@ -78,6 +78,28 @@ export function ShortcutsSettings() {
                             onChange={(e) =>
                                 handleKeyChange(
                                     'closeTabKey',
+                                    e.target.value,
+                                )
+                            }
+                        />
+                    </div>
+                    <Separator />
+                    <div className="flex items-center justify-between gap-4">
+                        <div className="flex flex-col gap-1">
+                            <Label htmlFor="search-key">Search key</Label>
+                            <p className="text-muted-foreground text-xs">
+                                Press Ctrl+Shift+this key to search in the
+                                terminal.
+                            </p>
+                        </div>
+                        <Input
+                            id="search-key"
+                            className="w-16 text-center font-mono uppercase"
+                            maxLength={1}
+                            value={shortcuts.searchKey}
+                            onChange={(e) =>
+                                handleKeyChange(
+                                    'searchKey',
                                     e.target.value,
                                 )
                             }

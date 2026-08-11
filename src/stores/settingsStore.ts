@@ -39,6 +39,7 @@ const DEFAULT_SETTINGS: AppSettings = {
     shortcuts: {
         reconnectKey: 'r',
         closeTabKey: 'x',
+        searchKey: 'f',
     },
 };
 

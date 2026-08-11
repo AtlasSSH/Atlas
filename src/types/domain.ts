@@ -70,6 +70,7 @@ export interface SessionMeta {
     state: ConnectionState;
     terminalType: TerminalType;
     error: string | null;
+    terminalPrefs?: TerminalPrefs | null;
 }
 
 export interface FileEntry {

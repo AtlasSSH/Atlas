@@ -11,4 +11,5 @@ export type {
     TransferCompleteEvent,
     TransferErrorEvent,
     SftpDirectoryChangedEvent,
+    ReconnectAttemptEvent,
 } from '@/types/events';

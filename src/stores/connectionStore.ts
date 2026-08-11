@@ -42,7 +42,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
         })),
 
     connect: async (profileId, profileName, password) => {
-        const { connectSsh } = await import('@/lib/ipc');
+        const { connectSsh, getServerProfile } = await import('@/lib/ipc');
         const tempId = crypto.randomUUID();
         set((state) => ({
             sessions: {
@@ -59,6 +59,13 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
         }));
         try {
             const sessionId = await connectSsh(profileId, password);
+            let terminalPrefs = null;
+            try {
+                const profile = await getServerProfile(profileId);
+                terminalPrefs = profile.terminalPrefs ?? null;
+            } catch {
+                // Profile fetch failed — use global settings
+            }
             set((state) => {
                 const sessions = { ...state.sessions };
                 delete sessions[tempId];
@@ -69,6 +76,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     state: 'connected',
                     terminalType: 'ssh',
                     error: null,
+                    terminalPrefs,
                 };
                 return { sessions };
             });

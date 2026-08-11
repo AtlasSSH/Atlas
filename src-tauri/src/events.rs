@@ -13,6 +13,7 @@ pub const TRANSFER_PROGRESS: &str = "transfer:progress";
 pub const TRANSFER_COMPLETE: &str = "transfer:complete";
 pub const TRANSFER_ERROR: &str = "transfer:error";
 pub const SFTP_DIRECTORY_CHANGED: &str = "sftp:directory-changed";
+pub const RECONNECT_ATTEMPT: &str = "connection:reconnect-attempt";
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -157,4 +158,29 @@ pub fn emit_passphrase_required(
         fingerprint,
     };
     let _ = app.emit(PASSPHRASE_REQUIRED, payload);
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReconnectAttemptPayload {
+    pub session_id: String,
+    pub attempt: u32,
+    pub max_attempts: u32,
+    pub delay_ms: u64,
+}
+
+pub fn emit_reconnect_attempt(
+    app: &AppHandle,
+    session_id: Uuid,
+    attempt: u32,
+    max_attempts: u32,
+    delay_ms: u64,
+) {
+    let payload = ReconnectAttemptPayload {
+        session_id: session_id.to_string(),
+        attempt,
+        max_attempts,
+        delay_ms,
+    };
+    let _ = app.emit(RECONNECT_ATTEMPT, payload);
 }

@@ -1,5 +1,5 @@
 use crate::error::ipc::IpcError;
-use crate::application::connection_service::ConnectionService;
+use crate::application::connection_service::{ConnectionService, ReconnectConfig};
 use crate::application::profile_service::ProfileService;
 use crate::domain::connection::models::{AuthType, ServerProfile, ConnectionPrefs};
 use crate::state::{AppState, SessionInfo};
@@ -17,6 +17,20 @@ fn get_session_manager(app: &AppHandle) -> Result<Arc<crate::state::SessionManag
     let state = app.state::<Mutex<AppState>>();
     let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
     Ok(s.session_manager.clone())
+}
+
+fn build_reconnect_config(profile: &ServerProfile) -> Option<ReconnectConfig> {
+    let prefs = &profile.connection_prefs;
+    let auto_reconnect = prefs.auto_reconnect.unwrap_or(false);
+    if !auto_reconnect {
+        return None;
+    }
+    Some(ReconnectConfig {
+        auto_reconnect: true,
+        max_attempts: prefs.max_reconnect_attempts.unwrap_or(3),
+        backoff_initial_ms: prefs.reconnect_backoff_initial_ms.unwrap_or(1000),
+        backoff_max_ms: prefs.reconnect_backoff_max_ms.unwrap_or(30000),
+    })
 }
 
 #[tauri::command]
@@ -47,6 +61,10 @@ pub async fn connect_ssh(
         &app,
         80,
         24,
+        profile.startup_command.as_deref(),
+        build_reconnect_config(&profile),
+        pool.clone(),
+        profile.clone(),
     )
     .await?;
 
@@ -109,6 +127,10 @@ pub async fn connect_ssh_inline(
         &app,
         80,
         24,
+        None,
+        None,
+        pool.clone(),
+        profile.clone(),
     )
     .await?;
 
@@ -161,6 +183,10 @@ pub async fn reconnect_session(
         &app,
         80,
         24,
+        profile.startup_command.as_deref(),
+        build_reconnect_config(&profile),
+        pool.clone(),
+        profile.clone(),
     )
     .await?;
 

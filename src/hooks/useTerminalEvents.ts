@@ -9,6 +9,7 @@ import type {
     HostKeyRequiredEvent,
     HostKeyChangedEvent,
     PassphraseRequiredEvent,
+    ReconnectAttemptEvent,
 } from '@/types/events';
 import { useConnectionStore } from '@/stores/connectionStore';
 import { useTerminalStore } from '@/stores/terminalStore';
@@ -83,6 +84,15 @@ export function useTerminalEvents() {
                 EVENT_NAMES.PASSPHRASE_REQUIRED,
                 (e) => {
                     setPassphraseRequest(e.payload);
+                },
+            ),
+        );
+
+        unlisteners.push(
+            listen<ReconnectAttemptEvent>(
+                EVENT_NAMES.RECONNECT_ATTEMPT,
+                (e) => {
+                    updateSessionState(e.payload.sessionId, 'reconnecting');
                 },
             ),
         );
