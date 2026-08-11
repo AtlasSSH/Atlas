@@ -12,7 +12,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { KeyIcon, PlusIcon } from 'lucide-react';
 import { listManagedKeys, importKey } from '@/lib/ipc';
 import type { KeyMetadata } from '@/types/domain';
-import { extractErrorMessage } from '@/lib/utils';
+import { extractErrorMessage } from '@/lib/errors';
 import { PassphraseDialog } from './PassphraseDialog';
 
 interface KeyPickerProps {

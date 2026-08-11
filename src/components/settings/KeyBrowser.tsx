@@ -32,7 +32,7 @@ import {
     setKeyDirectory,
 } from '@/lib/ipc';
 import type { KeyMetadata } from '@/types/domain';
-import { extractErrorMessage } from '@/lib/utils';
+import { extractErrorMessage } from '@/lib/errors';
 import { PassphraseDialog } from './PassphraseDialog';
 
 export function KeyBrowser() {

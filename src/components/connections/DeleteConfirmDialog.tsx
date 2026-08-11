@@ -12,7 +12,7 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Spinner } from '@/components/ui/spinner';
 import type { ServerProfile } from '@/types/domain';
-import { extractErrorMessage } from '@/lib/utils';
+import { extractErrorMessage } from '@/lib/errors';
 
 interface DeleteConfirmDialogProps {
     open: boolean;

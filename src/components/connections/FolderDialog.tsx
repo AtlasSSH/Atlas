@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/field';
 import { createFolder, updateFolder } from '@/lib/ipc';
 import type { Folder } from '@/types/domain';
-import { extractErrorMessage } from '@/lib/utils';
+import { extractErrorMessage } from '@/lib/errors';
 
 interface FolderDialogProps {
     open: boolean;

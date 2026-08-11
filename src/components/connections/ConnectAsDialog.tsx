@@ -19,7 +19,8 @@ import {
 } from '@/components/ui/field';
 import { connectSshInline } from '@/lib/ipc';
 import type { ServerProfile } from '@/types/domain';
-import { cn, extractErrorMessage } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import { extractErrorMessage } from '@/lib/errors';
 
 interface ConnectAsDialogProps {
     open: boolean;
