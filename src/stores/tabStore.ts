@@ -36,6 +36,7 @@ interface TabStore {
     closeTab: (id: string) => void;
     switchTab: (id: string) => void;
     renameTab: (id: string, name: string) => void;
+    reorderTabs: (fromId: string, toId: string) => void;
     setPaneLayout: (tabId: string, layout: PaneNode) => void;
     setActivePane: (paneId: string) => void;
     clearActivePane: (tabId: string) => void;
@@ -176,6 +177,20 @@ export const useTabStore = create<TabStore>((set, get) => ({
             const tabs = state.tabs.map((t) =>
                 t.id === id ? { ...t, name } : t,
             );
+            const newState = { tabs };
+            persistTabState({ ...state, ...newState });
+            return newState;
+        }),
+
+    reorderTabs: (fromId, toId) =>
+        set((state) => {
+            if (fromId === toId) return {};
+            const fromIndex = state.tabs.findIndex((t) => t.id === fromId);
+            const toIndex = state.tabs.findIndex((t) => t.id === toId);
+            if (fromIndex === -1 || toIndex === -1) return {};
+            const tabs = [...state.tabs];
+            const [moved] = tabs.splice(fromIndex, 1);
+            tabs.splice(toIndex, 0, moved);
             const newState = { tabs };
             persistTabState({ ...state, ...newState });
             return newState;
