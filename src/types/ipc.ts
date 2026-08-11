@@ -93,6 +93,7 @@ export interface AppearanceSettings {
 export interface ShortcutsSettings {
     reconnectKey: string;
     closeTabKey: string;
+    searchKey: string;
 }
 
 export type {

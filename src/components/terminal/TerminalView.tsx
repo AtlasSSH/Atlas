@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebglAddon } from '@xterm/addon-webgl';
@@ -11,6 +11,7 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { useTabStore } from '@/stores/tabStore';
 import { getTerminalTheme } from '@/lib/terminal-themes';
 import { SessionExitOverlay } from '@/components/terminal/SessionExitOverlay';
+import { TerminalSearchBar } from '@/components/terminal/TerminalSearchBar';
 
 interface TerminalViewProps {
     sessionId: string;
@@ -26,11 +27,27 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
     const isActiveRef = useRef(isActive);
     isActiveRef.current = isActive;
 
+    const [searchVisible, setSearchVisible] = useState(false);
+    const [searchMatchInfo, setSearchMatchInfo] = useState<{ resultIndex: number; resultCount: number } | null>(null);
+    const searchQueryRef = useRef('');
+    const searchOptsRef = useRef({ caseSensitive: false, regex: false });
+
     const buffer = useTerminalStore((s) => s.buffers[sessionId]);
     const resetSession = useTerminalStore((s) => s.resetSession);
     const session = useConnectionStore((s) => s.sessions[sessionId]);
     const reconnect = useConnectionStore((s) => s.reconnect);
     const shortcuts = useSettingsStore((s) => s.settings.shortcuts);
+    const terminalSettings = useSettingsStore((s) => s.settings.terminal);
+
+    const effectiveSettings = useMemo(() => ({
+        fontFamily: session?.terminalPrefs?.fontFamily ?? terminalSettings.fontFamily,
+        fontSize: session?.terminalPrefs?.fontSize ?? terminalSettings.fontSize,
+        cursorStyle: terminalSettings.cursorStyle,
+        cursorBlink: terminalSettings.cursorBlink,
+        scrollback: terminalSettings.scrollback,
+        webglRendering: terminalSettings.webglRendering,
+        copyOnSelect: terminalSettings.copyOnSelect,
+    }), [session?.terminalPrefs?.fontFamily, session?.terminalPrefs?.fontSize, terminalSettings.fontFamily, terminalSettings.fontSize, terminalSettings.cursorStyle, terminalSettings.cursorBlink, terminalSettings.scrollback, terminalSettings.webglRendering, terminalSettings.copyOnSelect]);
 
     const handleReconnect = useCallback(async () => {
         const term = termRef.current;
@@ -64,10 +81,11 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         lastDataRef.current = '';
 
         const term = new Terminal({
-            fontFamily: 'Geist Mono Variable, JetBrains Mono, monospace',
-            fontSize: 14,
-            cursorBlink: true,
-            scrollback: 10000,
+            fontFamily: effectiveSettings.fontFamily,
+            fontSize: effectiveSettings.fontSize,
+            cursorStyle: effectiveSettings.cursorStyle as 'block' | 'bar' | 'underline',
+            cursorBlink: effectiveSettings.cursorBlink,
+            scrollback: effectiveSettings.scrollback,
             allowProposedApi: true,
             theme: getTerminalTheme(),
         });
@@ -80,10 +98,12 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
 
         term.open(containerRef.current);
 
-        try {
-            term.loadAddon(new WebglAddon());
-        } catch {
-            // WebGL not available, fall back to canvas renderer
+        if (effectiveSettings.webglRendering) {
+            try {
+                term.loadAddon(new WebglAddon());
+            } catch {
+                // WebGL not available, fall back to canvas renderer
+            }
         }
 
         const doInitialFit = () => {
@@ -109,6 +129,13 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
             void resizeTerminal(sessionId, cols, rows);
         });
 
+        const onSelectionChangeDisposable = effectiveSettings.copyOnSelect
+            ? term.onSelectionChange(() => {
+                  const sel = term.getSelection();
+                  if (sel) void navigator.clipboard.writeText(sel);
+              })
+            : { dispose: () => {} };
+
         const resizeObserver = new ResizeObserver(() => {
             if (containerRef.current?.offsetParent !== null) {
                 fit.fit();
@@ -132,6 +159,7 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
             fontReadyDone = true;
             onDataDisposable.dispose();
             onResizeDisposable.dispose();
+            onSelectionChangeDisposable.dispose();
             resizeObserver.disconnect();
             if (containerRef.current) {
                 containerRef.current.removeEventListener('click', handleClick);
@@ -141,7 +169,7 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
             fitRef.current = null;
             searchRef.current = null;
         };
-    }, [sessionId, handleReconnect, handleCloseTab]);
+    }, [sessionId, handleReconnect, handleCloseTab, effectiveSettings.fontFamily, effectiveSettings.fontSize, effectiveSettings.cursorStyle, effectiveSettings.cursorBlink, effectiveSettings.scrollback, effectiveSettings.webglRendering, effectiveSettings.copyOnSelect]);
 
     // Re-fit and focus when this terminal becomes active
     useEffect(() => {
@@ -169,6 +197,19 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         });
         return () => observer.disconnect();
     }, []);
+
+    // Live-update terminal options when settings change (without re-creating terminal)
+    useEffect(() => {
+        const term = termRef.current;
+        const fit = fitRef.current;
+        if (!term) return;
+        term.options.fontFamily = effectiveSettings.fontFamily;
+        term.options.fontSize = effectiveSettings.fontSize;
+        term.options.cursorStyle = effectiveSettings.cursorStyle as 'block' | 'bar' | 'underline';
+        term.options.cursorBlink = effectiveSettings.cursorBlink;
+        term.options.scrollback = effectiveSettings.scrollback;
+        if (fit) fit.fit();
+    }, [effectiveSettings.fontFamily, effectiveSettings.fontSize, effectiveSettings.cursorStyle, effectiveSettings.cursorBlink, effectiveSettings.scrollback]);
 
     // Write accumulated buffer data to terminal
     useEffect(() => {
@@ -208,9 +249,81 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         return () => window.removeEventListener('keydown', handler);
     }, [buffer?.exited, isActive, shortcuts.reconnectKey, shortcuts.closeTabKey, session?.terminalType, session?.profileId, session?.state, handleReconnect, handleCloseTab]);
 
+    // Ctrl+Shift+F to toggle search bar (only when terminal is active and not exited)
+    useEffect(() => {
+        if (!isActive || buffer?.exited) return;
+
+        const handler = (e: KeyboardEvent) => {
+            if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === shortcuts.searchKey) {
+                e.preventDefault();
+                setSearchVisible((v) => !v);
+            }
+        };
+
+        window.addEventListener('keydown', handler);
+        return () => window.removeEventListener('keydown', handler);
+    }, [isActive, buffer?.exited, shortcuts.searchKey]);
+
+    // Wire SearchAddon onDidChangeResults event
+    useEffect(() => {
+        const search = searchRef.current;
+        if (!search || !searchVisible) return;
+
+        const disposable = search.onDidChangeResults?.((result) => {
+            if (result) {
+                setSearchMatchInfo({ resultIndex: result.resultIndex, resultCount: result.resultCount });
+            } else {
+                setSearchMatchInfo(null);
+            }
+        });
+
+        return () => {
+            disposable?.dispose();
+        };
+    }, [searchVisible]);
+
+    const handleSearch = useCallback((query: string, opts: { caseSensitive: boolean; regex: boolean }) => {
+        searchQueryRef.current = query;
+        searchOptsRef.current = opts;
+        const search = searchRef.current;
+        if (!search || !query) {
+            setSearchMatchInfo(null);
+            return;
+        }
+        search.findNext(query, { caseSensitive: opts.caseSensitive, regex: opts.regex, decorations: { activeMatchColorOverviewRuler: '#f38ba8', matchOverviewRuler: '#585b70' } });
+    }, []);
+
+    const handleSearchNext = useCallback(() => {
+        const search = searchRef.current;
+        if (!search || !searchQueryRef.current) return;
+        search.findNext(searchQueryRef.current, { caseSensitive: searchOptsRef.current.caseSensitive, regex: searchOptsRef.current.regex, decorations: { activeMatchColorOverviewRuler: '#f38ba8', matchOverviewRuler: '#585b70' } });
+    }, []);
+
+    const handleSearchPrevious = useCallback(() => {
+        const search = searchRef.current;
+        if (!search || !searchQueryRef.current) return;
+        search.findPrevious(searchQueryRef.current, { caseSensitive: searchOptsRef.current.caseSensitive, regex: searchOptsRef.current.regex, decorations: { activeMatchColorOverviewRuler: '#f38ba8', matchOverviewRuler: '#585b70' } });
+    }, []);
+
+    const handleSearchClose = useCallback(() => {
+        searchRef.current?.clearDecorations();
+        setSearchVisible(false);
+        setSearchMatchInfo(null);
+        termRef.current?.focus();
+    }, []);
+
     return (
         <div className="relative h-full w-full overflow-hidden">
             <div ref={containerRef} className="h-full w-full overflow-hidden" />
+            {searchVisible && (
+                <TerminalSearchBar
+                    onSearch={handleSearch}
+                    onNext={handleSearchNext}
+                    onPrevious={handleSearchPrevious}
+                    onClose={handleSearchClose}
+                    matchInfo={searchMatchInfo}
+                />
+            )}
             {buffer?.exited && (
                 <SessionExitOverlay
                     sessionId={sessionId}

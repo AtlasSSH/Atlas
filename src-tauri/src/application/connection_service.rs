@@ -3,7 +3,7 @@ use sqlx::SqlitePool;
 use tauri::AppHandle;
 use uuid::Uuid;
 
-use crate::domain::connection::models::ServerProfile;
+use crate::domain::connection::models::{AuthType, ServerProfile};
 use crate::error::domain::DomainError;
 use crate::events;
 use crate::infrastructure::ssh::client::SshClient;
@@ -11,6 +11,14 @@ use crate::infrastructure::ssh::pty::SshPtySession;
 use crate::state::{SessionInfo, SessionManager};
 
 pub struct ConnectionService;
+
+#[derive(Clone)]
+pub struct ReconnectConfig {
+    pub auto_reconnect: bool,
+    pub max_attempts: u32,
+    pub backoff_initial_ms: u64,
+    pub backoff_max_ms: u64,
+}
 
 impl ConnectionService {
     pub async fn connect(
@@ -74,6 +82,10 @@ impl ConnectionService {
         app: &AppHandle,
         cols: u16,
         rows: u16,
+        startup_command: Option<&str>,
+        reconnect_config: Option<ReconnectConfig>,
+        pool: SqlitePool,
+        profile: ServerProfile,
     ) -> Result<(), DomainError> {
         let mut client = session_manager
             .get_client(session_id)
@@ -86,9 +98,20 @@ impl ConnectionService {
         let pty = Arc::new(SshPtySession::new(channel));
         session_manager.insert_pty(session_id, pty.clone()).await;
 
+        if let Some(cmd) = startup_command {
+            let cmd_bytes = format!("{}\n", cmd);
+            if let Err(e) = pty.write(cmd_bytes.as_bytes()).await {
+                tracing::warn!("Failed to send startup command to session {}: {}", session_id, e);
+            } else {
+                tracing::info!("Sent startup command to session {}: {}", session_id, cmd);
+            }
+        }
+
         let app_handle = app.clone();
         let sid = session_id;
         let sm = session_manager.clone();
+        let reconnect_config = reconnect_config.filter(|c| c.auto_reconnect && c.max_attempts > 0);
+        let can_reconnect = reconnect_config.is_some() && profile.auth_type != AuthType::Password;
         tokio::spawn(async move {
             loop {
                 match pty.read().await {
@@ -103,20 +126,153 @@ impl ConnectionService {
                             None => (-1, "disconnected"),
                         };
 
-                        events::emit_connection_state(&app_handle, sid, "disconnected");
-                        events::emit_terminal_exit(&app_handle, sid, code, reason);
+                        let should_auto_reconnect = can_reconnect
+                            && reason == "disconnected"
+                            && sm.get_client(sid).await.is_none();
 
-                        sm.remove_pty(sid).await;
-                        if let Some(client) = sm.remove_client(sid).await {
-                            let _ = client.disconnect().await;
+                        if should_auto_reconnect {
+                            let cfg = reconnect_config.as_ref().unwrap();
+                            let mut reconnected = false;
+
+                            for attempt in 1..=cfg.max_attempts {
+                                let delay = std::cmp::min(
+                                    cfg.backoff_initial_ms.saturating_mul(1 << (attempt - 1)),
+                                    cfg.backoff_max_ms,
+                                );
+
+                                events::emit_reconnect_attempt(
+                                    &app_handle,
+                                    sid,
+                                    attempt,
+                                    cfg.max_attempts,
+                                    delay,
+                                );
+                                events::emit_connection_state(&app_handle, sid, "reconnecting");
+
+                                tracing::info!(
+                                    "Session {} auto-reconnect attempt {}/{} in {}ms",
+                                    sid, attempt, cfg.max_attempts, delay
+                                );
+
+                                tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
+
+                                let host_key_handle = sm.host_key_handle();
+                                let passphrase_handle = sm.passphrase_handle();
+
+                                let reconnect_result = SshClient::connect(
+                                    app_handle.clone(),
+                                    pool.clone(),
+                                    &profile.hostname,
+                                    profile.port,
+                                    &profile.username,
+                                    &profile.auth_type,
+                                    profile.private_key_path.as_deref(),
+                                    None,
+                                    host_key_handle,
+                                    &passphrase_handle,
+                                    &sm.credential_cache,
+                                )
+                                .await;
+
+                                match reconnect_result {
+                                    Ok(new_client) => {
+                                        let mut new_client = new_client;
+                                        let new_channel = match new_client.open_shell(80, 24).await {
+                                            Ok(ch) => ch,
+                                            Err(e) => {
+                                                tracing::warn!(
+                                                    "Session {} auto-reconnect: open_shell failed: {}",
+                                                    sid, e
+                                                );
+                                                let _ = new_client.disconnect().await;
+                                                continue;
+                                            }
+                                        };
+                                        sm.insert_client(sid, new_client).await;
+
+                                        let new_pty = Arc::new(SshPtySession::new(new_channel));
+                                        sm.insert_pty(sid, new_pty.clone()).await;
+                                        sm.set_session_active(sid).await;
+
+                                        if let Some(cmd) = profile.startup_command.as_deref() {
+                                            let cmd_bytes = format!("{}\n", cmd);
+                                            let _ = new_pty.write(cmd_bytes.as_bytes()).await;
+                                        }
+
+                                        events::emit_connection_state(&app_handle, sid, "connected");
+                                        tracing::info!(
+                                            "Session {} auto-reconnected on attempt {}",
+                                            sid, attempt
+                                        );
+                                        reconnected = true;
+
+                                        let sm2 = sm.clone();
+                                        let ah2 = app_handle.clone();
+                                        tokio::spawn(async move {
+                                            loop {
+                                                match new_pty.read().await {
+                                                    Ok(data) => {
+                                                        sm2.append_scrollback(sid, &data).await;
+                                                        events::emit_terminal_data(&ah2, sid, &data);
+                                                    }
+                                                    Err(_) => {
+                                                        let ec = new_pty.exit_status().await;
+                                                        let (c, r) = match ec {
+                                                            Some(c) => (c as i32, "exit"),
+                                                            None => (-1, "disconnected"),
+                                                        };
+                                                        events::emit_connection_state(&ah2, sid, "disconnected");
+                                                        events::emit_terminal_exit(&ah2, sid, c, r);
+                                                        sm2.remove_pty(sid).await;
+                                                        if let Some(client) = sm2.remove_client(sid).await {
+                                                            let _ = client.disconnect().await;
+                                                        }
+                                                        sm2.set_session_exited(sid).await;
+                                                        tracing::info!("Session {} ended: {} (exit code {})", sid, r, c);
+                                                        break;
+                                                    }
+                                                }
+                                            }
+                                        });
+                                        break;
+                                    }
+                                    Err(e) => {
+                                        tracing::warn!(
+                                            "Session {} auto-reconnect attempt {} failed: {:?}",
+                                            sid, attempt, e
+                                        );
+                                    }
+                                }
+                            }
+
+                            if !reconnected {
+                                events::emit_connection_state(&app_handle, sid, "failed");
+                                events::emit_terminal_exit(&app_handle, sid, code, reason);
+                                sm.remove_pty(sid).await;
+                                if let Some(client) = sm.remove_client(sid).await {
+                                    let _ = client.disconnect().await;
+                                }
+                                sm.set_session_exited(sid).await;
+                                tracing::info!("Session {} auto-reconnect exhausted", sid);
+                                break;
+                            }
+                            break;
+                        } else {
+                            events::emit_connection_state(&app_handle, sid, "disconnected");
+                            events::emit_terminal_exit(&app_handle, sid, code, reason);
+
+                            sm.remove_pty(sid).await;
+                            if let Some(client) = sm.remove_client(sid).await {
+                                let _ = client.disconnect().await;
+                            }
+                            sm.set_session_exited(sid).await;
+
+                            tracing::info!(
+                                "Session {} ended: {} (exit code {})",
+                                sid, reason, code
+                            );
+                            break;
                         }
-                        sm.set_session_exited(sid).await;
-
-                        tracing::info!(
-                            "Session {} ended: {} (exit code {})",
-                            sid, reason, code
-                        );
-                        break;
                     }
                 }
             }

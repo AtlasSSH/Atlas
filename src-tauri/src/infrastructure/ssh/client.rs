@@ -2,7 +2,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use russh::client::{self, Handle, AuthResult};
-use russh::keys::{self, HashAlg, PrivateKeyWithHashAlg};
+use russh::keys::{self, Algorithm, HashAlg, PrivateKeyWithHashAlg};
+use russh::keys::agent::client::AgentClient;
 use russh::Channel;
 use sqlx::SqlitePool;
 use tauri::AppHandle;
@@ -136,7 +137,68 @@ impl SshClient {
                     })?
             }
             AuthType::SshAgent => {
-                return Err(DomainError::NotSupported("SSH agent authentication will be implemented in a future update".to_string()));
+                tracing::info!("Authenticating with SSH agent to {}", addr);
+
+                let mut agent = connect_to_agent()
+                    .await
+                    .map_err(|e| {
+                        tracing::error!("Failed to connect to SSH agent: {}", e);
+                        DomainError::CredentialNotFound(format!(
+                            "SSH agent is not running. Start ssh-agent and add your keys. ({})",
+                            e
+                        ))
+                    })?;
+
+                let identities = agent
+                    .request_identities()
+                    .await
+                    .map_err(|e| {
+                        tracing::error!("Failed to request identities from SSH agent: {}", e);
+                        DomainError::CredentialNotFound(format!(
+                            "Failed to get identities from SSH agent: {}",
+                            e
+                        ))
+                    })?;
+
+                if identities.is_empty() {
+                    return Err(DomainError::CredentialNotFound(
+                        "No identities found in SSH agent. Add keys with ssh-add.".to_string(),
+                    ));
+                }
+
+                tracing::info!("SSH agent has {} identities", identities.len());
+
+                let hash_alg = handle.best_supported_rsa_hash().await.ok().flatten().flatten();
+
+                let mut authenticated = false;
+                for key in &identities {
+                    let alg = match key.algorithm() {
+                        Algorithm::Dsa | Algorithm::Rsa { .. } => hash_alg,
+                        _ => None,
+                    };
+
+                    tracing::info!("Trying SSH agent identity: {:?}", key.algorithm());
+
+                    let auth_result = handle
+                        .authenticate_publickey_with(username, key.clone(), alg, &mut agent)
+                        .await
+                        .map_err(|e| {
+                            tracing::warn!("SSH agent auth error for identity: {:?}", e);
+                            DomainError::AuthenticationFailed
+                        })?;
+
+                    if matches!(auth_result, AuthResult::Success) {
+                        tracing::info!("SSH agent authentication succeeded");
+                        authenticated = true;
+                        break;
+                    }
+                }
+
+                if !authenticated {
+                    return Err(DomainError::AuthenticationFailed);
+                }
+
+                AuthResult::Success
             }
         };
 
@@ -179,4 +241,18 @@ impl SshClient {
             .map_err(|e| DomainError::ConnectionLost(e.to_string()))?;
         Ok(())
     }
+}
+
+#[cfg(unix)]
+async fn connect_to_agent() -> Result<AgentClient<tokio::net::UnixStream>, String> {
+    AgentClient::connect_env()
+        .await
+        .map_err(|e| format!("{:?}", e))
+}
+
+#[cfg(windows)]
+async fn connect_to_agent() -> Result<AgentClient<tokio::net::windows::named_pipe::NamedPipeClient>, String> {
+    AgentClient::connect_named_pipe(r"\\.\pipe\openssh-ssh-agent")
+        .await
+        .map_err(|e| format!("{:?}", e))
 }

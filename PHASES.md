@@ -133,25 +133,64 @@ The project is structured into incremental phases, each building on the previous
 
 ---
 
-## Phase 5 — SSH Connection & Terminal ⬜ Not Started
+## Phase 5 — SSH Connection & Terminal ✅ Done
 
 **Goal:** Establish SSH connections and provide interactive terminal sessions.
 
-**Planned:**
+**What was built:**
 
-- `infrastructure/ssh/` — SSH client implementation using `russh`
-    - Connection establishment with password, private key, and SSH agent auth
-    - Host key verification with interactive prompts
-    - Keepalive and auto-reconnect logic
-    - Connection state machine
-- `domain/connection/provider.rs` — ConnectionProvider trait implementation
-- `domain/terminal/` — Terminal session management
-- `infrastructure/pty/` — PTY allocation for local terminals
-- `commands/connection.rs` — Real SSH connection commands (`connect_ssh`, `connect_ssh_inline`, `disconnect_session`, `reconnect_session`)
-- `commands/terminal.rs` — Terminal commands (`write_terminal`, `resize_terminal`, `close_terminal`, `search_terminal`)
-- `commands/host_keys.rs` — Host key verification commands
-- Frontend terminal component with xterm.js integration
-- Connection state store updates
+- `infrastructure/ssh/client.rs` — SSH client using `russh`:
+    - Connection establishment with password, private key, and SSH agent authentication
+    - Private key auth with encrypted key support (passphrase prompt via `PassphraseResolver`)
+    - SSH agent auth via `AgentClient` — connects to `SSH_AUTH_SOCK` on Unix, `\\.\pipe\openssh-ssh-agent` named pipe on Windows
+    - Tries all agent identities with `authenticate_publickey_with`, using best-supported RSA hash
+    - Host key verification with interactive prompts (`HostKeyResolver`)
+    - Keepalive and inactivity timeout configuration
+- `infrastructure/ssh/pty.rs` — SSH PTY session with async read/write/resize/close
+- `infrastructure/ssh/handler.rs` — SSH client handler for `russh` with host key verification
+- `infrastructure/ssh/host_keys.rs` — Host key resolver with interactive accept/reject/once
+- `infrastructure/ssh/auth.rs` — Passphrase resolver with interactive prompt and credential cache
+- `application/connection_service.rs` — ConnectionService:
+    - `connect` — Establish SSH connection and create session
+    - `open_terminal` — Open PTY shell, send startup command, start read loop with terminal data events
+    - `disconnect` — Clean session teardown
+    - `reconnect` — Re-establish connection for an existing session
+    - Auto-reconnect with exponential backoff on unexpected disconnect (key-based auth only)
+    - Emits `connection:reconnect-attempt` events with attempt count and delay
+- `commands/connection.rs` — Tauri commands: `connect_ssh`, `connect_ssh_inline`, `disconnect_session`, `reconnect_session`, `list_active_sessions`, `get_session_buffer`
+- `commands/terminal.rs` — Terminal commands: `write_terminal`, `resize_terminal`, `close_terminal`
+- `commands/host_keys.rs` — Host key verification commands: `accept_host_key`, `accept_host_key_once`, `reject_host_key`
+- `commands/passphrase.rs` — Passphrase prompt commands: `provide_passphrase`, `cancel_passphrase`
+- `events.rs` — Event system: terminal data/exit, connection state/error, host key required/changed, passphrase required, reconnect attempt
+- Frontend:
+    - `src/components/terminal/TerminalView.tsx` — xterm.js terminal with WebGL, Fit, Search addons
+    - `src/components/terminal/TerminalSearchBar.tsx` — Search bar overlay with case-sensitive, regex, next/previous navigation
+    - `src/components/terminal/SessionExitOverlay.tsx` — Exit overlay with reconnect/close actions
+    - `src/components/terminal/HostKeyDialog.tsx` — Host key verification dialogs
+    - `src/components/terminal/PassphraseDialog.tsx` — Passphrase prompt dialog
+    - `src/hooks/useTerminalEvents.ts` — Tauri event listener for terminal and connection events
+    - `src/hooks/useSessionRestore.ts` — Session restoration on app startup
+    - `src/stores/connectionStore.ts` — Connection session state with connect/disconnect/reconnect
+    - `src/stores/terminalStore.ts` — Terminal buffers, host key/passphrase requests
+    - Settings wiring: terminal font, cursor, scrollback, WebGL, copy-on-select from `settingsStore`
+    - Per-profile terminal preferences: `terminalPrefs` from `ServerProfile` override global settings
+    - Startup commands: `startup_command` from profile sent to PTY after shell opens
+    - Terminal search: `Ctrl+Shift+F` opens search bar, wired to `SearchAddon`
+    - Auto-reconnect: exponential backoff with configurable max attempts and delays from `ConnectionPrefs`
+
+**Key files:**
+
+- `src-tauri/src/infrastructure/ssh/client.rs`
+- `src-tauri/src/infrastructure/ssh/pty.rs`
+- `src-tauri/src/application/connection_service.rs`
+- `src-tauri/src/commands/connection.rs`
+- `src-tauri/src/commands/terminal.rs`
+- `src-tauri/src/events.rs`
+- `src/components/terminal/TerminalView.tsx`
+- `src/components/terminal/TerminalSearchBar.tsx`
+- `src/hooks/useTerminalEvents.ts`
+- `src/stores/connectionStore.ts`
+- `src/stores/terminalStore.ts`
 
 ---
 
@@ -215,7 +254,7 @@ The project is structured into incremental phases, each building on the previous
 | 2     | Settings Persistence               | ✅ Done        |
 | 3     | SSH Key Management                 | ✅ Done        |
 | 4     | Profile Management & Export/Import | ✅ Done        |
-| 5     | SSH Connection & Terminal          | ⬜ Not Started |
+| 5     | SSH Connection & Terminal          | ✅ Done        |
 | 6     | SFTP File Browser                  | ⬜ Not Started |
 | 7     | WSL & Local Terminal Support       | ⬜ Not Started |
 | 8     | Polishing & Release                | ⬜ Not Started |

@@ -65,6 +65,13 @@ export interface SftpDirectoryChangedEvent {
     path: string;
 }
 
+export interface ReconnectAttemptEvent {
+    sessionId: string;
+    attempt: number;
+    maxAttempts: number;
+    delayMs: number;
+}
+
 export const EVENT_NAMES = {
     TERMINAL_DATA: 'terminal:data',
     TERMINAL_EXIT: 'terminal:exit',
@@ -77,6 +84,7 @@ export const EVENT_NAMES = {
     TRANSFER_COMPLETE: 'transfer:complete',
     TRANSFER_ERROR: 'transfer:error',
     SFTP_DIRECTORY_CHANGED: 'sftp:directory-changed',
+    RECONNECT_ATTEMPT: 'connection:reconnect-attempt',
 } as const;
 
 export type EventName = (typeof EVENT_NAMES)[keyof typeof EVENT_NAMES];

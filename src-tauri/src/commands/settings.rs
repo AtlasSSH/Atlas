@@ -104,6 +104,9 @@ pub async fn get_settings(app: AppHandle) -> Result<AppSettings, IpcError> {
     if let Ok(Some(val)) = settings_repo::get_setting(pool, "shortcuts_close_tab_key").await {
         settings.shortcuts.close_tab_key = val;
     }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "shortcuts_search_key").await {
+        settings.shortcuts.search_key = val;
+    }
 
     Ok(settings)
 }
@@ -142,6 +145,7 @@ pub async fn update_settings(app: AppHandle, settings: serde_json::Value) -> Res
         ("appearance_terminal_theme", settings.appearance.terminal_theme.as_str()),
         ("shortcuts_reconnect_key", settings.shortcuts.reconnect_key.as_str()),
         ("shortcuts_close_tab_key", settings.shortcuts.close_tab_key.as_str()),
+        ("shortcuts_search_key", settings.shortcuts.search_key.as_str()),
     ];
 
     for (key, value) in &pairs {
@@ -220,6 +224,7 @@ pub struct AppearanceSettings {
 pub struct ShortcutsSettings {
     pub reconnect_key: String,
     pub close_tab_key: String,
+    pub search_key: String,
 }
 
 impl Default for ShortcutsSettings {
@@ -227,6 +232,7 @@ impl Default for ShortcutsSettings {
         Self {
             reconnect_key: "r".to_string(),
             close_tab_key: "x".to_string(),
+            search_key: "f".to_string(),
         }
     }
 }
