@@ -45,6 +45,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
 
         term.open(containerRef.current);
         fit.fit();
+        term.focus();
 
         termRef.current = term;
         fitRef.current = fit;
@@ -63,10 +64,16 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
         });
         resizeObserver.observe(containerRef.current);
 
+        const handleClick = () => term.focus();
+        containerRef.current.addEventListener('click', handleClick);
+
         return () => {
             onDataDisposable.dispose();
             onResizeDisposable.dispose();
             resizeObserver.disconnect();
+            if (containerRef.current) {
+                containerRef.current.removeEventListener('click', handleClick);
+            }
             term.dispose();
             termRef.current = null;
             fitRef.current = null;
