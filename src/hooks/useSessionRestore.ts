@@ -53,6 +53,7 @@ export function useSessionRestore() {
                         session.terminalType,
                         session.profileId,
                         session.profileName,
+                        session.username ?? null,
                     );
                     if (session.exited) {
                         updateSessionState(session.sessionId, 'disconnected');

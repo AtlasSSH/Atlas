@@ -76,6 +76,7 @@ export interface SessionMeta {
     sessionId: string;
     profileId: string | null;
     profileName: string | null;
+    username: string | null;
     state: ConnectionState;
     terminalType: TerminalType;
     error: string | null;
