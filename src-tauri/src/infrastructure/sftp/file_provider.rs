@@ -114,6 +114,32 @@ impl FileProvider for SftpFileProvider {
             .map_err(|e| DomainError::Sftp(format!("remove_dir failed: {}", e)))
     }
 
+    async fn remove_dir_recursive(&self, path: &str) -> Result<(), DomainError> {
+        tracing::debug!(path = %path, "Recursively removing SFTP directory");
+
+        let entries = self.list_dir(path).await?;
+
+        for entry in &entries {
+            if entry.is_symlink {
+                if let Err(e) = self.remove_file(&entry.path).await {
+                    tracing::warn!(path = %entry.path, error = %e, "Failed to remove symlink during recursive delete");
+                    return Err(e);
+                }
+            } else if entry.is_dir {
+                self.remove_dir_recursive(&entry.path).await?;
+            } else {
+                if let Err(e) = self.remove_file(&entry.path).await {
+                    tracing::warn!(path = %entry.path, error = %e, "Failed to remove file during recursive delete");
+                    return Err(e);
+                }
+            }
+        }
+
+        self.remove_dir(path).await?;
+        tracing::info!(path = %path, "Recursively removed SFTP directory");
+        Ok(())
+    }
+
     async fn rename(&self, from: &str, to: &str) -> Result<(), DomainError> {
         tracing::debug!(from = %from, to = %to, "Renaming SFTP entry");
         self.session
@@ -149,10 +175,23 @@ impl FileProvider for SftpFileProvider {
             .await
             .map_err(|e| DomainError::Sftp(format!("failed to read local file: {}", e)))?;
 
-        self.session
-            .write(remote_path, &data)
+        let mut file = self
+            .session
+            .create(remote_path)
+            .await
+            .map_err(|e| DomainError::Sftp(format!("failed to open remote file: {}", e)))?;
+
+        file.write_all(&data)
             .await
             .map_err(|e| DomainError::Sftp(format!("upload failed: {}", e)))?;
+
+        file.flush()
+            .await
+            .map_err(|e| DomainError::Sftp(format!("upload flush failed: {}", e)))?;
+
+        file.shutdown()
+            .await
+            .map_err(|e| DomainError::Sftp(format!("upload close failed: {}", e)))?;
 
         progress(total, total);
         tracing::info!(local = %local_path, remote = %remote_path, "Upload complete");
