@@ -213,21 +213,7 @@ The project is structured into incremental phases, each building on the previous
 
 ---
 
-## Phase 7 — WSL & Local Terminal Support ⬜ Not Started
-
-**Goal:** Support local PTY terminals and WSL distributions on Windows.
-
-**Planned:**
-
-- `infrastructure/pty/` — PTY implementation for Windows (ConPTY)
-- `commands/wsl.rs` — Real WSL distribution listing and terminal creation
-- `commands/terminal.rs` — `create_local_terminal` and `create_wsl_terminal` implementations
-- Frontend terminal type selection UI
-- WSL distribution picker
-
----
-
-## Phase 8 — Polishing & Release ⬜ Not Started
+## Phase 7 — Polishing & Release ⬜ Not Started
 
 **Goal:** Final polish, testing, and packaging.
 
@@ -256,5 +242,4 @@ The project is structured into incremental phases, each building on the previous
 | 4     | Profile Management & Export/Import | ✅ Done        |
 | 5     | SSH Connection & Terminal          | ✅ Done        |
 | 6     | SFTP File Browser                  | ⬜ Not Started |
-| 7     | WSL & Local Terminal Support       | ⬜ Not Started |
-| 8     | Polishing & Release                | ⬜ Not Started |
+| 7     | Polishing & Release                | ⬜ Not Started |
