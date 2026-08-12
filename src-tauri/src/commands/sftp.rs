@@ -322,7 +322,7 @@ pub async fn start_sftp_drag(
 
     let runtime = tokio::runtime::Handle::current();
 
-    let mut drag_files: Vec<crate::infrastructure::platform::drag_drop::DragFileInfo> = Vec::new();
+    let mut drag_files: Vec<crate::infrastructure::platform::DragFileInfo> = Vec::new();
 
     let has_dirs = items.iter().any(|item| item.is_dir);
 
@@ -346,7 +346,7 @@ pub async fn start_sftp_drag(
             } else {
                 let tid = parsed_transfer_ids.get(drag_files.len()).copied().flatten();
                 drag_files.push(
-                    crate::infrastructure::platform::drag_drop::DragFileInfo {
+                    crate::infrastructure::platform::DragFileInfo {
                         remote_path: item.remote_path.clone(),
                         display_name: item.name.clone(),
                         size: 0,
@@ -360,7 +360,7 @@ pub async fn start_sftp_drag(
         for (i, item) in items.iter().enumerate() {
             let tid = parsed_transfer_ids.get(i).copied().flatten();
             drag_files.push(
-                crate::infrastructure::platform::drag_drop::DragFileInfo {
+                crate::infrastructure::platform::DragFileInfo {
                     remote_path: item.remote_path.clone(),
                     display_name: item.name.clone(),
                     size: 0,
@@ -394,7 +394,33 @@ pub async fn start_sftp_drag(
         .map_err(|e| IpcError::new("DRAG_FAILED", e))?;
     }
 
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        use std::sync::mpsc;
+
+        let (tx, rx) = mpsc::channel();
+
+        window
+            .with_webview(move |webview| {
+                let ns_window_ptr = webview.ns_window();
+                let result = crate::infrastructure::platform::drag_drop::run_drag_on_main_thread(
+                    ns_window_ptr,
+                    drag_files,
+                    sftp,
+                    runtime,
+                    app.clone(),
+                    sid,
+                );
+                let _ = tx.send(result);
+            })
+            .map_err(|e| IpcError::new("DRAG_FAILED", e.to_string()))?;
+
+        rx.recv()
+            .map_err(|e| IpcError::new("DRAG_FAILED", e.to_string()))?
+            .map_err(|e| IpcError::new("DRAG_FAILED", e))?;
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = (window, drag_files, sftp, runtime, app, sid);
         tracing::warn!("SFTP drag-out is not supported on this platform");
@@ -407,7 +433,7 @@ async fn flatten_directory(
     provider: &SftpFileProvider,
     remote_path: &str,
     display_prefix: &str,
-    out: &mut Vec<crate::infrastructure::platform::drag_drop::DragFileInfo>,
+    out: &mut Vec<crate::infrastructure::platform::DragFileInfo>,
 ) -> Result<(), DomainError> {
     let entries = provider.list_dir(remote_path).await?;
 
@@ -422,7 +448,7 @@ async fn flatten_directory(
             Box::pin(flatten_directory(provider, &entry.path, &child_display, out)).await?;
         } else {
             out.push(
-                crate::infrastructure::platform::drag_drop::DragFileInfo {
+                crate::infrastructure::platform::DragFileInfo {
                     remote_path: entry.path.clone(),
                     display_name: child_display,
                     size: entry.size.unwrap_or(0),

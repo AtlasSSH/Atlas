@@ -35,16 +35,10 @@ use windows::Win32::UI::Shell::FILEDESCRIPTORW;
 use windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
 
+use crate::infrastructure::platform::DragFileInfo;
+
 const FD_WRITESTIME: u32 = 0x00000020;
 const FD_FILESIZE: u32 = 0x00000040;
-
-pub struct DragFileInfo {
-    pub remote_path: String,
-    pub display_name: String,
-    pub size: u64,
-    pub modified: Option<chrono::DateTime<chrono::Utc>>,
-    pub transfer_id: Option<Uuid>,
-}
 
 fn register_clipboard_format(name: &str) -> u16 {
     let mut wide: Vec<u16> = name.encode_utf16().collect();
