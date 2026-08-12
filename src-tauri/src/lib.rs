@@ -86,6 +86,7 @@ pub fn run() {
             commands::files::pick_local_file,
             commands::files::pick_local_folder,
             commands::files::get_home_directory,
+            commands::files::walk_local_directory,
             // Profiles
             commands::profiles::get_server_profiles,
             commands::profiles::get_server_profile,

@@ -94,6 +94,13 @@ export interface FileEntry {
     isSymlink: boolean;
 }
 
+export interface LocalFileEntry {
+    path: string;
+    relativePath: string;
+    isDir: boolean;
+    size: number | null;
+}
+
 export type TransferDirection = 'upload' | 'download';
 export type TransferStatus =
     'queued' | 'running' | 'paused' | 'completed' | 'failed' | 'cancelled';

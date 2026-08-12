@@ -92,16 +92,36 @@ import {
     statRemoteFile,
     pickLocalFile,
     pickLocalFolder,
+    walkLocalDirectory,
 } from '@/lib/ipc';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useSftpStore } from '@/stores/sftpStore';
 import { extractErrorMessage } from '@/lib/errors';
-import type { FileEntry, ColumnWidths, ServerProfile } from '@/types/domain';
+import type {
+    FileEntry,
+    ColumnWidths,
+    ServerProfile,
+    LocalFileEntry,
+} from '@/types/domain';
 import { getServerProfile, updateServerProfile } from '@/lib/ipc';
 import { TransferPanel } from '@/components/sftp/TransferPanel';
 import { ResizeHandle } from '@/components/sftp/ResizeHandle';
+import { useDragDropUpload } from '@/hooks/useDragDropUpload';
+import { useTransferStore } from '@/stores/transferStore';
 
 const EMPTY_PATHS: string[] = [];
+
+interface UploadItem {
+    localPath: string;
+    remotePath: string;
+    name: string;
+    isDir: boolean;
+}
+
+interface PendingUpload {
+    items: UploadItem[];
+    conflicts: UploadItem[];
+}
 
 function formatBytes(bytes: number | null): string {
     if (bytes === null || bytes === undefined) return '-';
@@ -360,14 +380,12 @@ export function SftpBrowser({
     const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set());
     const lastClickedIndex = useRef<number | null>(null);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
+    const dropZoneRef = useRef<HTMLDivElement>(null);
 
     const [mkdirDialogOpen, setMkdirDialogOpen] = useState(false);
     const [mkdirValue, setMkdirValue] = useState('');
 
-    const [overwriteTarget, setOverwriteTarget] = useState<FileEntry | null>(
-        null,
-    );
-    const [pendingUploadPath, setPendingUploadPath] = useState<string | null>(
+    const [pendingUpload, setPendingUpload] = useState<PendingUpload | null>(
         null,
     );
 
@@ -517,7 +535,24 @@ export function SftpBrowser({
             if (!folder) return;
             const localPath = `${folder}/${entry.name}`;
             try {
-                await downloadFile(sessionId, entry.path, localPath);
+                const transferId = await downloadFile(
+                    sessionId,
+                    entry.path,
+                    localPath,
+                );
+                useTransferStore.getState().addTransfer({
+                    id: transferId,
+                    sessionId,
+                    direction: 'download',
+                    localPath,
+                    remotePath: entry.path,
+                    totalBytes: null,
+                    transferredBytes: 0,
+                    speedBps: null,
+                    etaSecs: null,
+                    status: 'queued',
+                    error: null,
+                });
             } catch (e) {
                 setError(extractErrorMessage(e));
             }
@@ -525,50 +560,155 @@ export function SftpBrowser({
         [sessionId],
     );
 
+    const executeUpload = useCallback(
+        async (items: UploadItem[]) => {
+            if (items.length === 0) return;
+            const dirs = items.filter((i) => i.isDir);
+            const files = items.filter((i) => !i.isDir);
+            const seenDirs = new Set<string>();
+            for (const dir of dirs) {
+                if (seenDirs.has(dir.remotePath)) continue;
+                seenDirs.add(dir.remotePath);
+                try {
+                    await createRemoteDirectory(
+                        sessionId,
+                        dir.remotePath,
+                    ).catch(() => {});
+                } catch {
+                    // Directory may already exist — ignore
+                }
+            }
+            for (const file of files) {
+                try {
+                    const transferId = await uploadFile(
+                        sessionId,
+                        file.localPath,
+                        file.remotePath,
+                    );
+                    useTransferStore.getState().addTransfer({
+                        id: transferId,
+                        sessionId,
+                        direction: 'upload',
+                        localPath: file.localPath,
+                        remotePath: file.remotePath,
+                        totalBytes: null,
+                        transferredBytes: 0,
+                        speedBps: null,
+                        etaSecs: null,
+                        status: 'queued',
+                        error: null,
+                    });
+                } catch (e) {
+                    setError(extractErrorMessage(e));
+                }
+            }
+            useSftpStore.getState().clearCachedDir(sessionId, currentPath);
+            fetchDir(currentPath);
+        },
+        [sessionId, currentPath, fetchDir],
+    );
+
+    const handleDropUpload = useCallback(
+        async (paths: string[]) => {
+            if (paths.length === 0) return;
+            try {
+                const allEntries = await Promise.all(
+                    paths.map((p) => walkLocalDirectory(p)),
+                );
+                const entries: LocalFileEntry[] = allEntries.flat();
+
+                const items: UploadItem[] = entries.map((entry) => {
+                    const fileName =
+                        entry.path.replace(/\\/g, '/').split('/').pop() ||
+                        'uploaded';
+                    const relativePath = entry.relativePath || fileName;
+                    const remotePath =
+                        currentPath === '/'
+                            ? `/${relativePath}`
+                            : `${currentPath}/${relativePath}`;
+                    return {
+                        localPath: entry.path,
+                        remotePath,
+                        name: relativePath.split('/').pop() || fileName,
+                        isDir: entry.isDir,
+                    };
+                });
+
+                if (sftpSettings.confirmBeforeOverwrite) {
+                    const fileItems = items.filter((i) => !i.isDir);
+                    const conflictResults = await Promise.all(
+                        fileItems.map(async (item) => {
+                            const existing = await statRemoteFile(
+                                sessionId,
+                                item.remotePath,
+                            ).catch(() => null);
+                            return existing ? item : null;
+                        }),
+                    );
+                    const conflicts = conflictResults.filter(
+                        (c): c is UploadItem => c !== null,
+                    );
+                    if (conflicts.length > 0) {
+                        setPendingUpload({ items, conflicts });
+                        return;
+                    }
+                }
+
+                await executeUpload(items);
+            } catch (e) {
+                setError(extractErrorMessage(e));
+            }
+        },
+        [
+            sessionId,
+            currentPath,
+            sftpSettings.confirmBeforeOverwrite,
+            executeUpload,
+        ],
+    );
+
     const handleUpload = useCallback(async () => {
         const filePath = await pickLocalFile();
         if (!filePath) return;
         const name =
             filePath.replace(/\\/g, '/').split('/').pop() || 'uploaded';
-        const remotePath = currentPath.endsWith('/')
-            ? `${currentPath}${name}`
-            : `${currentPath}/${name}`;
+        const remotePath =
+            currentPath === '/' ? `/${name}` : `${currentPath}/${name}`;
+
+        const item: UploadItem = {
+            localPath: filePath,
+            remotePath,
+            name,
+            isDir: false,
+        };
 
         try {
-            const existing = await statRemoteFile(sessionId, remotePath).catch(
-                () => null,
-            );
-            if (existing && sftpSettings.confirmBeforeOverwrite) {
-                setOverwriteTarget(existing);
-                setPendingUploadPath(filePath);
-                return;
+            if (sftpSettings.confirmBeforeOverwrite) {
+                const existing = await statRemoteFile(
+                    sessionId,
+                    remotePath,
+                ).catch(() => null);
+                if (existing) {
+                    setPendingUpload({ items: [item], conflicts: [item] });
+                    return;
+                }
             }
-            await uploadFile(sessionId, filePath, remotePath);
-            useSftpStore.getState().clearCachedDir(sessionId, currentPath);
-            fetchDir(currentPath);
+            await executeUpload([item]);
         } catch (e) {
             setError(extractErrorMessage(e));
         }
-    }, [sessionId, currentPath, sftpSettings.confirmBeforeOverwrite, fetchDir]);
+    }, [
+        sessionId,
+        currentPath,
+        sftpSettings.confirmBeforeOverwrite,
+        executeUpload,
+    ]);
 
-    const handleOverwriteConfirm = useCallback(async () => {
-        if (!pendingUploadPath || !overwriteTarget) return;
-        try {
-            await uploadFile(
-                sessionId,
-                pendingUploadPath,
-                overwriteTarget.path,
-            );
-            setOverwriteTarget(null);
-            setPendingUploadPath(null);
-            useSftpStore.getState().clearCachedDir(sessionId, currentPath);
-            fetchDir(currentPath);
-        } catch (e) {
-            setError(extractErrorMessage(e));
-            setOverwriteTarget(null);
-            setPendingUploadPath(null);
-        }
-    }, [sessionId, pendingUploadPath, overwriteTarget, currentPath, fetchDir]);
+    const { isDragOver } = useDragDropUpload({
+        dropZoneRef,
+        onDrop: handleDropUpload,
+        enabled: !!sessionId,
+    });
 
     const handleMkdir = useCallback(async () => {
         if (!mkdirValue.trim()) return;
@@ -679,7 +819,24 @@ export function SftpBrowser({
         for (const entry of selected) {
             const localPath = `${folder}/${entry.name}`;
             try {
-                await downloadFile(sessionId, entry.path, localPath);
+                const transferId = await downloadFile(
+                    sessionId,
+                    entry.path,
+                    localPath,
+                );
+                useTransferStore.getState().addTransfer({
+                    id: transferId,
+                    sessionId,
+                    direction: 'download',
+                    localPath,
+                    remotePath: entry.path,
+                    totalBytes: null,
+                    transferredBytes: 0,
+                    speedBps: null,
+                    etaSecs: null,
+                    status: 'queued',
+                    error: null,
+                });
             } catch (e) {
                 setError(extractErrorMessage(e));
             }
@@ -885,7 +1042,10 @@ export function SftpBrowser({
             <ContextMenu>
                 <ContextMenuTrigger asChild>
                     <div
-                        ref={scrollContainerRef}
+                        ref={(el) => {
+                            scrollContainerRef.current = el;
+                            dropZoneRef.current = el;
+                        }}
                         className='relative min-h-0 flex-1 overflow-auto outline-none'
                         tabIndex={0}
                         onKeyDown={handleKeyDown}
@@ -1002,6 +1162,19 @@ export function SftpBrowser({
                                     ))}
                                 </TableBody>
                             </Table>
+                        )}
+                        {isDragOver && (
+                            <div className='bg-background/40 pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 backdrop-blur-md'>
+                                <div className='bg-primary/10 text-primary flex size-10 items-center justify-center rounded-xl'>
+                                    <UploadIcon className='size-5' />
+                                </div>
+                                <span className='font-heading text-lg font-medium tracking-tight'>
+                                    Drop to upload
+                                </span>
+                                <span className='text-muted-foreground text-sm'>
+                                    Files will be uploaded to {currentPath}
+                                </span>
+                            </div>
                         )}
                         {rubberBandRect && (
                             <div
@@ -1161,23 +1334,59 @@ export function SftpBrowser({
                 </AlertDialogContent>
             </AlertDialog>
 
-            {/* Overwrite Confirmation */}
+            {/* Batch Overwrite Confirmation */}
             <AlertDialog
-                open={overwriteTarget !== null}
-                onOpenChange={(open) => !open && setOverwriteTarget(null)}
+                open={pendingUpload !== null}
+                onOpenChange={(open) => !open && setPendingUpload(null)}
             >
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Overwrite File?</AlertDialogTitle>
+                        <AlertDialogTitle>Overwrite Files?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            A file named "{overwriteTarget?.name}" already
-                            exists at this location. Do you want to replace it?
+                            {pendingUpload?.conflicts.length} file(s) already
+                            exist at this location.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
+                    <ScrollArea className='max-h-48'>
+                        <div className='flex flex-col gap-1 py-1'>
+                            {pendingUpload?.conflicts.map((item) => (
+                                <div
+                                    key={item.remotePath}
+                                    className='flex items-center gap-2 text-xs'
+                                >
+                                    <FileIcon className='text-muted-foreground size-3.5 shrink-0' />
+                                    <span className='truncate'>
+                                        {item.name}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    </ScrollArea>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleOverwriteConfirm}>
-                            Overwrite
+                        <AlertDialogAction
+                            variant='outline'
+                            onClick={() => {
+                                if (!pendingUpload) return;
+                                const nonConflicts = pendingUpload.items.filter(
+                                    (item) =>
+                                        !pendingUpload.conflicts.includes(item),
+                                );
+                                setPendingUpload(null);
+                                executeUpload(nonConflicts);
+                            }}
+                        >
+                            Skip All
+                        </AlertDialogAction>
+                        <AlertDialogAction
+                            onClick={() => {
+                                if (!pendingUpload) return;
+                                const items = pendingUpload.items;
+                                setPendingUpload(null);
+                                executeUpload(items);
+                            }}
+                        >
+                            Overwrite All
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
