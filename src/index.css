@@ -161,6 +161,16 @@
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
         @apply bg-background text-foreground;
+        user-select: none;
+    }
+    input,
+    textarea,
+    select,
+    [contenteditable] {
+        user-select: text;
+    }
+    .xterm {
+        user-select: text;
     }
     html {
         @apply font-sans;
