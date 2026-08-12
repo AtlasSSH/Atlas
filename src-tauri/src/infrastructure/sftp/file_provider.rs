@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use russh_sftp::client::SftpSession;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::domain::files::models::FileEntry;
 use crate::domain::files::provider::FileProvider;
@@ -171,25 +171,43 @@ impl FileProvider for SftpFileProvider {
         let total = metadata.len();
         progress(0, total);
 
-        let data = tokio::fs::read(local_path)
+        let mut local_file = tokio::fs::File::open(local_path)
             .await
-            .map_err(|e| DomainError::Sftp(format!("failed to read local file: {}", e)))?;
+            .map_err(|e| DomainError::Sftp(format!("failed to open local file: {}", e)))?;
 
-        let mut file = self
+        let mut remote_file = self
             .session
             .create(remote_path)
             .await
             .map_err(|e| DomainError::Sftp(format!("failed to open remote file: {}", e)))?;
 
-        file.write_all(&data)
-            .await
-            .map_err(|e| DomainError::Sftp(format!("upload failed: {}", e)))?;
+        let mut buf = vec![0u8; 256 * 1024];
+        let mut transferred: u64 = 0;
 
-        file.flush()
+        loop {
+            let n = local_file
+                .read(&mut buf)
+                .await
+                .map_err(|e| DomainError::Sftp(format!("failed to read local file: {}", e)))?;
+            if n == 0 {
+                break;
+            }
+
+            remote_file
+                .write_all(&buf[..n])
+                .await
+                .map_err(|e| DomainError::Sftp(format!("upload failed: {}", e)))?;
+
+            transferred += n as u64;
+            progress(transferred, total);
+        }
+
+        remote_file
+            .flush()
             .await
             .map_err(|e| DomainError::Sftp(format!("upload flush failed: {}", e)))?;
-
-        file.shutdown()
+        remote_file
+            .shutdown()
             .await
             .map_err(|e| DomainError::Sftp(format!("upload close failed: {}", e)))?;
 
@@ -206,13 +224,17 @@ impl FileProvider for SftpFileProvider {
     ) -> Result<(), DomainError> {
         tracing::info!(remote = %remote_path, local = %local_path, "Downloading file");
 
-        let data = self
+        let mut remote_file = self
             .session
-            .read(remote_path)
+            .open(remote_path)
             .await
-            .map_err(|e| DomainError::Sftp(format!("download failed: {}", e)))?;
+            .map_err(|e| DomainError::Sftp(format!("failed to open remote file: {}", e)))?;
 
-        let total = data.len() as u64;
+        let meta = remote_file
+            .metadata()
+            .await
+            .map_err(|e| DomainError::Sftp(format!("failed to get remote metadata: {}", e)))?;
+        let total = meta.size.unwrap_or(0);
         progress(0, total);
 
         if let Some(parent) = Path::new(local_path).parent() {
@@ -221,13 +243,35 @@ impl FileProvider for SftpFileProvider {
                 .map_err(|e| DomainError::Sftp(format!("failed to create download dir: {}", e)))?;
         }
 
-        let mut file = tokio::fs::File::create(local_path)
+        let mut local_file = tokio::fs::File::create(local_path)
             .await
             .map_err(|e| DomainError::Sftp(format!("failed to create local file: {}", e)))?;
 
-        file.write_all(&data)
+        let mut buf = vec![0u8; 256 * 1024];
+        let mut transferred: u64 = 0;
+
+        loop {
+            let n = remote_file
+                .read(&mut buf)
+                .await
+                .map_err(|e| DomainError::Sftp(format!("download read failed: {}", e)))?;
+            if n == 0 {
+                break;
+            }
+
+            local_file
+                .write_all(&buf[..n])
+                .await
+                .map_err(|e| DomainError::Sftp(format!("failed to write local file: {}", e)))?;
+
+            transferred += n as u64;
+            progress(transferred, total);
+        }
+
+        local_file
+            .flush()
             .await
-            .map_err(|e| DomainError::Sftp(format!("failed to write local file: {}", e)))?;
+            .map_err(|e| DomainError::Sftp(format!("failed to flush local file: {}", e)))?;
 
         progress(total, total);
         tracing::info!(remote = %remote_path, local = %local_path, "Download complete");
