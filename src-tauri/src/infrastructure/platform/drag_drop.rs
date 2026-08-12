@@ -7,8 +7,10 @@ use std::mem::ManuallyDrop;
 use std::sync::Arc;
 
 use russh_sftp::client::SftpSession;
+use tauri::AppHandle;
 use tokio::io::AsyncReadExt;
 use tokio::runtime::Handle;
+use uuid::Uuid;
 use windows::core::{implement, BOOL, HRESULT, PCWSTR};
 use windows::Win32::Foundation::{
     DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, DV_E_FORMATETC,
@@ -41,6 +43,7 @@ pub struct DragFileInfo {
     pub display_name: String,
     pub size: u64,
     pub modified: Option<chrono::DateTime<chrono::Utc>>,
+    pub transfer_id: Option<Uuid>,
 }
 
 fn register_clipboard_format(name: &str) -> u16 {
@@ -79,6 +82,8 @@ struct SftpDragDataObject {
     files: Vec<DragFileInfo>,
     sftp: Arc<SftpSession>,
     runtime: Handle,
+    app_handle: AppHandle,
+    session_id: Uuid,
 }
 
 #[implement(IStream)]
@@ -89,6 +94,9 @@ struct SftpStream {
     file: UnsafeCell<Option<russh_sftp::client::fs::File>>,
     position: UnsafeCell<u64>,
     size: UnsafeCell<u64>,
+    app_handle: AppHandle,
+    session_id: Uuid,
+    transfer_id: Option<Uuid>,
 }
 
 impl SftpStream {
@@ -97,6 +105,9 @@ impl SftpStream {
         sftp: Arc<SftpSession>,
         runtime: Handle,
         size: u64,
+        app_handle: AppHandle,
+        session_id: Uuid,
+        transfer_id: Option<Uuid>,
     ) -> Self {
         Self {
             remote_path,
@@ -105,6 +116,9 @@ impl SftpStream {
             file: UnsafeCell::new(None),
             position: UnsafeCell::new(0),
             size: UnsafeCell::new(size),
+            app_handle,
+            session_id,
+            transfer_id,
         }
     }
 
@@ -161,7 +175,27 @@ impl ISequentialStream_Impl for SftpStream_Impl {
                 if !pcbread.is_null() {
                     unsafe { *pcbread = n as u32 };
                 }
+                if let Some(tid) = this.transfer_id {
+                    let pos = unsafe { *this.position.get() };
+                    let total = unsafe { *this.size.get() };
+                    crate::events::emit_transfer_progress(
+                        &this.app_handle,
+                        tid,
+                        this.session_id,
+                        pos,
+                        if total > 0 { Some(total) } else { None },
+                        None,
+                        None,
+                    );
+                }
                 if n == 0 {
+                    if let Some(tid) = this.transfer_id {
+                        crate::events::emit_transfer_complete(
+                            &this.app_handle,
+                            tid,
+                            this.session_id,
+                        );
+                    }
                     S_FALSE
                 } else {
                     S_OK
@@ -169,6 +203,14 @@ impl ISequentialStream_Impl for SftpStream_Impl {
             }
             Err(e) => {
                 tracing::error!(path = %this.remote_path, error = %e, "SFTP stream read failed");
+                if let Some(tid) = this.transfer_id {
+                    crate::events::emit_transfer_error(
+                        &this.app_handle,
+                        tid,
+                        this.session_id,
+                        &e.to_string(),
+                    );
+                }
                 E_FAIL
             }
         }
@@ -518,6 +560,9 @@ impl SftpDragDataObject_Impl {
             self.this.sftp.clone(),
             self.this.runtime.clone(),
             file.size,
+            self.this.app_handle.clone(),
+            self.this.session_id,
+            file.transfer_id,
         );
 
         let istream: IStream = stream.into();
@@ -537,6 +582,8 @@ pub fn start_sftp_drag(
     files: Vec<DragFileInfo>,
     sftp: Arc<SftpSession>,
     runtime: Handle,
+    app_handle: AppHandle,
+    session_id: Uuid,
 ) -> windows::core::Result<()> {
     tracing::info!(file_count = files.len(), "Starting DoDragDrop");
 
@@ -544,6 +591,8 @@ pub fn start_sftp_drag(
         files,
         sftp,
         runtime,
+        app_handle,
+        session_id,
     }
     .into();
 
@@ -568,6 +617,8 @@ struct DragContext {
     files: Vec<DragFileInfo>,
     sftp: Arc<SftpSession>,
     runtime: Handle,
+    app_handle: AppHandle,
+    session_id: Uuid,
 }
 unsafe impl Send for DragContext {}
 
@@ -576,12 +627,16 @@ pub fn run_drag_on_sta_thread(
     files: Vec<DragFileInfo>,
     sftp: Arc<SftpSession>,
     runtime: Handle,
+    app_handle: AppHandle,
+    session_id: Uuid,
 ) -> Result<(), String> {
     let ctx = DragContext {
         hwnd: hwnd_raw as usize,
         files,
         sftp,
         runtime,
+        app_handle,
+        session_id,
     };
     let _handle = std::thread::Builder::new()
         .name("sftp-drag-drop".into())
@@ -607,7 +662,7 @@ pub fn run_drag_on_sta_thread(
                 tracing::debug!("Attached input queue to main window thread");
             }
 
-            let result = start_sftp_drag(hwnd, ctx.files, ctx.sftp, ctx.runtime);
+            let result = start_sftp_drag(hwnd, ctx.files, ctx.sftp, ctx.runtime, ctx.app_handle, ctx.session_id);
 
             if attached {
                 let _ = unsafe { AttachThreadInput(our_tid, main_tid, false) };

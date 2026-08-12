@@ -300,6 +300,7 @@ pub async fn start_sftp_drag(
     app: AppHandle,
     session_id: String,
     items: Vec<SftpDragItem>,
+    transfer_ids: Vec<String>,
 ) -> Result<(), IpcError> {
     for item in &items {
         validate_remote_path(&item.remote_path)?;
@@ -325,6 +326,11 @@ pub async fn start_sftp_drag(
 
     let has_dirs = items.iter().any(|item| item.is_dir);
 
+    let parsed_transfer_ids: Vec<Option<Uuid>> = transfer_ids
+        .iter()
+        .map(|id| Uuid::parse_str(id).ok())
+        .collect();
+
     if has_dirs {
         let provider = ensure_provider(&sm, &session_id).await?;
         for item in &items {
@@ -338,24 +344,28 @@ pub async fn start_sftp_drag(
                 .await
                 .map_err(domain_to_ipc)?;
             } else {
+                let tid = parsed_transfer_ids.get(drag_files.len()).copied().flatten();
                 drag_files.push(
                     crate::infrastructure::platform::drag_drop::DragFileInfo {
                         remote_path: item.remote_path.clone(),
                         display_name: item.name.clone(),
                         size: 0,
                         modified: None,
+                        transfer_id: tid,
                     },
                 );
             }
         }
     } else {
-        for item in &items {
+        for (i, item) in items.iter().enumerate() {
+            let tid = parsed_transfer_ids.get(i).copied().flatten();
             drag_files.push(
                 crate::infrastructure::platform::drag_drop::DragFileInfo {
                     remote_path: item.remote_path.clone(),
                     display_name: item.name.clone(),
                     size: 0,
                     modified: None,
+                    transfer_id: tid,
                 },
             );
         }
@@ -378,13 +388,15 @@ pub async fn start_sftp_drag(
             drag_files,
             sftp,
             runtime,
+            app.clone(),
+            sid,
         )
         .map_err(|e| IpcError::new("DRAG_FAILED", e))?;
     }
 
     #[cfg(not(windows))]
     {
-        let _ = (window, drag_files, sftp, runtime);
+        let _ = (window, drag_files, sftp, runtime, app, sid);
         tracing::warn!("SFTP drag-out is not supported on this platform");
     }
 
@@ -415,6 +427,7 @@ async fn flatten_directory(
                     display_name: child_display,
                     size: entry.size.unwrap_or(0),
                     modified: entry.modified,
+                    transfer_id: None,
                 },
             );
         }

@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react';
 import { startSftpDrag } from '@/lib/ipc';
 import type { SftpDragItem } from '@/lib/ipc';
 import type { FileEntry } from '@/types/domain';
+import { useTransferStore } from '@/stores/transferStore';
 
 interface UseDragOutDownloadOptions {
     sessionId: string;
@@ -44,15 +45,37 @@ export function useDragOutDownload({
                 isDir: entry.isDir,
             }));
 
+            const transferIds = items.map(() => crypto.randomUUID());
+
+            const store = useTransferStore.getState();
+            selectedEntries.forEach((entry, i) => {
+                store.addTransfer({
+                    id: transferIds[i],
+                    sessionId,
+                    direction: 'download',
+                    localPath: '',
+                    remotePath: entry.path,
+                    totalBytes: null,
+                    transferredBytes: 0,
+                    speedBps: null,
+                    etaSecs: null,
+                    status: 'running',
+                    error: null,
+                });
+            });
+
             dragInProgressRef.current = true;
 
-            startSftpDrag(sessionId, items)
+            startSftpDrag(sessionId, items, transferIds)
                 .catch((err) => {
                     onError(
                         err instanceof Error
                             ? err.message
                             : 'Failed to start drag download',
                     );
+                    transferIds.forEach((id) => {
+                        useTransferStore.getState().removeTransfer(id);
+                    });
                 })
                 .finally(() => {
                     dragInProgressRef.current = false;

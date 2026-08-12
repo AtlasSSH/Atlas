@@ -158,7 +158,9 @@ export interface SftpDragItem {
 export const startSftpDrag = (
     sessionId: string,
     items: SftpDragItem[],
-): Promise<void> => invoke<void>('start_sftp_drag', { sessionId, items });
+    transferIds: string[],
+): Promise<void> =>
+    invoke<void>('start_sftp_drag', { sessionId, items, transferIds });
 
 // --- Transfer commands ---
 
