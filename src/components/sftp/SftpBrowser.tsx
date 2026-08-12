@@ -8,6 +8,7 @@ import {
     Fragment,
 } from 'react';
 import { useColumnResize } from '@/hooks/useColumnResize';
+import { useRubberBandSelect } from '@/hooks/useRubberBandSelect';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -163,6 +164,8 @@ const FileRow = memo(function FileRow({
         <ContextMenu>
             <ContextMenuTrigger asChild>
                 <TableRow
+                    data-row-index={index}
+                    data-row-path={entry.path}
                     className={cn('cursor-default select-none', {
                         'bg-primary/10': isSelected,
                     })}
@@ -356,6 +359,7 @@ export function SftpBrowser({
 
     const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set());
     const lastClickedIndex = useRef<number | null>(null);
+    const scrollContainerRef = useRef<HTMLDivElement>(null);
 
     const [mkdirDialogOpen, setMkdirDialogOpen] = useState(false);
     const [mkdirValue, setMkdirValue] = useState('');
@@ -650,6 +654,21 @@ export function SftpBrowser({
         lastClickedIndex.current = null;
     }, []);
 
+    const handleRubberBandSelect = useCallback(
+        (paths: Set<string>, additive: boolean) => {
+            setSelectedPaths((prev) => {
+                if (!additive) return paths;
+                const next = new Set(prev);
+                for (const p of paths) next.add(p);
+                return next;
+            });
+        },
+        [],
+    );
+
+    const { rect: rubberBandRect, onMouseDown: onRubberBandMouseDown } =
+        useRubberBandSelect(scrollContainerRef, handleRubberBandSelect);
+
     const handleBatchDownload = useCallback(async () => {
         const selected = entries.filter(
             (e) => selectedPaths.has(e.path) && !e.isDir,
@@ -797,8 +816,8 @@ export function SftpBrowser({
             {/* Breadcrumbs */}
             <div className='border-b px-2 py-1'>
                 <Breadcrumb>
-                    <BreadcrumbList className='text-xs'>
-                        <BreadcrumbItem>
+                    <BreadcrumbList className='gap-0 text-xs sm:gap-0'>
+                        <BreadcrumbItem className='gap-0'>
                             <BreadcrumbLink
                                 onClick={() =>
                                     currentPath !== '/' &&
@@ -827,7 +846,7 @@ export function SftpBrowser({
                                 return (
                                     <Fragment key={path}>
                                         <BreadcrumbSeparator />
-                                        <BreadcrumbItem>
+                                        <BreadcrumbItem className='gap-0'>
                                             <BreadcrumbLink
                                                 onClick={() =>
                                                     !isLast &&
@@ -866,9 +885,11 @@ export function SftpBrowser({
             <ContextMenu>
                 <ContextMenuTrigger asChild>
                     <div
-                        className='min-h-0 flex-1 overflow-auto outline-none'
+                        ref={scrollContainerRef}
+                        className='relative min-h-0 flex-1 overflow-auto outline-none'
                         tabIndex={0}
                         onKeyDown={handleKeyDown}
+                        onMouseDown={onRubberBandMouseDown}
                     >
                         {loading && entries.length === 0 ? (
                             <div className='flex flex-col gap-2 p-2'>
@@ -981,6 +1002,20 @@ export function SftpBrowser({
                                     ))}
                                 </TableBody>
                             </Table>
+                        )}
+                        {rubberBandRect && (
+                            <div
+                                className={cn(
+                                    'bg-primary/20 pointer-events-none absolute z-10 border',
+                                    'border-primary/50',
+                                )}
+                                style={{
+                                    left: rubberBandRect.left,
+                                    top: rubberBandRect.top,
+                                    width: rubberBandRect.width,
+                                    height: rubberBandRect.height,
+                                }}
+                            />
                         )}
                     </div>
                 </ContextMenuTrigger>
