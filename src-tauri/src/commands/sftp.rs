@@ -287,88 +287,138 @@ pub async fn download_file(
     Ok(transfer_id.to_string())
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PrepareDragResult {
-    pub temp_dir: String,
-    pub local_paths: Vec<String>,
+pub struct SftpDragItem {
+    pub remote_path: String,
+    pub name: String,
+    pub is_dir: bool,
 }
 
 #[tauri::command]
-pub async fn prepare_drag_download(
+pub async fn start_sftp_drag(
     app: AppHandle,
     session_id: String,
-    remote_paths: Vec<String>,
-) -> Result<PrepareDragResult, IpcError> {
-    for path in &remote_paths {
-        validate_remote_path(path)?;
+    items: Vec<SftpDragItem>,
+) -> Result<(), IpcError> {
+    for item in &items {
+        validate_remote_path(&item.remote_path)?;
+    }
+
+    if items.is_empty() {
+        return Ok(());
     }
 
     let sm = get_session_manager(&app)?;
-    let provider = ensure_provider(&sm, &session_id).await?;
 
-    let temp_id = uuid::Uuid::new_v4();
-    let temp_dir = std::env::temp_dir().join(format!("klyra-drag-{}", temp_id));
-    let temp_dir_str = temp_dir.to_string_lossy().to_string();
+    let sid = Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?;
 
-    tokio::fs::create_dir_all(&temp_dir)
+    let sftp = sm
+        .get_sftp_session(sid)
         .await
-        .map_err(|e| IpcError::new("IO_ERROR", format!("failed to create temp dir: {}", e)))?;
+        .ok_or_else(|| IpcError::new("SFTP_ERROR", "SFTP session not available"))?;
 
-    tracing::info!(session_id = %session_id, temp_dir = %temp_dir_str, count = remote_paths.len(), "Preparing drag download");
+    let runtime = tokio::runtime::Handle::current();
 
-    let mut local_paths: Vec<String> = Vec::new();
+    let mut drag_files: Vec<crate::infrastructure::platform::drag_drop::DragFileInfo> = Vec::new();
 
-    for remote_path in &remote_paths {
-        let entry = provider.stat(remote_path).await.map_err(|e| {
-            let _ = tokio::fs::remove_dir_all(&temp_dir);
-            domain_to_ipc(e)
-        })?;
+    let has_dirs = items.iter().any(|item| item.is_dir);
 
-        let file_name = std::path::Path::new(remote_path)
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("file")
-            .to_string();
-
-        let local_child = temp_dir.join(&file_name);
-        let local_child_str = local_child.to_string_lossy().to_string();
-
-        if entry.is_dir {
-            provider
-                .download_dir_recursive(remote_path, &local_child_str, Box::new(|_, _| {}))
+    if has_dirs {
+        let provider = ensure_provider(&sm, &session_id).await?;
+        for item in &items {
+            if item.is_dir {
+                flatten_directory(
+                    &provider,
+                    &item.remote_path,
+                    &item.name,
+                    &mut drag_files,
+                )
                 .await
-                .map_err(|e| {
-                    let _ = tokio::fs::remove_dir_all(&temp_dir);
-                    domain_to_ipc(e)
-                })?;
-        } else {
-            provider
-                .download(remote_path, &local_child_str, Box::new(|_, _| {}))
-                .await
-                .map_err(|e| {
-                    let _ = tokio::fs::remove_dir_all(&temp_dir);
-                    domain_to_ipc(e)
-                })?;
+                .map_err(domain_to_ipc)?;
+            } else {
+                drag_files.push(
+                    crate::infrastructure::platform::drag_drop::DragFileInfo {
+                        remote_path: item.remote_path.clone(),
+                        display_name: item.name.clone(),
+                        size: 0,
+                        modified: None,
+                    },
+                );
+            }
         }
-
-        local_paths.push(local_child_str);
+    } else {
+        for item in &items {
+            drag_files.push(
+                crate::infrastructure::platform::drag_drop::DragFileInfo {
+                    remote_path: item.remote_path.clone(),
+                    display_name: item.name.clone(),
+                    size: 0,
+                    modified: None,
+                },
+            );
+        }
     }
 
-    tracing::info!(temp_dir = %temp_dir_str, count = local_paths.len(), "Drag download prepared");
+    tracing::info!(session_id = %session_id, count = drag_files.len(), "Starting SFTP drag-out");
 
-    Ok(PrepareDragResult {
-        temp_dir: temp_dir_str,
-        local_paths,
-    })
+    let window = app
+        .get_webview_window("main")
+        .ok_or_else(|| IpcError::new("WINDOW_ERROR", "main window not found"))?;
+
+    #[cfg(windows)]
+    {
+        let hwnd = window
+            .hwnd()
+            .map_err(|e| IpcError::new("WINDOW_ERROR", e.to_string()))?;
+
+        crate::infrastructure::platform::drag_drop::run_drag_on_sta_thread(
+            hwnd.0 as *mut std::ffi::c_void,
+            drag_files,
+            sftp,
+            runtime,
+        )
+        .map_err(|e| IpcError::new("DRAG_FAILED", e))?;
+    }
+
+    #[cfg(not(windows))]
+    {
+        let _ = (window, drag_files, sftp, runtime);
+        tracing::warn!("SFTP drag-out is not supported on this platform");
+    }
+
+    Ok(())
 }
 
-#[tauri::command]
-pub async fn cleanup_drag_temp(temp_dir: String) -> Result<(), IpcError> {
-    tracing::debug!(temp_dir = %temp_dir, "Cleaning up drag temp directory");
-    match tokio::fs::remove_dir_all(&temp_dir).await {
-        Ok(()) => tracing::debug!(temp_dir = %temp_dir, "Drag temp cleaned up"),
-        Err(e) => tracing::warn!(temp_dir = %temp_dir, error = %e, "Failed to clean up drag temp"),
+async fn flatten_directory(
+    provider: &SftpFileProvider,
+    remote_path: &str,
+    display_prefix: &str,
+    out: &mut Vec<crate::infrastructure::platform::drag_drop::DragFileInfo>,
+) -> Result<(), DomainError> {
+    let entries = provider.list_dir(remote_path).await?;
+
+    for entry in &entries {
+        if entry.is_symlink {
+            continue;
+        }
+
+        let child_display = format!("{}/{}", display_prefix, entry.name);
+
+        if entry.is_dir {
+            Box::pin(flatten_directory(provider, &entry.path, &child_display, out)).await?;
+        } else {
+            out.push(
+                crate::infrastructure::platform::drag_drop::DragFileInfo {
+                    remote_path: entry.path.clone(),
+                    display_name: child_display,
+                    size: entry.size.unwrap_or(0),
+                    modified: entry.modified,
+                },
+            );
+        }
     }
+
     Ok(())
 }

@@ -1,6 +1,6 @@
-import { useState, useCallback, useRef } from 'react';
-import { startDrag } from '@crabnebula/tauri-plugin-drag';
-import { prepareDragDownload, cleanupDragTemp } from '@/lib/ipc';
+import { useCallback, useRef } from 'react';
+import { startSftpDrag } from '@/lib/ipc';
+import type { SftpDragItem } from '@/lib/ipc';
 import type { FileEntry } from '@/types/domain';
 
 interface UseDragOutDownloadOptions {
@@ -11,7 +11,6 @@ interface UseDragOutDownloadOptions {
 }
 
 interface UseDragOutDownloadResult {
-    isPreparing: boolean;
     handleDragStart: (e: React.DragEvent, entryPath: string) => void;
 }
 
@@ -21,63 +20,46 @@ export function useDragOutDownload({
     entries,
     onError,
 }: UseDragOutDownloadOptions): UseDragOutDownloadResult {
-    const [isPreparing, setIsPreparing] = useState(false);
     const dragInProgressRef = useRef(false);
 
     const handleDragStart = useCallback(
         (e: React.DragEvent, entryPath: string) => {
             e.preventDefault();
 
-            if (dragInProgressRef.current || isPreparing) return;
+            if (dragInProgressRef.current) return;
 
-            const pathsToDownload = selectedPaths.has(entryPath)
+            const pathsToDrag = selectedPaths.has(entryPath)
                 ? Array.from(selectedPaths)
                 : [entryPath];
 
-            const selectedEntries = entries.filter((e) =>
-                pathsToDownload.includes(e.path),
+            const selectedEntries = entries.filter((entry) =>
+                pathsToDrag.includes(entry.path),
             );
 
             if (selectedEntries.length === 0) return;
 
+            const items: SftpDragItem[] = selectedEntries.map((entry) => ({
+                remotePath: entry.path,
+                name: entry.name,
+                isDir: entry.isDir,
+            }));
+
             dragInProgressRef.current = true;
-            setIsPreparing(true);
 
-            (async () => {
-                let tempDir: string | null = null;
-                try {
-                    const result = await prepareDragDownload(
-                        sessionId,
-                        selectedEntries.map((e) => e.path),
-                    );
-                    tempDir = result.tempDir;
-
-                    await startDrag(
-                        { item: result.localPaths, icon: '' },
-                        () => {
-                            if (tempDir) {
-                                cleanupDragTemp(tempDir).catch(() => {});
-                            }
-                            dragInProgressRef.current = false;
-                            setIsPreparing(false);
-                        },
-                    );
-                } catch (err) {
-                    if (tempDir) {
-                        cleanupDragTemp(tempDir).catch(() => {});
-                    }
+            startSftpDrag(sessionId, items)
+                .catch((err) => {
                     onError(
                         err instanceof Error
                             ? err.message
-                            : 'Failed to prepare drag download',
+                            : 'Failed to start drag download',
                     );
+                })
+                .finally(() => {
                     dragInProgressRef.current = false;
-                    setIsPreparing(false);
-                }
-            })();
+                });
         },
-        [sessionId, selectedPaths, entries, isPreparing, onError],
+        [sessionId, selectedPaths, entries, onError],
     );
 
-    return { isPreparing, handleDragStart };
+    return { handleDragStart };
 }

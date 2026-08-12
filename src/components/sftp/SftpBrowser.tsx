@@ -79,7 +79,6 @@ import {
     TrashIcon,
     EyeIcon,
     HistoryIcon,
-    Loader2Icon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -716,13 +715,12 @@ export function SftpBrowser({
         enabled: !!sessionId,
     });
 
-    const { isPreparing: isDragPreparing, handleDragStart } =
-        useDragOutDownload({
-            sessionId,
-            selectedPaths,
-            entries,
-            onError: setError,
-        });
+    const { handleDragStart } = useDragOutDownload({
+        sessionId,
+        selectedPaths,
+        entries,
+        onError: setError,
+    });
 
     const handleMkdir = useCallback(async () => {
         if (!mkdirValue.trim()) return;
@@ -1188,22 +1186,6 @@ export function SftpBrowser({
                                 </span>
                                 <span className='text-muted-foreground text-sm'>
                                     Files will be uploaded to {currentPath}
-                                </span>
-                            </div>
-                        )}
-                        {isDragPreparing && (
-                            <div className='bg-background/40 pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 backdrop-blur-md'>
-                                <div className='bg-primary/10 text-primary flex size-10 items-center justify-center rounded-xl'>
-                                    <Loader2Icon className='size-5 animate-spin' />
-                                </div>
-                                <span className='font-heading text-lg font-medium tracking-tight'>
-                                    Preparing files for drag...
-                                </span>
-                                <span className='text-muted-foreground text-sm'>
-                                    Downloading {selectedPaths.size}{' '}
-                                    {selectedPaths.size === 1
-                                        ? 'item'
-                                        : 'items'}
                                 </span>
                             </div>
                         )}
