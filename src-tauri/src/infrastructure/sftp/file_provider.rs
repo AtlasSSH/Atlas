@@ -277,38 +277,4 @@ impl FileProvider for SftpFileProvider {
         tracing::info!(remote = %remote_path, local = %local_path, "Download complete");
         Ok(())
     }
-
-    async fn download_dir_recursive(
-        &self,
-        remote_path: &str,
-        local_path: &str,
-        _progress: Box<dyn Fn(u64, u64) + Send + 'static>,
-    ) -> Result<(), DomainError> {
-        tracing::info!(remote = %remote_path, local = %local_path, "Recursively downloading directory");
-
-        tokio::fs::create_dir_all(local_path)
-            .await
-            .map_err(|e| DomainError::Sftp(format!("failed to create local dir: {}", e)))?;
-
-        let entries = self.list_dir(remote_path).await?;
-
-        for entry in &entries {
-            if entry.is_symlink {
-                continue;
-            }
-
-            let local_child = Path::new(local_path).join(&entry.name);
-            let local_child_str = local_child.to_string_lossy().to_string();
-
-            if entry.is_dir {
-                Box::pin(self.download_dir_recursive(&entry.path, &local_child_str, Box::new(|_, _| {})))
-                    .await?;
-            } else {
-                self.download(&entry.path, &local_child_str, Box::new(|_, _| {})).await?;
-            }
-        }
-
-        tracing::info!(remote = %remote_path, local = %local_path, "Recursive download complete");
-        Ok(())
-    }
 }

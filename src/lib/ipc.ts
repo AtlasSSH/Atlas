@@ -149,22 +149,16 @@ export const downloadFile = (
 ): Promise<string> =>
     invoke<string>('download_file', { sessionId, remotePath, localPath });
 
-export interface PrepareDragResult {
-    tempDir: string;
-    localPaths: string[];
+export interface SftpDragItem {
+    remotePath: string;
+    name: string;
+    isDir: boolean;
 }
 
-export const prepareDragDownload = (
+export const startSftpDrag = (
     sessionId: string,
-    remotePaths: string[],
-): Promise<PrepareDragResult> =>
-    invoke<PrepareDragResult>('prepare_drag_download', {
-        sessionId,
-        remotePaths,
-    });
-
-export const cleanupDragTemp = (tempDir: string): Promise<void> =>
-    invoke<void>('cleanup_drag_temp', { tempDir });
+    items: SftpDragItem[],
+): Promise<void> => invoke<void>('start_sftp_drag', { sessionId, items });
 
 // --- Transfer commands ---
 

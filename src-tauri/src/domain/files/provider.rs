@@ -24,10 +24,4 @@ pub trait FileProvider: Send + Sync {
         local_path: &str,
         progress: Box<dyn Fn(u64, u64) + Send + 'static>,
     ) -> Result<(), DomainError>;
-    async fn download_dir_recursive(
-        &self,
-        remote_path: &str,
-        local_path: &str,
-        progress: Box<dyn Fn(u64, u64) + Send + 'static>,
-    ) -> Result<(), DomainError>;
 }
