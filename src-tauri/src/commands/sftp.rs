@@ -286,3 +286,89 @@ pub async fn download_file(
 
     Ok(transfer_id.to_string())
 }
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrepareDragResult {
+    pub temp_dir: String,
+    pub local_paths: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn prepare_drag_download(
+    app: AppHandle,
+    session_id: String,
+    remote_paths: Vec<String>,
+) -> Result<PrepareDragResult, IpcError> {
+    for path in &remote_paths {
+        validate_remote_path(path)?;
+    }
+
+    let sm = get_session_manager(&app)?;
+    let provider = ensure_provider(&sm, &session_id).await?;
+
+    let temp_id = uuid::Uuid::new_v4();
+    let temp_dir = std::env::temp_dir().join(format!("klyra-drag-{}", temp_id));
+    let temp_dir_str = temp_dir.to_string_lossy().to_string();
+
+    tokio::fs::create_dir_all(&temp_dir)
+        .await
+        .map_err(|e| IpcError::new("IO_ERROR", format!("failed to create temp dir: {}", e)))?;
+
+    tracing::info!(session_id = %session_id, temp_dir = %temp_dir_str, count = remote_paths.len(), "Preparing drag download");
+
+    let mut local_paths: Vec<String> = Vec::new();
+
+    for remote_path in &remote_paths {
+        let entry = provider.stat(remote_path).await.map_err(|e| {
+            let _ = tokio::fs::remove_dir_all(&temp_dir);
+            domain_to_ipc(e)
+        })?;
+
+        let file_name = std::path::Path::new(remote_path)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("file")
+            .to_string();
+
+        let local_child = temp_dir.join(&file_name);
+        let local_child_str = local_child.to_string_lossy().to_string();
+
+        if entry.is_dir {
+            provider
+                .download_dir_recursive(remote_path, &local_child_str, Box::new(|_, _| {}))
+                .await
+                .map_err(|e| {
+                    let _ = tokio::fs::remove_dir_all(&temp_dir);
+                    domain_to_ipc(e)
+                })?;
+        } else {
+            provider
+                .download(remote_path, &local_child_str, Box::new(|_, _| {}))
+                .await
+                .map_err(|e| {
+                    let _ = tokio::fs::remove_dir_all(&temp_dir);
+                    domain_to_ipc(e)
+                })?;
+        }
+
+        local_paths.push(local_child_str);
+    }
+
+    tracing::info!(temp_dir = %temp_dir_str, count = local_paths.len(), "Drag download prepared");
+
+    Ok(PrepareDragResult {
+        temp_dir: temp_dir_str,
+        local_paths,
+    })
+}
+
+#[tauri::command]
+pub async fn cleanup_drag_temp(temp_dir: String) -> Result<(), IpcError> {
+    tracing::debug!(temp_dir = %temp_dir, "Cleaning up drag temp directory");
+    match tokio::fs::remove_dir_all(&temp_dir).await {
+        Ok(()) => tracing::debug!(temp_dir = %temp_dir, "Drag temp cleaned up"),
+        Err(e) => tracing::warn!(temp_dir = %temp_dir, error = %e, "Failed to clean up drag temp"),
+    }
+    Ok(())
+}

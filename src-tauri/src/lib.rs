@@ -22,6 +22,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_drag::init())
         .manage(app_state)
         .setup(|app| {
             let state = app.state::<Mutex<AppState>>();
@@ -82,6 +83,8 @@ pub fn run() {
             commands::sftp::rename_remote_file,
             commands::sftp::upload_file,
             commands::sftp::download_file,
+            commands::sftp::prepare_drag_download,
+            commands::sftp::cleanup_drag_temp,
             // Files
             commands::files::pick_local_file,
             commands::files::pick_local_folder,

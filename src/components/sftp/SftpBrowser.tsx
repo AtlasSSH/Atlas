@@ -79,6 +79,7 @@ import {
     TrashIcon,
     EyeIcon,
     HistoryIcon,
+    Loader2Icon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -107,6 +108,7 @@ import { getServerProfile, updateServerProfile } from '@/lib/ipc';
 import { TransferPanel } from '@/components/sftp/TransferPanel';
 import { ResizeHandle } from '@/components/sftp/ResizeHandle';
 import { useDragDropUpload } from '@/hooks/useDragDropUpload';
+import { useDragOutDownload } from '@/hooks/useDragOutDownload';
 import { useTransferStore } from '@/stores/transferStore';
 
 const EMPTY_PATHS: string[] = [];
@@ -157,6 +159,7 @@ interface FileRowProps {
     onDelete: (entry: FileEntry) => void;
     onBatchDelete: () => void;
     onSelect: (entry: FileEntry, index: number, e: React.MouseEvent) => void;
+    onDragStart: (e: React.DragEvent, entryPath: string) => void;
 }
 
 const FileRow = memo(function FileRow({
@@ -171,6 +174,7 @@ const FileRow = memo(function FileRow({
     onDelete,
     onBatchDelete,
     onSelect,
+    onDragStart,
 }: FileRowProps) {
     const Icon = entry.isDir
         ? FolderIcon
@@ -186,6 +190,8 @@ const FileRow = memo(function FileRow({
                 <TableRow
                     data-row-index={index}
                     data-row-path={entry.path}
+                    draggable
+                    onDragStart={(e) => onDragStart(e, entry.path)}
                     className={cn('cursor-default select-none', {
                         'bg-primary/10': isSelected,
                     })}
@@ -710,6 +716,14 @@ export function SftpBrowser({
         enabled: !!sessionId,
     });
 
+    const { isPreparing: isDragPreparing, handleDragStart } =
+        useDragOutDownload({
+            sessionId,
+            selectedPaths,
+            entries,
+            onError: setError,
+        });
+
     const handleMkdir = useCallback(async () => {
         if (!mkdirValue.trim()) return;
         const path = currentPath.endsWith('/')
@@ -1158,6 +1172,7 @@ export function SftpBrowser({
                                             onDelete={handleDelete}
                                             onBatchDelete={handleBatchDelete}
                                             onSelect={handleRowClick}
+                                            onDragStart={handleDragStart}
                                         />
                                     ))}
                                 </TableBody>
@@ -1173,6 +1188,22 @@ export function SftpBrowser({
                                 </span>
                                 <span className='text-muted-foreground text-sm'>
                                     Files will be uploaded to {currentPath}
+                                </span>
+                            </div>
+                        )}
+                        {isDragPreparing && (
+                            <div className='bg-background/40 pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 backdrop-blur-md'>
+                                <div className='bg-primary/10 text-primary flex size-10 items-center justify-center rounded-xl'>
+                                    <Loader2Icon className='size-5 animate-spin' />
+                                </div>
+                                <span className='font-heading text-lg font-medium tracking-tight'>
+                                    Preparing files for drag...
+                                </span>
+                                <span className='text-muted-foreground text-sm'>
+                                    Downloading {selectedPaths.size}{' '}
+                                    {selectedPaths.size === 1
+                                        ? 'item'
+                                        : 'items'}
                                 </span>
                             </div>
                         )}
