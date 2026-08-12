@@ -2,6 +2,7 @@ import {
     useState,
     useEffect,
     useCallback,
+    useMemo,
     memo,
     useRef,
     Fragment,
@@ -115,6 +116,12 @@ function formatDate(iso: string | null): string {
     if (!iso) return '-';
     const d = new Date(iso);
     return d.toLocaleString();
+}
+
+function shortenPath(path: string): string {
+    const segments = path.split('/').filter(Boolean);
+    if (segments.length <= 3) return path;
+    return `/${segments[0]}/.../${segments.slice(-2).join('/')}`;
 }
 
 interface FileRowProps {
@@ -441,6 +448,11 @@ export function SftpBrowser({
         (s) => s.pathHistory[sessionId] ?? EMPTY_PATHS,
     );
 
+    const dropdownPaths = useMemo(
+        () => recentPaths.filter((p) => p !== currentPath),
+        [recentPaths, currentPath],
+    );
+
     const handleRecentPathSelect = useCallback(
         (path: string) => {
             fetchDir(path);
@@ -597,19 +609,6 @@ export function SftpBrowser({
                             variant='ghost'
                             size='icon'
                             className='size-7'
-                            onClick={handleRefresh}
-                        >
-                            <RefreshCwIcon data-icon />
-                        </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side='bottom'>Refresh</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <Button
-                            variant='ghost'
-                            size='icon'
-                            className='size-7'
                             onClick={handleGoUp}
                         >
                             <ArrowUpIcon data-icon />
@@ -625,60 +624,37 @@ export function SftpBrowser({
                     className='h-7 text-xs'
                 />
                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <DropdownMenuTrigger asChild>
                                 <Button
                                     variant='ghost'
                                     size='icon'
                                     className='size-7'
-                                    disabled={recentPaths.length === 0}
+                                    disabled={dropdownPaths.length === 0}
                                 >
                                     <HistoryIcon data-icon />
                                 </Button>
-                            </TooltipTrigger>
-                            <TooltipContent side='bottom'>
-                                Recent Paths
-                            </TooltipContent>
-                        </Tooltip>
-                    </DropdownMenuTrigger>
+                            </DropdownMenuTrigger>
+                        </TooltipTrigger>
+                        <TooltipContent side='bottom'>
+                            Recent Paths
+                        </TooltipContent>
+                    </Tooltip>
                     <DropdownMenuContent align='end'>
-                        {recentPaths.map((path) => (
+                        {dropdownPaths.map((path) => (
                             <DropdownMenuItem
                                 key={path}
+                                title={path}
                                 onClick={() => handleRecentPathSelect(path)}
                             >
-                                <span className='truncate text-xs'>{path}</span>
+                                <span className='truncate text-xs'>
+                                    {shortenPath(path)}
+                                </span>
                             </DropdownMenuItem>
                         ))}
                     </DropdownMenuContent>
                 </DropdownMenu>
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <Button
-                            variant='ghost'
-                            size='icon'
-                            className='size-7'
-                            onClick={() => setMkdirDialogOpen(true)}
-                        >
-                            <FolderPlusIcon data-icon />
-                        </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side='bottom'>New Folder</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <Button
-                            variant='ghost'
-                            size='icon'
-                            className='size-7'
-                            onClick={handleUpload}
-                        >
-                            <UploadIcon data-icon />
-                        </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side='bottom'>Upload</TooltipContent>
-                </Tooltip>
             </div>
 
             {/* Breadcrumbs */}
@@ -750,90 +726,136 @@ export function SftpBrowser({
             )}
 
             {/* File Table */}
-            <div className='min-h-0 flex-1 overflow-auto'>
-                {loading && entries.length === 0 ? (
-                    <div className='flex flex-col gap-2 p-2'>
-                        {Array.from({ length: 8 }).map((_, i) => (
-                            <Skeleton key={i} className='h-6 w-full' />
-                        ))}
+            <ContextMenu>
+                <ContextMenuTrigger asChild>
+                    <div className='min-h-0 flex-1 overflow-auto'>
+                        {loading && entries.length === 0 ? (
+                            <div className='flex flex-col gap-2 p-2'>
+                                {Array.from({ length: 8 }).map((_, i) => (
+                                    <Skeleton key={i} className='h-6 w-full' />
+                                ))}
+                            </div>
+                        ) : entries.length === 0 ? (
+                            <div className='flex min-h-full items-center justify-center'>
+                                <Empty>
+                                    <EmptyHeader>
+                                        <EmptyMedia variant='icon'>
+                                            <FolderTreeIcon />
+                                        </EmptyMedia>
+                                        <EmptyTitle>Empty directory</EmptyTitle>
+                                        <EmptyDescription>
+                                            This folder contains no files.
+                                        </EmptyDescription>
+                                    </EmptyHeader>
+                                </Empty>
+                            </div>
+                        ) : (
+                            <Table
+                                style={
+                                    hasWidths
+                                        ? { tableLayout: 'fixed' }
+                                        : undefined
+                                }
+                            >
+                                <colgroup>
+                                    <col
+                                        style={{
+                                            width: widths.name ?? undefined,
+                                        }}
+                                    />
+                                    <col
+                                        style={{
+                                            width: widths.size ?? undefined,
+                                        }}
+                                    />
+                                    <col
+                                        style={{
+                                            width: widths.modified ?? undefined,
+                                        }}
+                                    />
+                                    <col
+                                        style={{
+                                            width:
+                                                widths.permissions ?? undefined,
+                                        }}
+                                    />
+                                </colgroup>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead className='relative h-7 px-2 py-1'>
+                                            Name
+                                            <ResizeHandle
+                                                columnKey='name'
+                                                onMouseDown={handleMouseDown}
+                                                onDoubleClick={
+                                                    handleDoubleClick
+                                                }
+                                            />
+                                        </TableHead>
+                                        <TableHead className='relative h-7 px-2 py-1'>
+                                            Size
+                                            <ResizeHandle
+                                                columnKey='size'
+                                                onMouseDown={handleMouseDown}
+                                                onDoubleClick={
+                                                    handleDoubleClick
+                                                }
+                                            />
+                                        </TableHead>
+                                        <TableHead className='relative h-7 px-2 py-1'>
+                                            Modified
+                                            <ResizeHandle
+                                                columnKey='modified'
+                                                onMouseDown={handleMouseDown}
+                                                onDoubleClick={
+                                                    handleDoubleClick
+                                                }
+                                            />
+                                        </TableHead>
+                                        <TableHead className='h-7 px-2 py-1'>
+                                            Permissions
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {entries.map((entry) => (
+                                        <FileRow
+                                            key={entry.path}
+                                            entry={entry}
+                                            isSelected={false}
+                                            onOpen={handleOpen}
+                                            onDownload={handleDownload}
+                                            onRename={handleRename}
+                                            onDelete={handleDelete}
+                                        />
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        )}
                     </div>
-                ) : entries.length === 0 ? (
-                    <div className='flex min-h-full items-center justify-center'>
-                        <Empty>
-                            <EmptyHeader>
-                                <EmptyMedia variant='icon'>
-                                    <FolderTreeIcon />
-                                </EmptyMedia>
-                                <EmptyTitle>Empty directory</EmptyTitle>
-                                <EmptyDescription>
-                                    This folder contains no files.
-                                </EmptyDescription>
-                            </EmptyHeader>
-                        </Empty>
-                    </div>
-                ) : (
-                    <Table
-                        style={hasWidths ? { tableLayout: 'fixed' } : undefined}
-                    >
-                        <colgroup>
-                            <col style={{ width: widths.name ?? undefined }} />
-                            <col style={{ width: widths.size ?? undefined }} />
-                            <col
-                                style={{ width: widths.modified ?? undefined }}
-                            />
-                            <col
-                                style={{
-                                    width: widths.permissions ?? undefined,
-                                }}
-                            />
-                        </colgroup>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead className='relative h-7 px-2 py-1'>
-                                    Name
-                                    <ResizeHandle
-                                        columnKey='name'
-                                        onMouseDown={handleMouseDown}
-                                        onDoubleClick={handleDoubleClick}
-                                    />
-                                </TableHead>
-                                <TableHead className='relative h-7 px-2 py-1'>
-                                    Size
-                                    <ResizeHandle
-                                        columnKey='size'
-                                        onMouseDown={handleMouseDown}
-                                        onDoubleClick={handleDoubleClick}
-                                    />
-                                </TableHead>
-                                <TableHead className='relative h-7 px-2 py-1'>
-                                    Modified
-                                    <ResizeHandle
-                                        columnKey='modified'
-                                        onMouseDown={handleMouseDown}
-                                        onDoubleClick={handleDoubleClick}
-                                    />
-                                </TableHead>
-                                <TableHead className='h-7 px-2 py-1'>
-                                    Permissions
-                                </TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {entries.map((entry) => (
-                                <FileRow
-                                    key={entry.path}
-                                    entry={entry}
-                                    isSelected={false}
-                                    onOpen={handleOpen}
-                                    onDownload={handleDownload}
-                                    onRename={handleRename}
-                                    onDelete={handleDelete}
-                                />
-                            ))}
-                        </TableBody>
-                    </Table>
-                )}
-            </div>
+                </ContextMenuTrigger>
+                <ContextMenuContent>
+                    <ContextMenuGroup>
+                        <ContextMenuItem
+                            onClick={() => setMkdirDialogOpen(true)}
+                        >
+                            <FolderPlusIcon data-icon='inline-start' />
+                            New Folder
+                        </ContextMenuItem>
+                        <ContextMenuItem onClick={handleUpload}>
+                            <UploadIcon data-icon='inline-start' />
+                            Upload
+                        </ContextMenuItem>
+                    </ContextMenuGroup>
+                    <ContextMenuSeparator />
+                    <ContextMenuGroup>
+                        <ContextMenuItem onClick={handleRefresh}>
+                            <RefreshCwIcon data-icon='inline-start' />
+                            Refresh
+                        </ContextMenuItem>
+                    </ContextMenuGroup>
+                </ContextMenuContent>
+            </ContextMenu>
 
             {!compact && <Separator />}
 
