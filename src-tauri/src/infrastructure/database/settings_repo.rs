@@ -16,18 +16,3 @@ pub async fn set_setting(pool: &SqlitePool, key: &str, value: &str) -> Result<()
         .await?;
     Ok(())
 }
-
-pub async fn delete_setting(pool: &SqlitePool, key: &str) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM settings WHERE key = ?")
-        .bind(key)
-        .execute(pool)
-        .await?;
-    Ok(())
-}
-
-pub async fn get_all_settings(pool: &SqlitePool) -> Result<Vec<(String, String)>, sqlx::Error> {
-    let rows: Vec<(String, String)> = sqlx::query_as("SELECT key, value FROM settings")
-        .fetch_all(pool)
-        .await?;
-    Ok(rows)
-}

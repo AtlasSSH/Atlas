@@ -2,7 +2,6 @@ use std::path::{Path, PathBuf};
 use sqlx::SqlitePool;
 use crate::domain::credentials::models::KeyMetadata;
 use crate::domain::credentials::cache::SessionCredentialCache;
-use crate::infrastructure::credentials::keyring_store::KeyringStore;
 use crate::infrastructure::filesystem::key_manager;
 use crate::infrastructure::database::settings_repo;
 
@@ -10,14 +9,12 @@ const KEYS_DIR_SETTING: &str = "keys_directory";
 
 pub struct CredentialService {
     cache: SessionCredentialCache,
-    store: KeyringStore,
 }
 
 impl CredentialService {
     pub fn new() -> Self {
         Self {
             cache: SessionCredentialCache::new(),
-            store: KeyringStore::new(),
         }
     }
 
@@ -54,21 +51,6 @@ impl CredentialService {
 
     pub fn parse_key_with_passphrase(&self, key_path: &Path, passphrase: &str) -> Result<KeyMetadata, String> {
         key_manager::parse_key_with_passphrase(key_path, passphrase)
-    }
-
-    pub async fn store_credential(&self, credential_id: &str, secret: &str) -> Result<(), String> {
-        use crate::domain::credentials::store::CredentialStore;
-        self.store.store_credential(credential_id, secret).await.map_err(|e| e.to_string())
-    }
-
-    pub async fn delete_credential(&self, credential_id: &str) -> Result<(), String> {
-        use crate::domain::credentials::store::CredentialStore;
-        self.store.delete_credential(credential_id).await.map_err(|e| e.to_string())
-    }
-
-    pub async fn has_credential(&self, credential_id: &str) -> Result<bool, String> {
-        use crate::domain::credentials::store::CredentialStore;
-        self.store.has_credential(credential_id).await.map_err(|e| e.to_string())
     }
 
     pub fn clear_session_credentials(&self) {

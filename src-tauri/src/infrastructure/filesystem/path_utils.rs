@@ -1,19 +1,5 @@
 use std::path::{Path, PathBuf};
 
-pub fn validate_path_in_directory(path: &Path, base_dir: &Path) -> Result<PathBuf, String> {
-    let canonical_base = base_dir.canonicalize().map_err(|e| e.to_string())?;
-    let canonical_path = path.canonicalize().map_err(|e| e.to_string())?;
-
-    if !canonical_path.starts_with(&canonical_base) {
-        return Err(format!(
-            "Path traversal detected: {:?} is outside {:?}",
-            canonical_path, canonical_base
-        ));
-    }
-
-    Ok(canonical_path)
-}
-
 pub fn ensure_dir_exists(path: &Path) -> Result<(), String> {
     if !path.exists() {
         std::fs::create_dir_all(path).map_err(|e| e.to_string())?;

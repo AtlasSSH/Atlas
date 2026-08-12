@@ -31,15 +31,6 @@ impl PassphraseResolver {
         }
     }
 
-    pub fn resolve(&self, request_id: &str, response: PassphraseResponse) -> bool {
-        let mut pending = self.pending.write().unwrap();
-        if let Some(sender) = pending.remove(request_id) {
-            let _ = sender.send(response);
-            true
-        } else {
-            false
-        }
-    }
 }
 
 pub struct PassphraseResolverHandle {
@@ -96,13 +87,4 @@ impl PassphraseResolverHandle {
             Err(_) => Err("Passphrase request timed out".to_string()),
         }
     }
-}
-
-pub enum AuthConfig {
-    Password(String),
-    PrivateKey {
-        key_path: String,
-        passphrase: Option<String>,
-    },
-    SshAgent,
 }
