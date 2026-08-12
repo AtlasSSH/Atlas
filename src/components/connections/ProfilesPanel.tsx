@@ -164,6 +164,7 @@ export function ProfilesPanel() {
                     sessionId,
                     contentType: 'terminal',
                 });
+                useSidebarStore.getState().setActiveTab('sftp');
             } catch (e) {
                 setError(extractErrorMessage(e));
             }
@@ -723,6 +724,7 @@ export function ProfilesPanel() {
                                 'ssh',
                                 connectAsProfile?.id ?? null,
                                 connectAsProfile?.name ?? null,
+                                connectAsProfile?.username ?? null,
                             );
                             const tabId = createTab(
                                 connectAsProfile?.name ?? 'Terminal',
@@ -734,6 +736,7 @@ export function ProfilesPanel() {
                                 sessionId,
                                 contentType: 'terminal',
                             });
+                            useSidebarStore.getState().setActiveTab('sftp');
                             setConnectAsProfile(null);
                         }}
                     />

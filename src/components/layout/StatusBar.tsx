@@ -63,8 +63,10 @@ export function StatusBar() {
     );
 
     const displayLabel = activeSession
-        ? (activeSession.profileName ??
-          activeSession.terminalType.toUpperCase())
+        ? activeSession.username && activeSession.profileName
+            ? `${activeSession.username}@${activeSession.profileName}`
+            : (activeSession.profileName ??
+              activeSession.terminalType.toUpperCase())
         : null;
     const stateLabel = displayLabel
         ? `${displayLabel} — ${activeSession!.state}`

@@ -28,13 +28,20 @@ interface ConnectionStore {
         terminalType: TerminalType,
         profileId: string | null,
         profileName?: string | null,
+        username?: string | null,
     ) => void;
 }
 
 export const useConnectionStore = create<ConnectionStore>((set) => ({
     sessions: {},
 
-    addSession: (sessionId, terminalType, profileId, profileName = null) =>
+    addSession: (
+        sessionId,
+        terminalType,
+        profileId,
+        profileName = null,
+        username = null,
+    ) =>
         set((state) => ({
             sessions: {
                 ...state.sessions,
@@ -42,6 +49,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     sessionId,
                     profileId,
                     profileName,
+                    username,
                     state: 'connecting',
                     terminalType,
                     error: null,
@@ -59,6 +67,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     sessionId: tempId,
                     profileId,
                     profileName,
+                    username: null,
                     state: 'connecting',
                     terminalType: 'ssh',
                     error: null,
@@ -68,9 +77,11 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
         try {
             const sessionId = await connectSsh(profileId, password);
             let terminalPrefs = null;
+            let username: string | null = null;
             try {
                 const profile = await getServerProfile(profileId);
                 terminalPrefs = profile.terminalPrefs ?? null;
+                username = profile.username ?? null;
             } catch {
                 // Profile fetch failed — use global settings
             }
@@ -81,6 +92,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     sessionId,
                     profileId,
                     profileName,
+                    username,
                     state: 'connected',
                     terminalType: 'ssh',
                     error: null,
@@ -146,6 +158,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     sessionId,
                     profileId: null,
                     profileName: null,
+                    username: null,
                     state: 'connected',
                     terminalType: 'local_pty',
                     error: null,
@@ -165,6 +178,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     sessionId,
                     profileId: null,
                     profileName: null,
+                    username: null,
                     state: 'connected',
                     terminalType: 'wsl',
                     error: null,
@@ -178,6 +192,15 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
         set((state) => {
             const sessions = { ...state.sessions };
             if (sessions[sessionId]) {
+                const current = sessions[sessionId].state;
+                if (
+                    current === 'connected' &&
+                    (newState === 'connecting' ||
+                        newState === 'authenticating' ||
+                        newState === 'host_key_verification')
+                ) {
+                    return {};
+                }
                 sessions[sessionId] = {
                     ...sessions[sessionId],
                     state: newState,
