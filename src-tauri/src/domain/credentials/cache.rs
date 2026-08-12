@@ -33,11 +33,6 @@ impl SessionCredentialCache {
         self.entries.write().unwrap().remove(&key);
     }
 
-    pub fn contains(&self, identity: &KeyIdentity) -> bool {
-        let key = Self::cache_key(identity);
-        self.entries.read().unwrap().contains_key(&key)
-    }
-
     pub fn clear(&self) {
         self.entries.write().unwrap().clear();
     }

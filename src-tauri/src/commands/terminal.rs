@@ -55,7 +55,6 @@ pub async fn close_terminal(app: AppHandle, session_id: String) -> Result<(), Ip
 pub async fn search_terminal(
     _session_id: String,
     _query: String,
-    _options: Option<SearchOptions>,
 ) -> Result<SearchResult, IpcError> {
     Err(IpcError::new("NOT_IMPLEMENTED", "Terminal search will be available in a future update"))
 }
@@ -65,10 +64,4 @@ pub struct SearchResult {
     pub found: bool,
     pub row: Option<u32>,
     pub col: Option<u32>,
-}
-
-#[derive(serde::Deserialize)]
-pub struct SearchOptions {
-    pub case_sensitive: Option<bool>,
-    pub regex: Option<bool>,
 }

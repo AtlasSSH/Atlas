@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use crate::domain::credentials::models::KeyMetadata;
 use crate::infrastructure::filesystem::path_utils;
 use crate::infrastructure::ssh::key_parser;
@@ -65,10 +65,4 @@ pub fn parse_key_with_passphrase(key_path: &Path, passphrase: &str) -> Result<Ke
     let mut metadata = key_parser::parse_key_file_with_passphrase(key_path, passphrase)?;
     metadata.managed_path = key_path.to_string_lossy().to_string();
     Ok(metadata)
-}
-
-pub fn resolve_keys_dir(stored_dir: Option<&str>) -> PathBuf {
-    stored_dir
-        .map(PathBuf::from)
-        .unwrap_or_else(path_utils::default_keys_dir)
 }

@@ -12,7 +12,6 @@ pub const PASSPHRASE_REQUIRED: &str = "passphrase:required";
 pub const TRANSFER_PROGRESS: &str = "transfer:progress";
 pub const TRANSFER_COMPLETE: &str = "transfer:complete";
 pub const TRANSFER_ERROR: &str = "transfer:error";
-pub const SFTP_DIRECTORY_CHANGED: &str = "sftp:directory-changed";
 pub const RECONNECT_ATTEMPT: &str = "connection:reconnect-attempt";
 
 #[derive(Clone, Serialize)]

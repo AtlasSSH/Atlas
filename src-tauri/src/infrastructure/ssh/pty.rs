@@ -106,10 +106,6 @@ impl SshPtySession {
         Ok(())
     }
 
-    pub fn is_alive(&self) -> bool {
-        !self.close_tx.is_closed()
-    }
-
     pub async fn exit_status(&self) -> Option<u32> {
         *self.exit_status.lock().await
     }

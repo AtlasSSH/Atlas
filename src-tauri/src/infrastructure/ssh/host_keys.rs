@@ -32,15 +32,6 @@ impl HostKeyResolver {
         }
     }
 
-    pub fn resolve(&self, request_id: &str, action: HostKeyAction) -> bool {
-        let mut pending = self.pending.write().unwrap();
-        if let Some(sender) = pending.remove(request_id) {
-            let _ = sender.send(action);
-            true
-        } else {
-            false
-        }
-    }
 }
 
 pub struct HostKeyResolverHandle {

@@ -126,16 +126,8 @@ impl ProfileService {
         Self::create_profile(pool, &new_profile).await
     }
 
-    pub async fn get_last_export_folder(pool: &SqlitePool) -> Option<String> {
-        settings_repo::get_setting(pool, "last_export_folder").await.ok().flatten()
-    }
-
     pub async fn set_last_export_folder(pool: &SqlitePool, path: &str) -> Result<(), sqlx::Error> {
         settings_repo::set_setting(pool, "last_export_folder", path).await
-    }
-
-    pub async fn get_last_import_folder(pool: &SqlitePool) -> Option<String> {
-        settings_repo::get_setting(pool, "last_import_folder").await.ok().flatten()
     }
 
     pub async fn set_last_import_folder(pool: &SqlitePool, path: &str) -> Result<(), sqlx::Error> {
