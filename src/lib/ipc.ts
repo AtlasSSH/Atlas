@@ -123,6 +123,11 @@ export const deleteRemoteDirectory = (
 ): Promise<void> =>
     invoke<void>('delete_remote_directory', { sessionId, path });
 
+export const deleteRemotePaths = (
+    sessionId: string,
+    paths: string[],
+): Promise<void> => invoke<void>('delete_remote_paths', { sessionId, paths });
+
 export const renameRemoteFile = (
     sessionId: string,
     from: string,

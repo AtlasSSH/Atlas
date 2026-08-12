@@ -78,6 +78,7 @@ pub fn run() {
             commands::sftp::create_remote_directory,
             commands::sftp::delete_remote_file,
             commands::sftp::delete_remote_directory,
+            commands::sftp::delete_remote_paths,
             commands::sftp::rename_remote_file,
             commands::sftp::upload_file,
             commands::sftp::download_file,

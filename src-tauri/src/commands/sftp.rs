@@ -169,6 +169,59 @@ pub async fn delete_remote_directory(
 }
 
 #[tauri::command]
+pub async fn delete_remote_paths(
+    app: AppHandle,
+    session_id: String,
+    paths: Vec<String>,
+) -> Result<(), IpcError> {
+    let sm = get_session_manager(&app)?;
+    let provider = ensure_provider(&sm, &session_id).await?;
+
+    tracing::info!(session_id = %session_id, count = paths.len(), "Batch deleting remote paths");
+
+    let mut first_error: Option<IpcError> = None;
+
+    for path in &paths {
+        if let Err(e) = validate_remote_path(path) {
+            if first_error.is_none() {
+                first_error = Some(e);
+            }
+            continue;
+        }
+
+        let is_dir = match provider.stat(path).await {
+            Ok(entry) => entry.is_dir,
+            Err(e) => {
+                tracing::warn!(path = %path, error = %e, "Failed to stat path during batch delete");
+                if first_error.is_none() {
+                    first_error = Some(domain_to_ipc(e));
+                }
+                continue;
+            }
+        };
+
+        let result = if is_dir {
+            provider.remove_dir_recursive(path).await
+        } else {
+            provider.remove_file(path).await
+        };
+
+        if let Err(e) = result {
+            tracing::warn!(path = %path, error = %e, "Failed to delete path during batch delete");
+            if first_error.is_none() {
+                first_error = Some(domain_to_ipc(e));
+            }
+        }
+    }
+
+    if let Some(e) = first_error {
+        Err(e)
+    } else {
+        Ok(())
+    }
+}
+
+#[tauri::command]
 pub async fn rename_remote_file(
     app: AppHandle,
     session_id: String,

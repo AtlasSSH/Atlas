@@ -9,6 +9,7 @@ pub trait FileProvider: Send + Sync {
     async fn mkdir(&self, path: &str) -> Result<(), DomainError>;
     async fn remove_file(&self, path: &str) -> Result<(), DomainError>;
     async fn remove_dir(&self, path: &str) -> Result<(), DomainError>;
+    async fn remove_dir_recursive(&self, path: &str) -> Result<(), DomainError>;
     async fn rename(&self, from: &str, to: &str) -> Result<(), DomainError>;
     async fn canonicalize(&self, path: &str) -> Result<String, DomainError>;
     async fn upload(

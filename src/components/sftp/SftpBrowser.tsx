@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import {
     Table,
     TableBody,
@@ -83,8 +84,7 @@ import {
     listSftpDirectory,
     getSftpHomeDirectory,
     createRemoteDirectory,
-    deleteRemoteFile,
-    deleteRemoteDirectory,
+    deleteRemotePaths,
     renameRemoteFile,
     uploadFile,
     downloadFile,
@@ -126,20 +126,30 @@ function shortenPath(path: string): string {
 
 interface FileRowProps {
     entry: FileEntry;
+    index: number;
     isSelected: boolean;
+    selectedCount: number;
     onOpen: (entry: FileEntry) => void;
     onDownload: (entry: FileEntry) => void;
+    onBatchDownload: () => void;
     onRename: (entry: FileEntry) => void;
     onDelete: (entry: FileEntry) => void;
+    onBatchDelete: () => void;
+    onSelect: (entry: FileEntry, index: number, e: React.MouseEvent) => void;
 }
 
 const FileRow = memo(function FileRow({
     entry,
+    index,
     isSelected,
+    selectedCount,
     onOpen,
     onDownload,
+    onBatchDownload,
     onRename,
     onDelete,
+    onBatchDelete,
+    onSelect,
 }: FileRowProps) {
     const Icon = entry.isDir
         ? FolderIcon
@@ -147,13 +157,16 @@ const FileRow = memo(function FileRow({
           ? FileIcon
           : FileIcon;
 
+    const showBatchActions = isSelected && selectedCount > 1;
+
     return (
         <ContextMenu>
             <ContextMenuTrigger asChild>
                 <TableRow
-                    className={cn('cursor-default', {
-                        'bg-muted/50': isSelected,
+                    className={cn('cursor-default select-none', {
+                        'bg-primary/10': isSelected,
                     })}
+                    onClick={(e) => onSelect(entry, index, e)}
                     onDoubleClick={() => entry.isDir && onOpen(entry)}
                 >
                     <TableCell className='px-2 py-1'>
@@ -168,7 +181,10 @@ const FileRow = memo(function FileRow({
                                 className='truncate text-xs'
                                 role='button'
                                 tabIndex={0}
-                                onClick={() => entry.isDir && onOpen(entry)}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (entry.isDir) onOpen(entry);
+                                }}
                                 onKeyDown={(e) =>
                                     entry.isDir &&
                                     e.key === 'Enter' &&
@@ -191,32 +207,55 @@ const FileRow = memo(function FileRow({
                 </TableRow>
             </ContextMenuTrigger>
             <ContextMenuContent>
-                <ContextMenuGroup>
-                    {entry.isDir && (
-                        <ContextMenuItem onClick={() => onOpen(entry)}>
-                            <EyeIcon data-icon='inline-start' />
-                            Open
-                        </ContextMenuItem>
-                    )}
-                    <ContextMenuItem onClick={() => onDownload(entry)}>
-                        <DownloadIcon data-icon='inline-start' />
-                        Download
-                    </ContextMenuItem>
-                    <ContextMenuItem onClick={() => onRename(entry)}>
-                        <PencilIcon data-icon='inline-start' />
-                        Rename
-                    </ContextMenuItem>
-                </ContextMenuGroup>
-                <ContextMenuSeparator />
-                <ContextMenuGroup>
-                    <ContextMenuItem
-                        variant='destructive'
-                        onClick={() => onDelete(entry)}
-                    >
-                        <TrashIcon data-icon='inline-start' />
-                        Delete
-                    </ContextMenuItem>
-                </ContextMenuGroup>
+                {showBatchActions ? (
+                    <>
+                        <ContextMenuGroup>
+                            <ContextMenuItem onClick={onBatchDownload}>
+                                <DownloadIcon data-icon='inline-start' />
+                                Download {selectedCount} selected
+                            </ContextMenuItem>
+                        </ContextMenuGroup>
+                        <ContextMenuSeparator />
+                        <ContextMenuGroup>
+                            <ContextMenuItem
+                                variant='destructive'
+                                onClick={onBatchDelete}
+                            >
+                                <TrashIcon data-icon='inline-start' />
+                                Delete {selectedCount} selected
+                            </ContextMenuItem>
+                        </ContextMenuGroup>
+                    </>
+                ) : (
+                    <>
+                        <ContextMenuGroup>
+                            {entry.isDir && (
+                                <ContextMenuItem onClick={() => onOpen(entry)}>
+                                    <EyeIcon data-icon='inline-start' />
+                                    Open
+                                </ContextMenuItem>
+                            )}
+                            <ContextMenuItem onClick={() => onDownload(entry)}>
+                                <DownloadIcon data-icon='inline-start' />
+                                Download
+                            </ContextMenuItem>
+                            <ContextMenuItem onClick={() => onRename(entry)}>
+                                <PencilIcon data-icon='inline-start' />
+                                Rename
+                            </ContextMenuItem>
+                        </ContextMenuGroup>
+                        <ContextMenuSeparator />
+                        <ContextMenuGroup>
+                            <ContextMenuItem
+                                variant='destructive'
+                                onClick={() => onDelete(entry)}
+                            >
+                                <TrashIcon data-icon='inline-start' />
+                                Delete
+                            </ContextMenuItem>
+                        </ContextMenuGroup>
+                    </>
+                )}
             </ContextMenuContent>
         </ContextMenu>
     );
@@ -312,8 +351,11 @@ export function SftpBrowser({
     const [renameTarget, setRenameTarget] = useState<FileEntry | null>(null);
     const [renameValue, setRenameValue] = useState('');
 
-    const [deleteTarget, setDeleteTarget] = useState<FileEntry | null>(null);
+    const [deleteTargets, setDeleteTargets] = useState<FileEntry[]>([]);
     const [deleteLoading, setDeleteLoading] = useState(false);
+
+    const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set());
+    const lastClickedIndex = useRef<number | null>(null);
 
     const [mkdirDialogOpen, setMkdirDialogOpen] = useState(false);
     const [mkdirValue, setMkdirValue] = useState('');
@@ -342,6 +384,8 @@ export function SftpBrowser({
                 );
                 setCurrentPath(path);
                 useSftpStore.getState().addPath(sessionId, path);
+                setSelectedPaths(new Set());
+                lastClickedIndex.current = null;
                 return;
             }
             setLoading(true);
@@ -360,6 +404,8 @@ export function SftpBrowser({
                 setEntries([]);
             } finally {
                 setLoading(false);
+                setSelectedPaths(new Set());
+                lastClickedIndex.current = null;
             }
         },
         [sessionId, sftpSettings.showHiddenFiles],
@@ -537,27 +583,118 @@ export function SftpBrowser({
     }, [sessionId, currentPath, mkdirValue, fetchDir]);
 
     const handleDelete = useCallback((entry: FileEntry) => {
-        setDeleteTarget(entry);
+        setDeleteTargets([entry]);
     }, []);
 
+    const handleBatchDelete = useCallback(() => {
+        const selected = entries.filter((e) => selectedPaths.has(e.path));
+        if (selected.length === 0) return;
+        setDeleteTargets(selected);
+    }, [entries, selectedPaths]);
+
     const handleDeleteConfirm = useCallback(async () => {
-        if (!deleteTarget) return;
+        if (deleteTargets.length === 0) return;
         setDeleteLoading(true);
         try {
-            if (deleteTarget.isDir) {
-                await deleteRemoteDirectory(sessionId, deleteTarget.path);
-            } else {
-                await deleteRemoteFile(sessionId, deleteTarget.path);
-            }
-            setDeleteTarget(null);
+            const paths = deleteTargets.map((t) => t.path);
+            await deleteRemotePaths(sessionId, paths);
+            setDeleteTargets([]);
+            setSelectedPaths(new Set());
             useSftpStore.getState().clearCachedDir(sessionId, currentPath);
             fetchDir(currentPath);
         } catch (e) {
             setError(extractErrorMessage(e));
+            setDeleteTargets([]);
+            useSftpStore.getState().clearCachedDir(sessionId, currentPath);
+            fetchDir(currentPath);
         } finally {
             setDeleteLoading(false);
         }
-    }, [sessionId, deleteTarget, currentPath, fetchDir]);
+    }, [sessionId, deleteTargets, currentPath, fetchDir]);
+
+    const handleRowClick = useCallback(
+        (entry: FileEntry, index: number, e: React.MouseEvent) => {
+            if (e.ctrlKey || e.metaKey) {
+                setSelectedPaths((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(entry.path)) {
+                        next.delete(entry.path);
+                    } else {
+                        next.add(entry.path);
+                    }
+                    return next;
+                });
+                lastClickedIndex.current = index;
+            } else if (e.shiftKey && lastClickedIndex.current !== null) {
+                const start = Math.min(lastClickedIndex.current, index);
+                const end = Math.max(lastClickedIndex.current, index);
+                const range = new Set<string>();
+                for (let i = start; i <= end; i++) {
+                    if (entries[i]) range.add(entries[i].path);
+                }
+                setSelectedPaths(range);
+            } else {
+                setSelectedPaths(new Set([entry.path]));
+                lastClickedIndex.current = index;
+            }
+        },
+        [entries],
+    );
+
+    const handleSelectAll = useCallback(() => {
+        setSelectedPaths(new Set(entries.map((e) => e.path)));
+    }, [entries]);
+
+    const handleClearSelection = useCallback(() => {
+        setSelectedPaths(new Set());
+        lastClickedIndex.current = null;
+    }, []);
+
+    const handleBatchDownload = useCallback(async () => {
+        const selected = entries.filter(
+            (e) => selectedPaths.has(e.path) && !e.isDir,
+        );
+        if (selected.length === 0) return;
+        const folder = await pickLocalFolder();
+        if (!folder) return;
+        for (const entry of selected) {
+            const localPath = `${folder}/${entry.name}`;
+            try {
+                await downloadFile(sessionId, entry.path, localPath);
+            } catch (e) {
+                setError(extractErrorMessage(e));
+            }
+        }
+    }, [entries, selectedPaths, sessionId]);
+
+    const handleKeyDown = useCallback(
+        (e: React.KeyboardEvent) => {
+            const target = e.target as HTMLElement;
+            if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
+                return;
+            }
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+                if (selectedPaths.size > 0) {
+                    e.preventDefault();
+                    handleBatchDelete();
+                }
+            } else if (e.key === 'Escape') {
+                if (selectedPaths.size > 0) {
+                    e.preventDefault();
+                    handleClearSelection();
+                }
+            } else if ((e.ctrlKey || e.metaKey) && e.key === 'a') {
+                e.preventDefault();
+                handleSelectAll();
+            }
+        },
+        [
+            selectedPaths,
+            handleBatchDelete,
+            handleClearSelection,
+            handleSelectAll,
+        ],
+    );
 
     const handleRename = useCallback((entry: FileEntry) => {
         setRenameTarget(entry);
@@ -728,7 +865,11 @@ export function SftpBrowser({
             {/* File Table */}
             <ContextMenu>
                 <ContextMenuTrigger asChild>
-                    <div className='min-h-0 flex-1 overflow-auto'>
+                    <div
+                        className='min-h-0 flex-1 overflow-auto outline-none'
+                        tabIndex={0}
+                        onKeyDown={handleKeyDown}
+                    >
                         {loading && entries.length === 0 ? (
                             <div className='flex flex-col gap-2 p-2'>
                                 {Array.from({ length: 8 }).map((_, i) => (
@@ -818,15 +959,24 @@ export function SftpBrowser({
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {entries.map((entry) => (
+                                    {entries.map((entry, index) => (
                                         <FileRow
                                             key={entry.path}
                                             entry={entry}
-                                            isSelected={false}
+                                            index={index}
+                                            isSelected={selectedPaths.has(
+                                                entry.path,
+                                            )}
+                                            selectedCount={selectedPaths.size}
                                             onOpen={handleOpen}
                                             onDownload={handleDownload}
+                                            onBatchDownload={
+                                                handleBatchDownload
+                                            }
                                             onRename={handleRename}
                                             onDelete={handleDelete}
+                                            onBatchDelete={handleBatchDelete}
+                                            onSelect={handleRowClick}
                                         />
                                     ))}
                                 </TableBody>
@@ -924,20 +1074,45 @@ export function SftpBrowser({
 
             {/* Delete Confirmation */}
             <AlertDialog
-                open={deleteTarget !== null}
-                onOpenChange={(open) => !open && setDeleteTarget(null)}
+                open={deleteTargets.length > 0}
+                onOpenChange={(open) => !open && setDeleteTargets([])}
             >
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>
-                            Delete {deleteTarget?.isDir ? 'Folder' : 'File'}
+                            Delete {deleteTargets.length} selected{' '}
+                            {deleteTargets.length !== 1 ? 'items' : 'item'}?
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                            {sftpSettings.confirmBeforeDelete
-                                ? `Are you sure you want to permanently delete "${deleteTarget?.name}"? This action cannot be undone.`
-                                : `Deleting "${deleteTarget?.name}". This action cannot be undone.`}
+                            This action cannot be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
+                    <ScrollArea className='max-h-48'>
+                        <div className='flex flex-col gap-1 py-1'>
+                            {deleteTargets.map((target) => {
+                                const Icon = target.isDir
+                                    ? FolderIcon
+                                    : FileIcon;
+                                return (
+                                    <div
+                                        key={target.path}
+                                        className='flex items-center gap-2 text-xs'
+                                    >
+                                        <Icon
+                                            className={cn('size-3.5 shrink-0', {
+                                                'text-sky-500': target.isDir,
+                                                'text-muted-foreground':
+                                                    !target.isDir,
+                                            })}
+                                        />
+                                        <span className='truncate'>
+                                            {target.name}
+                                        </span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </ScrollArea>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction
