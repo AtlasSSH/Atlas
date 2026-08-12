@@ -68,8 +68,6 @@ async fn ensure_provider(
 fn domain_to_ipc(e: DomainError) -> IpcError {
     match &e {
         DomainError::FileNotFound(_) => IpcError::new("FILE_NOT_FOUND", e.to_string()),
-        DomainError::PermissionDenied(_) => IpcError::new("PERMISSION_DENIED", e.to_string()),
-        DomainError::PathTraversal(_) => IpcError::new("PATH_TRAVERSAL", e.to_string()),
         DomainError::Sftp(_) => IpcError::new("SFTP_ERROR", e.to_string()),
         _ => IpcError::new("INTERNAL", e.to_string()),
     }
