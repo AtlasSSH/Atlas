@@ -210,7 +210,7 @@ export function AddConnectionDialog({
     return (
         <>
             <Dialog open={open} onOpenChange={handleClose}>
-                <DialogContent className='max-w-md'>
+                <DialogContent className='max-w-lg'>
                     <DialogHeader>
                         <DialogTitle>
                             {isEdit ? 'Edit Connection' : 'Add Connection'}
@@ -227,48 +227,49 @@ export function AddConnectionDialog({
                         </Alert>
                     )}
                     <form onSubmit={handleSubmit}>
-                        <FieldGroup>
-                            <Field>
-                                <FieldLabel htmlFor='conn-name'>
-                                    Name
-                                </FieldLabel>
-                                <Input
-                                    id='conn-name'
-                                    value={name}
-                                    onChange={(e) => setName(e.target.value)}
-                                    placeholder='My Server'
-                                    autoFocus
-                                />
-                            </Field>
-                            <Field>
-                                <FieldLabel>Folder</FieldLabel>
-                                <Select
-                                    value={selectedFolderId}
-                                    onValueChange={setSelectedFolderId}
-                                >
-                                    <SelectTrigger className='w-full'>
-                                        <SelectValue placeholder='No folder' />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectGroup>
-                                            <SelectItem value=''>
-                                                No folder
-                                            </SelectItem>
-                                            {folderOptions.map((opt) => (
-                                                <SelectItem
-                                                    key={opt.id}
-                                                    value={opt.id}
-                                                >
-                                                    {`${'  '.repeat(opt.depth)}${opt.label}`}
+                        <FieldGroup className='gap-4'>
+                            <div className='grid grid-cols-2 gap-4'>
+                                <Field>
+                                    <FieldLabel htmlFor='conn-name'>
+                                        Name
+                                    </FieldLabel>
+                                    <Input
+                                        id='conn-name'
+                                        value={name}
+                                        onChange={(e) =>
+                                            setName(e.target.value)
+                                        }
+                                        placeholder='My Server'
+                                        autoFocus
+                                    />
+                                </Field>
+                                <Field>
+                                    <FieldLabel>Folder</FieldLabel>
+                                    <Select
+                                        value={selectedFolderId}
+                                        onValueChange={setSelectedFolderId}
+                                    >
+                                        <SelectTrigger className='w-full'>
+                                            <SelectValue placeholder='No folder' />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectGroup>
+                                                <SelectItem value=''>
+                                                    No folder
                                                 </SelectItem>
-                                            ))}
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
-                            </Field>
-                            <IconColorField value={color} onChange={setColor} />
-                            <div className='grid grid-cols-3 gap-3'>
-                                <Field className='col-span-2'>
+                                                {folderOptions.map((opt) => (
+                                                    <SelectItem
+                                                        key={opt.id}
+                                                        value={opt.id}
+                                                    >
+                                                        {`${'  '.repeat(opt.depth)}${opt.label}`}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectGroup>
+                                        </SelectContent>
+                                    </Select>
+                                </Field>
+                                <Field>
                                     <FieldLabel htmlFor='conn-host'>
                                         Hostname
                                     </FieldLabel>
@@ -296,45 +297,46 @@ export function AddConnectionDialog({
                                         max={65535}
                                     />
                                 </Field>
+                                <Field>
+                                    <FieldLabel htmlFor='conn-user'>
+                                        Username
+                                    </FieldLabel>
+                                    <Input
+                                        id='conn-user'
+                                        value={username}
+                                        onChange={(e) =>
+                                            setUsername(e.target.value)
+                                        }
+                                        placeholder='root'
+                                    />
+                                </Field>
+                                <Field>
+                                    <FieldLabel>Authentication</FieldLabel>
+                                    <Select
+                                        value={authType}
+                                        onValueChange={(v) =>
+                                            setAuthType(v as AuthType)
+                                        }
+                                    >
+                                        <SelectTrigger className='w-full'>
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectGroup>
+                                                {AUTH_TYPES.map((t) => (
+                                                    <SelectItem
+                                                        key={t.value}
+                                                        value={t.value}
+                                                    >
+                                                        {t.label}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectGroup>
+                                        </SelectContent>
+                                    </Select>
+                                </Field>
                             </div>
-                            <Field>
-                                <FieldLabel htmlFor='conn-user'>
-                                    Username
-                                </FieldLabel>
-                                <Input
-                                    id='conn-user'
-                                    value={username}
-                                    onChange={(e) =>
-                                        setUsername(e.target.value)
-                                    }
-                                    placeholder='root'
-                                />
-                            </Field>
-                            <Field>
-                                <FieldLabel>Authentication</FieldLabel>
-                                <Select
-                                    value={authType}
-                                    onValueChange={(v) =>
-                                        setAuthType(v as AuthType)
-                                    }
-                                >
-                                    <SelectTrigger className='w-full'>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectGroup>
-                                            {AUTH_TYPES.map((t) => (
-                                                <SelectItem
-                                                    key={t.value}
-                                                    value={t.value}
-                                                >
-                                                    {t.label}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
-                            </Field>
+                            <IconColorField value={color} onChange={setColor} />
                             {authType === 'password' && (
                                 <Field>
                                     <FieldLabel htmlFor='conn-pass'>
