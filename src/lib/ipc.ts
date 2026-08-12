@@ -3,6 +3,7 @@ import type {
     ServerProfile,
     Folder,
     FileEntry,
+    LocalFileEntry,
     KeyMetadata,
     ExportResult,
     ImportResult,
@@ -169,6 +170,9 @@ export const pickLocalFile = (): Promise<string | null> =>
 
 export const pickLocalFolder = (): Promise<string | null> =>
     invoke<string | null>('pick_local_folder');
+
+export const walkLocalDirectory = (path: string): Promise<LocalFileEntry[]> =>
+    invoke<LocalFileEntry[]>('walk_local_directory', { path });
 
 export const getHomeDirectory = (): Promise<string> =>
     invoke<string>('get_home_directory');
