@@ -149,6 +149,23 @@ export const downloadFile = (
 ): Promise<string> =>
     invoke<string>('download_file', { sessionId, remotePath, localPath });
 
+export interface PrepareDragResult {
+    tempDir: string;
+    localPaths: string[];
+}
+
+export const prepareDragDownload = (
+    sessionId: string,
+    remotePaths: string[],
+): Promise<PrepareDragResult> =>
+    invoke<PrepareDragResult>('prepare_drag_download', {
+        sessionId,
+        remotePaths,
+    });
+
+export const cleanupDragTemp = (tempDir: string): Promise<void> =>
+    invoke<void>('cleanup_drag_temp', { tempDir });
+
 // --- Transfer commands ---
 
 export const cancelTransfer = (transferId: string): Promise<void> =>

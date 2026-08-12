@@ -194,22 +194,70 @@ The project is structured into incremental phases, each building on the previous
 
 ---
 
-## Phase 6 — SFTP File Browser ⬜ Not Started
+## Phase 6 — SFTP File Browser ✅ Done
 
 **Goal:** Browse remote filesystems and transfer files via SFTP.
 
-**Planned:**
+**What was built:**
 
-- `infrastructure/sftp/` — SFTP client implementation
-    - Directory listing with metadata
-    - File upload/download with progress tracking
-    - File/directory creation, deletion, rename
-    - Symlink handling
 - `domain/files/` — File provider trait and models
-- `commands/sftp.rs` — Real SFTP commands (`list_sftp_directory`, `stat_remote_file`, `create_remote_directory`, `delete_remote_file`, `delete_remote_directory`, `rename_remote_file`, `upload_file`, `download_file`)
-- `commands/transfers.rs` — Transfer management commands (`cancel_transfer`, `retry_transfer`, `clear_completed_transfers`)
-- Frontend SFTP browser component with dual-pane (local/remote) view
-- Transfer progress UI with queue management
+    - `FileProvider` trait — abstraction for SFTP (extensible to FTP/FTPS/Telnet later)
+    - `FileEntry` model — name, path, is_dir, size, modified, permissions, is_hidden, is_symlink
+- `domain/transfers/` — Transfer domain
+    - `Transfer` model — id, direction, paths, bytes, speed, ETA, status, timestamps
+    - `TransferManager` — semaphore-based concurrency control, progress ticker (speed/ETA every 500ms), cancel/retry/clear, event emission
+- `infrastructure/sftp/file_provider.rs` — `SftpFileProvider` implementing `FileProvider`:
+    - `list_dir` — directory listing with metadata, sorted (dirs first, then alphabetical)
+    - `stat` — file metadata via SFTP
+    - `mkdir` — create remote directory
+    - `remove_file` / `remove_dir` / `remove_dir_recursive` — delete with recursive support (symlinks handled)
+    - `rename` — rename/move remote entries
+    - `canonicalize` — resolve real path (used for home directory)
+    - `upload` — local-to-remote with 256KB chunks and progress callback
+    - `download` — remote-to-local with 256KB chunks, auto-creates parent dirs, progress callback
+- `state.rs` — `SessionManager` SFTP session management:
+    - `open_sftp_for_session` — opens SFTP channel over existing SSH connection
+    - `get_sftp_session` / `remove_sftp_session` — session lifecycle
+    - `get_cached_home_dir` / `set_home_dir` — cached home directory resolution
+- `commands/sftp.rs` — Tauri commands: `get_sftp_home_directory`, `list_sftp_directory`, `stat_remote_file`, `create_remote_directory`, `delete_remote_file`, `delete_remote_directory`, `delete_remote_paths` (batch with mixed files/dirs), `rename_remote_file`, `upload_file`, `download_file`
+- `commands/transfers.rs` — Transfer commands: `cancel_transfer`, `retry_transfer`, `clear_completed_transfers`, `list_transfers`
+- `commands/files.rs` — Local file helpers: `pick_local_file`, `pick_local_folder`, `get_home_directory`, `walk_local_directory` (recursive walk for folder uploads)
+- `events.rs` — Transfer events: `transfer:progress`, `transfer:complete`, `transfer:error`
+- Frontend:
+    - `src/components/sftp/SftpBrowser.tsx` — Full remote file browser:
+        - Directory listing with sortable columns (name, size, modified, permissions)
+        - Breadcrumb navigation and path input with debounce
+        - Recent paths dropdown with localStorage persistence
+        - File operations: mkdir, rename, delete (single + batch with confirmation dialog)
+        - Upload via file picker and native drag-drop (recursive folder walking + overwrite confirmation)
+        - Download (single + batch) to user-selected local folder
+        - Column resizing with per-profile persistence via `sftpPrefs.columnWidths`
+        - Rubber band selection, keyboard shortcuts (Ctrl+A select all, Delete batch delete, Escape clear)
+        - Context menus (right-click) for files and empty space
+        - Hidden file filtering from SFTP settings
+        - Skeleton loading states and empty directory placeholder
+    - `src/components/sftp/SftpPanel.tsx` — Session-aware wrapper, finds active SSH session from tab pane layout
+    - `src/components/sftp/TransferPanel.tsx` — Collapsible transfer queue with progress bars, speed/ETA, cancel/retry/clear-completed
+    - `src/components/sftp/ResizeHandle.tsx` — Column resize drag handle
+    - `src/hooks/useTransferEvents.ts` — Event listener for transfer:progress/complete/error, mounted in root layout
+    - `src/hooks/useDragDropUpload.ts` — Native drag-drop via Tauri webview `onDragDropEvent`
+    - `src/hooks/useColumnResize.ts` — Column width state management with debounced save
+    - `src/hooks/useRubberBandSelect.ts` — Mouse drag selection
+    - `src/stores/sftpStore.ts` — Path history persistence (localStorage), in-memory directory cache
+    - `src/stores/transferStore.ts` — Transfer state with cancel/retry/clear, progress updates
+
+**Key files:**
+
+- `src-tauri/src/infrastructure/sftp/file_provider.rs`
+- `src-tauri/src/domain/transfers/manager.rs`
+- `src-tauri/src/commands/sftp.rs`
+- `src-tauri/src/commands/transfers.rs`
+- `src-tauri/src/commands/files.rs`
+- `src/components/sftp/SftpBrowser.tsx`
+- `src/components/sftp/TransferPanel.tsx`
+- `src/hooks/useTransferEvents.ts`
+- `src/stores/sftpStore.ts`
+- `src/stores/transferStore.ts`
 
 ---
 
@@ -241,5 +289,5 @@ The project is structured into incremental phases, each building on the previous
 | 3     | SSH Key Management                 | ✅ Done        |
 | 4     | Profile Management & Export/Import | ✅ Done        |
 | 5     | SSH Connection & Terminal          | ✅ Done        |
-| 6     | SFTP File Browser                  | ⬜ Not Started |
+| 6     | SFTP File Browser                  | ✅ Done        |
 | 7     | Polishing & Release                | ⬜ Not Started |
