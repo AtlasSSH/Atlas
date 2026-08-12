@@ -216,9 +216,15 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         if (!term || !fit) return;
         requestAnimationFrame(() => {
             fit.fit();
-            term.focus();
+            if (!buffer?.exited) term.focus();
         });
-    }, [isActive]);
+    }, [isActive, buffer?.exited]);
+
+    // Blur terminal when session exits so keyboard shortcuts reach the window handler
+    useEffect(() => {
+        if (!buffer?.exited) return;
+        termRef.current?.blur();
+    }, [buffer?.exited]);
 
     // Update terminal theme when app theme changes
     useEffect(() => {
