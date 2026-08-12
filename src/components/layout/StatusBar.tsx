@@ -85,7 +85,6 @@ export function StatusBar() {
                     {activeSession.error}
                 </span>
             )}
-            <span className='text-muted-foreground'>Klyra — Phase 5 SSH</span>
             <div className='ml-auto flex items-center gap-1'>
                 <ModeToggle />
                 <Tooltip>
