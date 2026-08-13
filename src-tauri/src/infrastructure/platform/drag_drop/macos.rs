@@ -7,12 +7,13 @@ use std::sync::{Arc, Mutex};
 
 use block2::DynBlock;
 use objc2::rc::Retained;
-use objc2::runtime::ProtocolObject;
+use objc2::runtime::{Bool, ProtocolObject};
 use objc2::{define_class, msg_send, AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSApplication, NSDragOperation, NSDraggingContext, NSDraggingItem, NSDraggingSession,
-    NSDraggingSource, NSEvent, NSEventModifierFlags, NSEventType, NSFilePromiseProvider,
-    NSFilePromiseProviderDelegate, NSImage, NSPasteboard, NSPasteboardWriting, NSView,
+    NSApplication, NSColor, NSCompositingOperation, NSDragOperation, NSDraggingContext,
+    NSDraggingItem, NSDraggingSession, NSDraggingSource, NSEvent, NSEventModifierFlags,
+    NSEventType, NSFilePromiseProvider, NSFilePromiseProviderDelegate, NSImage, NSPasteboard,
+    NSPasteboardWriting, NSRectFillUsingOperation, NSView,
 };
 use objc2_foundation::{
     NSArray, NSError, NSInteger, NSOperationQueue, NSObject, NSObjectProtocol, NSPoint,
@@ -52,6 +53,23 @@ struct PromiseDelegateIvars {
     app_handle: AppHandle,
     session_id: Uuid,
     pending_writes: Arc<AtomicUsize>,
+}
+
+fn drag_image() -> Retained<NSImage> {
+    let size = NSSize::new(64.0, 64.0);
+    let Some(symbol) = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+        &NSString::from_str("doc.fill"),
+        Some(&NSString::from_str("File")),
+    ) else {
+        return NSImage::initWithSize(NSImage::alloc(), size);
+    };
+    let handler = block2::RcBlock::new(move |rect: NSRect| -> Bool {
+        symbol.drawInRect(rect);
+        NSColor::labelColor().set();
+        NSRectFillUsingOperation(rect, NSCompositingOperation::SourceAtop);
+        Bool::YES
+    });
+    NSImage::imageWithSize_flipped_drawingHandler(size, false, &handler)
 }
 
 fn uti_for_file(name: &str) -> Retained<NSString> {
@@ -257,16 +275,7 @@ pub fn run_drag_on_main_thread(
     let delegate = DragDelegate::alloc(mtm).set_ivars(DragDelegateIvars);
     let delegate: Retained<DragDelegate> = unsafe { msg_send![super(delegate), init] };
 
-    let drag_image = NSImage::imageWithSystemSymbolName_accessibilityDescription(
-        &NSString::from_str("doc.fill"),
-        Some(&NSString::from_str("File")),
-    )
-    .unwrap_or_else(|| {
-        NSImage::initWithSize(
-            NSImage::alloc(),
-            NSSize::new(64.0, 64.0),
-        )
-    });
+    let drag_image = drag_image();
 
     let mouse_location = ns_window.mouseLocationOutsideOfEventStream();
     let mouse_in_view = content_view.convertPoint_fromView(mouse_location, None);
@@ -614,16 +623,7 @@ pub fn run_promises_drag_on_main_thread(
         delegates.push(delegate);
     }
 
-    let drag_image = NSImage::imageWithSystemSymbolName_accessibilityDescription(
-        &NSString::from_str("doc.fill"),
-        Some(&NSString::from_str("File")),
-    )
-    .unwrap_or_else(|| {
-        NSImage::initWithSize(
-            NSImage::alloc(),
-            NSSize::new(64.0, 64.0),
-        )
-    });
+    let drag_image = drag_image();
 
     let mouse_location = ns_window.mouseLocationOutsideOfEventStream();
     let mouse_in_view = content_view.convertPoint_fromView(mouse_location, None);
