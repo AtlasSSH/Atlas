@@ -66,20 +66,22 @@ export function useDragOutDownload({
 
             dragInProgressRef.current = true;
 
-            startSftpDrag(sessionId, items, transferIds)
-                .catch((err) => {
-                    onError(
-                        err instanceof Error
-                            ? err.message
-                            : 'Failed to start drag download',
-                    );
-                    transferIds.forEach((id) => {
-                        useTransferStore.getState().removeTransfer(id);
+            setTimeout(() => {
+                startSftpDrag(sessionId, items, transferIds)
+                    .catch((err) => {
+                        onError(
+                            err instanceof Error
+                                ? err.message
+                                : 'Failed to start drag download',
+                        );
+                        transferIds.forEach((id) => {
+                            useTransferStore.getState().removeTransfer(id);
+                        });
+                    })
+                    .finally(() => {
+                        dragInProgressRef.current = false;
                     });
-                })
-                .finally(() => {
-                    dragInProgressRef.current = false;
-                });
+            }, 0);
         },
         [sessionId, selectedPaths, entries, onError],
     );

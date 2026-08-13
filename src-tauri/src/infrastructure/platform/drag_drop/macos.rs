@@ -1,8 +1,9 @@
 #![allow(non_snake_case)]
 
 use std::ffi::c_void;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use block2::DynBlock;
 use objc2::rc::Retained;
@@ -11,12 +12,13 @@ use objc2::{define_class, msg_send, AnyThread, DefinedClass, MainThreadMarker, M
 use objc2_app_kit::{
     NSApplication, NSDragOperation, NSDraggingContext, NSDraggingItem, NSDraggingSession,
     NSDraggingSource, NSEvent, NSEventModifierFlags, NSEventType, NSFilePromiseProvider,
-    NSFilePromiseProviderDelegate, NSImage, NSView,
+    NSFilePromiseProviderDelegate, NSImage, NSPasteboard, NSPasteboardWriting, NSView,
 };
 use objc2_foundation::{
-    NSArray, NSError, NSOperationQueue, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize,
-    NSString, NSURL,
+    NSArray, NSError, NSInteger, NSOperationQueue, NSObject, NSObjectProtocol, NSPoint,
+    NSProcessInfo, NSRect, NSSize, NSString, NSURL,
 };
+use objc2_uniform_type_identifiers::UTType;
 use russh_sftp::client::SftpSession;
 use tauri::AppHandle;
 use tokio::io::AsyncReadExt;
@@ -25,15 +27,134 @@ use uuid::Uuid;
 
 use crate::infrastructure::platform::DragFileInfo;
 
-static DRAG_DELEGATE_PTR: AtomicUsize = AtomicUsize::new(0);
-static DRAG_PROVIDERS_PTR: AtomicUsize = AtomicUsize::new(0);
+enum DragState {
+    FileDrag {
+        delegates_ptr: usize,
+        temp_dir: PathBuf,
+        app_handle: AppHandle,
+        ended: bool,
+    },
+    PromiseDrag {
+        delegates_ptr: usize,
+        providers_ptr: usize,
+        pending_writes: Arc<AtomicUsize>,
+        transfer_ids: Vec<Option<Uuid>>,
+        session_id: Uuid,
+        app_handle: AppHandle,
+        ended: bool,
+    },
+}
 
-struct DragDelegateIvars {
-    files: Vec<DragFileInfo>,
+static DRAG_STATE: Mutex<Option<DragState>> = Mutex::new(None);
+
+struct DragDelegateIvars;
+
+struct PromiseDelegateIvars {
+    file: DragFileInfo,
     sftp: Arc<SftpSession>,
     runtime: Handle,
     app_handle: AppHandle,
     session_id: Uuid,
+    pending_writes: Arc<AtomicUsize>,
+}
+
+fn uti_for_file(name: &str) -> Retained<NSString> {
+    if let Some(ext) = std::path::Path::new(name).extension().and_then(|e| e.to_str()) {
+        if let Some(ut) = UTType::typeWithFilenameExtension(&NSString::from_str(ext)) {
+            return ut.identifier();
+        }
+    }
+    NSString::from_str("public.data")
+}
+
+fn drag_event(
+    app: &NSApplication,
+    mouse_location: NSPoint,
+    win_number: NSInteger,
+) -> Retained<NSEvent> {
+    match app.currentEvent() {
+        Some(ev)
+            if matches!(
+                ev.r#type(),
+                NSEventType::LeftMouseDown | NSEventType::LeftMouseDragged
+            ) =>
+        {
+            tracing::debug!(event_type = ?ev.r#type(), "Using current NSEvent for drag session");
+            ev
+        }
+        other => {
+            if let Some(ev) = &other {
+                tracing::debug!(event_type = ?ev.r#type(), "Current event not usable for drag; synthesizing");
+            } else {
+                tracing::debug!("No current event; synthesizing LeftMouseDragged");
+            }
+            let timestamp = NSProcessInfo::processInfo().systemUptime();
+            NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
+                NSEventType::LeftMouseDragged,
+                mouse_location,
+                NSEventModifierFlags::empty(),
+                timestamp,
+                win_number,
+                None,
+                0,
+                1,
+                1.0,
+            )
+            .expect("Failed to create NSEvent")
+        }
+    }
+}
+
+fn maybe_release_state() {
+    let ready = {
+        let mut guard = match DRAG_STATE.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        match guard.as_ref() {
+            Some(DragState::FileDrag { ended: true, .. }) => guard.take(),
+            Some(DragState::PromiseDrag {
+                ended: true,
+                pending_writes,
+                ..
+            }) if pending_writes.load(Ordering::SeqCst) == 0 => guard.take(),
+            _ => None,
+        }
+    };
+
+    if let Some(state) = ready {
+        match state {
+            DragState::FileDrag {
+                delegates_ptr,
+                app_handle,
+                ..
+            } => {
+                let _ = app_handle.run_on_main_thread(move || unsafe {
+                    let delegates = delegates_ptr as *mut Vec<Retained<DragDelegate>>;
+                    if !delegates.is_null() {
+                        drop(Box::from_raw(delegates));
+                    }
+                });
+            }
+            DragState::PromiseDrag {
+                delegates_ptr,
+                providers_ptr,
+                app_handle,
+                ..
+            } => {
+                let _ = app_handle.run_on_main_thread(move || unsafe {
+                    let delegates = delegates_ptr as *mut Vec<Retained<PromiseDragDelegate>>;
+                    if !delegates.is_null() {
+                        drop(Box::from_raw(delegates));
+                    }
+                    let providers = providers_ptr as *mut Vec<Retained<NSFilePromiseProvider>>;
+                    if !providers.is_null() {
+                        drop(Box::from_raw(providers));
+                    }
+                });
+            }
+        }
+    }
 }
 
 define_class!(
@@ -44,20 +165,257 @@ define_class!(
 
     unsafe impl NSObjectProtocol for DragDelegate {}
 
-    unsafe impl NSFilePromiseProviderDelegate for DragDelegate {
+    unsafe impl NSDraggingSource for DragDelegate {
+        #[unsafe(method(draggingSession:sourceOperationMaskForDraggingContext:))]
+        fn dragging_session_source_operation_mask(
+            &self,
+            _session: &NSDraggingSession,
+            context: NSDraggingContext,
+        ) -> NSDragOperation {
+            let mask = NSDragOperation::Copy;
+            tracing::debug!(?context, ?mask, "draggingSession:sourceOperationMaskForDraggingContext:");
+            mask
+        }
+
+        #[unsafe(method(draggingSession:willBeginAtPoint:))]
+        fn dragging_session_will_begin(
+            &self,
+            _session: &NSDraggingSession,
+            point: NSPoint,
+        ) {
+            tracing::info!(?point, "draggingSession:willBeginAtPoint:");
+        }
+
+        #[unsafe(method(draggingSession:movedToPoint:))]
+        fn dragging_session_moved(
+            &self,
+            _session: &NSDraggingSession,
+            point: NSPoint,
+        ) {
+            tracing::debug!(?point, "draggingSession:movedToPoint:");
+        }
+
+        #[unsafe(method(draggingSession:endedAtPoint:operation:))]
+        fn dragging_session_ended(
+            &self,
+            _session: &NSDraggingSession,
+            _point: NSPoint,
+            operation: NSDragOperation,
+        ) {
+            tracing::info!(?operation, "Drag session ended");
+
+            {
+                let mut guard = match DRAG_STATE.lock() {
+                    Ok(g) => g,
+                    Err(p) => p.into_inner(),
+                };
+                if let Some(DragState::FileDrag { ended, temp_dir, .. }) = guard.as_mut() {
+                    *ended = true;
+                    tracing::debug!(dir = %temp_dir.display(), "Keeping drag temp dir; destination may still be copying");
+                }
+            }
+
+            maybe_release_state();
+        }
+    }
+);
+
+pub fn run_drag_on_main_thread(
+    ns_window_ptr: *mut c_void,
+    drag_paths: Vec<PathBuf>,
+    temp_dir: PathBuf,
+    app_handle: AppHandle,
+) -> Result<(), String> {
+    if drag_paths.is_empty() {
+        return Err("No files to drag".to_string());
+    }
+
+    let ns_window: &objc2_app_kit::NSWindow =
+        unsafe { &*(ns_window_ptr as *mut objc2_app_kit::NSWindow) };
+
+    let content_view: Retained<NSView> = ns_window
+        .contentView()
+        .ok_or_else(|| "NSWindow has no content view".to_string())?;
+
+    {
+        let guard = match DRAG_STATE.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        if guard.is_some() {
+            return Err("A drag session is already in progress".to_string());
+        }
+    }
+
+    super::sweep_old_staging_dirs(&temp_dir);
+
+    let item_count = drag_paths.len();
+    tracing::info!(item_count, "Starting macOS drag-out");
+
+    let mtm = MainThreadMarker::new()
+        .expect("drag must be initiated on the main thread");
+
+    let delegate = DragDelegate::alloc(mtm).set_ivars(DragDelegateIvars);
+    let delegate: Retained<DragDelegate> = unsafe { msg_send![super(delegate), init] };
+
+    let drag_image = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+        &NSString::from_str("doc.fill"),
+        Some(&NSString::from_str("File")),
+    )
+    .unwrap_or_else(|| {
+        NSImage::initWithSize(
+            NSImage::alloc(),
+            NSSize::new(64.0, 64.0),
+        )
+    });
+
+    let mouse_location = ns_window.mouseLocationOutsideOfEventStream();
+    let mouse_in_view = content_view.convertPoint_fromView(mouse_location, None);
+    let frame_origin = NSPoint::new(mouse_in_view.x - 32.0, mouse_in_view.y - 32.0);
+
+    let mut dragging_items: Vec<Retained<NSDraggingItem>> = Vec::with_capacity(item_count);
+
+    for (index, path) in drag_paths.iter().enumerate() {
+        let path_str = NSString::from_str(&path.to_string_lossy());
+        let url = NSURL::fileURLWithPath(&path_str);
+
+        let writer: &ProtocolObject<dyn NSPasteboardWriting> = ProtocolObject::from_ref(&*url);
+        let dragging_item = NSDraggingItem::initWithPasteboardWriter(
+            NSDraggingItem::alloc(),
+            writer,
+        );
+
+        let offset = index as f64 * 6.0;
+        let origin = NSPoint::new(frame_origin.x + offset, frame_origin.y - offset);
+        let frame = NSRect::new(origin, NSSize::new(64.0, 64.0));
+        unsafe {
+            dragging_item.setDraggingFrame_contents(frame, Some(&*drag_image));
+        }
+
+        dragging_items.push(dragging_item);
+    }
+
+    let items_array = NSArray::from_retained_slice(&dragging_items);
+
+    let win_number = ns_window.windowNumber();
+
+    let app = NSApplication::sharedApplication(mtm);
+
+    let event = drag_event(&app, mouse_location, win_number);
+
+    let source: &ProtocolObject<dyn NSDraggingSource> = ProtocolObject::from_ref(&*delegate);
+
+    let session = content_view.beginDraggingSessionWithItems_event_source(
+        &items_array,
+        &event,
+        source,
+    );
+
+    tracing::info!("Drag session started");
+    tracing::debug!(
+        types = session.draggingPasteboard().types().map(|t| t.len()),
+        "Dragging pasteboard types"
+    );
+
+    let delegates_ptr = Box::into_raw(Box::new(vec![delegate])) as usize;
+
+    {
+        let mut guard = match DRAG_STATE.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        *guard = Some(DragState::FileDrag {
+            delegates_ptr,
+            temp_dir,
+            ended: false,
+            app_handle,
+        });
+    }
+
+    Ok(())
+}
+
+fn download_file_to_path(
+    sftp: &Arc<SftpSession>,
+    runtime: &Handle,
+    file: &DragFileInfo,
+    dest_path: &str,
+    app_handle: &AppHandle,
+    session_id: Uuid,
+) -> Result<(), String> {
+    tracing::info!(
+        remote = %file.remote_path,
+        dest = %dest_path,
+        "Streaming promised file to destination"
+    );
+
+    let sftp_clone = sftp.clone();
+    let path_clone = file.remote_path.clone();
+    let f = runtime
+        .block_on(async move { sftp_clone.open(&path_clone).await })
+        .map_err(|e| format!("Failed to open SFTP file: {}", e))?;
+
+    let mut file_handle = f;
+    let mut out = std::fs::File::create(dest_path)
+        .map_err(|e| format!("Failed to create local file: {}", e))?;
+
+    let mut transferred: u64 = 0;
+    let mut buf = vec![0u8; 64 * 1024];
+
+    loop {
+        let n = {
+            let file_handle_ref = &mut file_handle;
+            let buf_ref = &mut buf;
+            runtime
+                .block_on(async move { file_handle_ref.read(buf_ref).await })
+                .map_err(|e| format!("SFTP read error: {}", e))?
+        };
+
+        if n == 0 {
+            break;
+        }
+
+        std::io::Write::write_all(&mut out, &buf[..n])
+            .map_err(|e| format!("Local write error: {}", e))?;
+
+        transferred += n as u64;
+
+        if let Some(tid) = file.transfer_id {
+            crate::events::emit_transfer_progress(
+                app_handle,
+                tid,
+                session_id,
+                transferred,
+                if file.size > 0 { Some(file.size) } else { None },
+                None,
+                None,
+            );
+        }
+    }
+
+    if let Some(tid) = file.transfer_id {
+        crate::events::emit_transfer_complete(app_handle, tid, session_id);
+    }
+
+    Ok(())
+}
+
+define_class!(
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = PromiseDelegateIvars]
+    struct PromiseDragDelegate;
+
+    unsafe impl NSObjectProtocol for PromiseDragDelegate {}
+
+    unsafe impl NSFilePromiseProviderDelegate for PromiseDragDelegate {
         #[unsafe(method_id(filePromiseProvider:fileNameForType:))]
         fn file_name_for_type(
             &self,
             _provider: &NSFilePromiseProvider,
             _file_type: &NSString,
         ) -> Retained<NSString> {
-            let ivars = self.ivars();
-            let name = ivars
-                .files
-                .first()
-                .map(|f| f.display_name.clone())
-                .unwrap_or_else(|| "file".to_string());
-            tracing::info!(name = %name, "filePromiseProvider:fileNameForType: called");
+            let name = self.ivars().file.display_name.clone();
             NSString::from_str(&name)
         }
 
@@ -69,26 +427,26 @@ define_class!(
             completion_handler: &DynBlock<dyn Fn(*mut NSError)>,
         ) {
             let ivars = self.ivars();
-            let sftp = ivars.sftp.clone();
-            let runtime = ivars.runtime.clone();
-            let app_handle = ivars.app_handle.clone();
-            let session_id = ivars.session_id;
-            let files = ivars.files.clone();
+            ivars.pending_writes.fetch_add(1, Ordering::SeqCst);
 
             let url_path = url
                 .path()
                 .map(|s| s.to_string())
                 .unwrap_or_default();
 
-            tracing::info!(url = %url_path, file_count = files.len(), "writePromiseToURL called");
+            tracing::info!(
+                url = %url_path,
+                remote = %ivars.file.remote_path,
+                "writePromiseToURL called"
+            );
 
-            let result = download_files_to_path(
-                &sftp,
-                &runtime,
-                &files,
+            let result = download_file_to_path(
+                &ivars.sftp,
+                &ivars.runtime,
+                &ivars.file,
                 &url_path,
-                &app_handle,
-                session_id,
+                &ivars.app_handle,
+                ivars.session_id,
             );
 
             match result {
@@ -98,6 +456,14 @@ define_class!(
                 }
                 Err(e) => {
                     tracing::error!(url = %url_path, error = %e, "Promise write failed");
+                    if let Some(tid) = ivars.file.transfer_id {
+                        crate::events::emit_transfer_error(
+                            &ivars.app_handle,
+                            tid,
+                            ivars.session_id,
+                            &e,
+                        );
+                    }
                     let ns_error = unsafe {
                         NSError::errorWithDomain_code_userInfo(
                             &NSString::from_str("KlyraSFTP"),
@@ -105,10 +471,13 @@ define_class!(
                             None,
                         )
                     };
-                    let err_ptr = Retained::into_raw(ns_error) as *mut NSError;
+                    let err_ptr = Retained::into_raw(ns_error);
                     completion_handler.call((err_ptr,));
                 }
             }
+
+            ivars.pending_writes.fetch_sub(1, Ordering::SeqCst);
+            maybe_release_state();
         }
 
         #[unsafe(method_id(operationQueueForFilePromiseProvider:))]
@@ -124,15 +493,25 @@ define_class!(
         }
     }
 
-    unsafe impl NSDraggingSource for DragDelegate {
+    unsafe impl NSDraggingSource for PromiseDragDelegate {
         #[unsafe(method(draggingSession:sourceOperationMaskForDraggingContext:))]
         fn dragging_session_source_operation_mask(
             &self,
             _session: &NSDraggingSession,
-            _context: NSDraggingContext,
+            context: NSDraggingContext,
         ) -> NSDragOperation {
-            tracing::info!("draggingSession:sourceOperationMaskForDraggingContext: called");
-            NSDragOperation::Copy
+            let mask = NSDragOperation::Copy;
+            tracing::debug!(?context, ?mask, "promise sourceOperationMask");
+            mask
+        }
+
+        #[unsafe(method(draggingSession:willBeginAtPoint:))]
+        fn dragging_session_will_begin(
+            &self,
+            _session: &NSDraggingSession,
+            point: NSPoint,
+        ) {
+            tracing::info!(?point, "promise draggingSession:willBeginAtPoint:");
         }
 
         #[unsafe(method(draggingSession:endedAtPoint:operation:))]
@@ -142,102 +521,41 @@ define_class!(
             _point: NSPoint,
             operation: NSDragOperation,
         ) {
-            tracing::info!(?operation, "Drag session ended");
+            tracing::info!(?operation, "Promise drag session ended");
 
-            let raw = DRAG_DELEGATE_PTR.swap(0, Ordering::SeqCst) as *mut DragDelegate;
-            if !raw.is_null() {
-                let _ = unsafe { Retained::from_raw(raw) };
+            {
+                let mut guard = match DRAG_STATE.lock() {
+                    Ok(g) => g,
+                    Err(p) => p.into_inner(),
+                };
+                if let Some(DragState::PromiseDrag {
+                    ended,
+                    transfer_ids,
+                    session_id,
+                    app_handle,
+                    ..
+                }) = guard.as_mut()
+                {
+                    *ended = true;
+                    if operation == NSDragOperation::None {
+                        for transfer_id in transfer_ids.iter().flatten() {
+                            crate::events::emit_transfer_error(
+                                app_handle,
+                                *transfer_id,
+                                *session_id,
+                                "Drag cancelled or destination rejected the drop",
+                            );
+                        }
+                    }
+                }
             }
 
-            let providers_raw = DRAG_PROVIDERS_PTR.swap(0, Ordering::SeqCst) as *mut Vec<Retained<NSFilePromiseProvider>>;
-            if !providers_raw.is_null() {
-                let _ = unsafe { Box::from_raw(providers_raw) };
-            }
+            maybe_release_state();
         }
     }
 );
 
-fn download_files_to_path(
-    sftp: &Arc<SftpSession>,
-    runtime: &Handle,
-    files: &[DragFileInfo],
-    dest_dir: &str,
-    app_handle: &AppHandle,
-    session_id: Uuid,
-) -> Result<(), String> {
-    for file in files {
-        let dest_path = if files.len() == 1 {
-            dest_dir.to_string()
-        } else {
-            format!("{}/{}", dest_dir.trim_end_matches('/'), file.display_name)
-        };
-
-        tracing::info!(
-            remote = %file.remote_path,
-            dest = %dest_path,
-            "Downloading file for drag-out"
-        );
-
-        let sftp_clone = sftp.clone();
-        let path_clone = file.remote_path.clone();
-        let f = runtime
-            .block_on(async move { sftp_clone.open(&path_clone).await })
-            .map_err(|e| format!("Failed to open SFTP file: {}", e))?;
-
-        let mut file_handle = f;
-        let mut out = std::fs::File::create(&dest_path)
-            .map_err(|e| format!("Failed to create local file: {}", e))?;
-
-        let mut transferred: u64 = 0;
-        let mut buf = vec![0u8; 64 * 1024];
-
-        loop {
-            let n = {
-                let file_handle_ref = &mut file_handle;
-                let buf_ref = &mut buf;
-                runtime
-                    .block_on(async move { file_handle_ref.read(buf_ref).await })
-                    .map_err(|e| format!("SFTP read error: {}", e))?
-            };
-
-            if n == 0 {
-                break;
-            }
-
-            std::io::Write::write_all(&mut out, &buf[..n])
-                .map_err(|e| format!("Local write error: {}", e))?;
-
-            transferred += n as u64;
-
-            if let Some(tid) = file.transfer_id {
-                crate::events::emit_transfer_progress(
-                    app_handle,
-                    tid,
-                    session_id,
-                    transferred,
-                    if file.size > 0 { Some(file.size) } else { None },
-                    None,
-                    None,
-                );
-            }
-        }
-
-        if let Some(tid) = file.transfer_id {
-            crate::events::emit_transfer_complete(app_handle, tid, session_id);
-        }
-
-        tracing::info!(
-            remote = %file.remote_path,
-            dest = %dest_path,
-            bytes = transferred,
-            "File download complete"
-        );
-    }
-
-    Ok(())
-}
-
-pub fn run_drag_on_main_thread(
+pub fn run_promises_drag_on_main_thread(
     ns_window_ptr: *mut c_void,
     files: Vec<DragFileInfo>,
     sftp: Arc<SftpSession>,
@@ -256,35 +574,49 @@ pub fn run_drag_on_main_thread(
         .contentView()
         .ok_or_else(|| "NSWindow has no content view".to_string())?;
 
-    let file_count = files.len();
-    tracing::info!(file_count, "Starting macOS drag-out");
+    {
+        let guard = match DRAG_STATE.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        if guard.is_some() {
+            return Err("A drag session is already in progress".to_string());
+        }
+    }
 
-    let delegate_ivars = DragDelegateIvars {
-        files: files.clone(),
-        sftp: sftp.clone(),
-        runtime: runtime.clone(),
-        app_handle: app_handle.clone(),
-        session_id,
-    };
+    let file_count = files.len();
+    tracing::info!(file_count, "Starting macOS promise drag-out");
 
     let mtm = MainThreadMarker::new()
         .expect("drag must be initiated on the main thread");
 
-    let delegate = DragDelegate::alloc(mtm).set_ivars(delegate_ivars);
-    let delegate: Retained<DragDelegate> = unsafe { msg_send![super(delegate), init] };
+    let pending_writes = Arc::new(AtomicUsize::new(0));
 
-    let uti = NSString::from_str("public.data");
-
+    let mut delegates: Vec<Retained<PromiseDragDelegate>> = Vec::with_capacity(file_count);
     let mut providers: Vec<Retained<NSFilePromiseProvider>> = Vec::with_capacity(file_count);
     let mut dragging_items: Vec<Retained<NSDraggingItem>> = Vec::with_capacity(file_count);
 
-    for _file in &files {
+    for file in &files {
+        let ivars = PromiseDelegateIvars {
+            file: file.clone(),
+            sftp: sftp.clone(),
+            runtime: runtime.clone(),
+            app_handle: app_handle.clone(),
+            session_id,
+            pending_writes: pending_writes.clone(),
+        };
+
+        let delegate = PromiseDragDelegate::alloc(mtm).set_ivars(ivars);
+        let delegate: Retained<PromiseDragDelegate> = unsafe { msg_send![super(delegate), init] };
+
+        let uti = uti_for_file(&file.display_name);
         let provider = NSFilePromiseProvider::initWithFileType_delegate(
             NSFilePromiseProvider::alloc(),
             &uti,
             ProtocolObject::from_ref(&*delegate),
         );
         providers.push(provider);
+        delegates.push(delegate);
     }
 
     let drag_image = NSImage::imageWithSystemSymbolName_accessibilityDescription(
@@ -292,15 +624,18 @@ pub fn run_drag_on_main_thread(
         Some(&NSString::from_str("File")),
     )
     .unwrap_or_else(|| {
-        let img = NSImage::initWithSize(
+        NSImage::initWithSize(
             NSImage::alloc(),
             NSSize::new(64.0, 64.0),
-        );
-        img
+        )
     });
 
-    for provider in &providers {
-        let writer: &ProtocolObject<dyn objc2_app_kit::NSPasteboardWriting> =
+    let mouse_location = ns_window.mouseLocationOutsideOfEventStream();
+    let mouse_in_view = content_view.convertPoint_fromView(mouse_location, None);
+    let frame_origin = NSPoint::new(mouse_in_view.x - 32.0, mouse_in_view.y - 32.0);
+
+    for (index, provider) in providers.iter().enumerate() {
+        let writer: &ProtocolObject<dyn NSPasteboardWriting> =
             ProtocolObject::from_ref(&**provider);
 
         let dragging_item = NSDraggingItem::initWithPasteboardWriter(
@@ -308,7 +643,9 @@ pub fn run_drag_on_main_thread(
             writer,
         );
 
-        let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(64.0, 64.0));
+        let offset = index as f64 * 6.0;
+        let origin = NSPoint::new(frame_origin.x + offset, frame_origin.y - offset);
+        let frame = NSRect::new(origin, NSSize::new(64.0, 64.0));
         unsafe {
             dragging_item.setDraggingFrame_contents(frame, Some(&*drag_image));
         }
@@ -319,29 +656,13 @@ pub fn run_drag_on_main_thread(
     let items_array = NSArray::from_retained_slice(&dragging_items);
 
     let win_number = ns_window.windowNumber();
-    let mouse_location = ns_window.mouseLocationOutsideOfEventStream();
 
     let app = NSApplication::sharedApplication(mtm);
-    let event = if let Some(ev) = app.currentEvent() {
-        tracing::info!("Using current NSApplication event for drag");
-        ev
-    } else {
-        tracing::info!("No current event, creating synthetic NSEvent");
-        NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
-            NSEventType::LeftMouseDown,
-            mouse_location,
-            NSEventModifierFlags::empty(),
-            0.0,
-            win_number,
-            None,
-            0,
-            1,
-            1.0,
-        )
-        .expect("Failed to create NSEvent")
-    };
 
-    let source: &ProtocolObject<dyn NSDraggingSource> = ProtocolObject::from_ref(&*delegate);
+    let event = drag_event(&app, mouse_location, win_number);
+
+    let source: &ProtocolObject<dyn NSDraggingSource> =
+        ProtocolObject::from_ref(&*delegates[0]);
 
     let session = content_view.beginDraggingSessionWithItems_event_source(
         &items_array,
@@ -349,23 +670,54 @@ pub fn run_drag_on_main_thread(
         source,
     );
 
-    tracing::info!("Drag session started");
+    tracing::info!("Promise drag session started");
 
     let pb = session.draggingPasteboard();
-    if let Some(types) = pb.types() {
-        tracing::info!(count = types.len(), "Dragging pasteboard types");
-        for t in types.iter() {
-            tracing::info!(type = %t.to_string(), "Pasteboard type");
+    match pb.types() {
+        Some(types) => {
+            tracing::info!(count = types.len(), "Promise dragging pasteboard types");
+            for t in types.iter() {
+                tracing::info!(r#type = %t.to_string(), "Promise pasteboard type");
+            }
         }
-    } else {
-        tracing::info!("Dragging pasteboard has no types");
+        None => tracing::warn!("Promise dragging pasteboard has NO types"),
     }
 
-    let delegate_ptr: *mut DragDelegate = unsafe { msg_send![&delegate, retain] };
-    DRAG_DELEGATE_PTR.store(delegate_ptr as usize, Ordering::SeqCst);
+    for provider in providers.iter() {
+        let pb_ptr: *const NSPasteboard = std::ptr::null();
+        let types: Option<Retained<NSArray<NSString>>> =
+            unsafe { msg_send![&**provider, writableTypesForPasteboard: pb_ptr] };
+        match types {
+            Some(types) => {
+                tracing::info!(count = types.len(), "Provider writableTypesForPasteboard");
+                for t in types.iter() {
+                    tracing::info!(r#type = %t.to_string(), "Provider writable type");
+                }
+            }
+            None => tracing::warn!("Provider returned NO writable types"),
+        }
+    }
 
-    let boxed_providers = Box::new(providers);
-    DRAG_PROVIDERS_PTR.store(Box::into_raw(boxed_providers) as usize, Ordering::SeqCst);
+    let transfer_ids: Vec<Option<Uuid>> = files.iter().map(|f| f.transfer_id).collect();
+
+    let delegates_ptr = Box::into_raw(Box::new(delegates)) as usize;
+    let providers_ptr = Box::into_raw(Box::new(providers)) as usize;
+
+    {
+        let mut guard = match DRAG_STATE.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        *guard = Some(DragState::PromiseDrag {
+            delegates_ptr,
+            providers_ptr,
+            pending_writes,
+            ended: false,
+            transfer_ids,
+            session_id,
+            app_handle,
+        });
+    }
 
     Ok(())
 }
