@@ -8,6 +8,7 @@ use russh_sftp::client::SftpSession;
 
 use crate::application::credential_service::CredentialService;
 use crate::domain::credentials::cache::SessionCredentialCache;
+use crate::domain::files::edit_session::EditSession;
 use crate::domain::transfers::manager::TransferManager;
 use crate::error::domain::DomainError;
 use crate::infrastructure::ssh::auth::{PassphraseResolver, PassphraseResolverHandle};
@@ -172,6 +173,7 @@ pub struct AppState {
     pub credential_service: CredentialService,
     pub session_manager: Arc<SessionManager>,
     pub transfer_manager: std::sync::Mutex<Option<Arc<TransferManager>>>,
+    pub edit_sessions: std::sync::Mutex<HashMap<Uuid, EditSession>>,
 }
 
 impl AppState {
@@ -181,6 +183,7 @@ impl AppState {
             credential_service: CredentialService::new(),
             session_manager: Arc::new(SessionManager::new()),
             transfer_manager: std::sync::Mutex::new(None),
+            edit_sessions: std::sync::Mutex::new(HashMap::new()),
         }
     }
 

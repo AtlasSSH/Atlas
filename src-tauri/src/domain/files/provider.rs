@@ -7,6 +7,7 @@ pub trait FileProvider: Send + Sync {
     async fn list_dir(&self, path: &str) -> Result<Vec<FileEntry>, DomainError>;
     async fn stat(&self, path: &str) -> Result<FileEntry, DomainError>;
     async fn mkdir(&self, path: &str) -> Result<(), DomainError>;
+    async fn create_file(&self, path: &str) -> Result<(), DomainError>;
     async fn remove_file(&self, path: &str) -> Result<(), DomainError>;
     async fn remove_dir(&self, path: &str) -> Result<(), DomainError>;
     async fn remove_dir_recursive(&self, path: &str) -> Result<(), DomainError>;

@@ -46,6 +46,11 @@ export interface CreateFolderInput {
     iconColor: string | null;
 }
 
+export interface EditResult {
+    editId: string;
+    downloadTransferId: string;
+}
+
 export interface AppSettings {
     terminal: TerminalSettings;
     ssh: SshSettings;
@@ -85,6 +90,7 @@ export interface SftpSettings {
     transferConcurrency: number;
     confirmBeforeDelete: boolean;
     confirmBeforeOverwrite: boolean;
+    externalEditorPath: string;
 }
 
 export interface AppearanceSettings {

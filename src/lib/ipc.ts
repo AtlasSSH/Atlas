@@ -15,6 +15,7 @@ import type {
     CreateServerProfileInput,
     CreateFolderInput,
     AppSettings,
+    EditResult,
 } from '@/types/ipc';
 import type { TerminalSearchResult } from '@/types/terminal';
 
@@ -113,6 +114,11 @@ export const createRemoteDirectory = (
 ): Promise<void> =>
     invoke<void>('create_remote_directory', { sessionId, path });
 
+export const createRemoteFile = (
+    sessionId: string,
+    path: string,
+): Promise<void> => invoke<void>('create_remote_file', { sessionId, path });
+
 export const deleteRemoteFile = (
     sessionId: string,
     path: string,
@@ -161,6 +167,17 @@ export const startSftpDrag = (
     transferIds: string[],
 ): Promise<void> =>
     invoke<void>('start_sftp_drag', { sessionId, items, transferIds });
+
+// --- Edit commands ---
+
+export const editRemoteFile = (
+    sessionId: string,
+    remotePath: string,
+): Promise<EditResult> =>
+    invoke<EditResult>('edit_remote_file', { sessionId, remotePath });
+
+export const stopEditFile = (editId: string): Promise<void> =>
+    invoke<void>('stop_edit_file', { editId });
 
 // --- Transfer commands ---
 

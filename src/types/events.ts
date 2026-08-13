@@ -75,6 +75,34 @@ export interface ReconnectAttemptEvent {
     delayMs: number;
 }
 
+export interface EditUploadedEvent {
+    editId: string;
+    sessionId: string;
+    remotePath: string;
+}
+
+export interface EditErrorEvent {
+    editId: string;
+    sessionId: string;
+    remotePath: string;
+    error: string;
+}
+
+export interface EditStoppedEvent {
+    editId: string;
+    sessionId: string;
+    remotePath: string;
+}
+
+export interface EditTransferStartedEvent {
+    editId: string;
+    sessionId: string;
+    transferId: string;
+    direction: string;
+    remotePath: string;
+    label: string;
+}
+
 export const EVENT_NAMES = {
     TERMINAL_DATA: 'terminal:data',
     TERMINAL_EXIT: 'terminal:exit',
@@ -88,6 +116,10 @@ export const EVENT_NAMES = {
     TRANSFER_ERROR: 'transfer:error',
     SFTP_DIRECTORY_CHANGED: 'sftp:directory-changed',
     RECONNECT_ATTEMPT: 'connection:reconnect-attempt',
+    EDIT_UPLOADED: 'edit:uploaded',
+    EDIT_ERROR: 'edit:error',
+    EDIT_STOPPED: 'edit:stopped',
+    EDIT_TRANSFER_STARTED: 'edit:transfer_started',
 } as const;
 
 export type EventName = (typeof EVENT_NAMES)[keyof typeof EVENT_NAMES];

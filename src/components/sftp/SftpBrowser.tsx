@@ -73,9 +73,11 @@ import {
     RefreshCwIcon,
     ArrowUpIcon,
     FolderPlusIcon,
+    FilePlusIcon,
     UploadIcon,
     DownloadIcon,
     PencilIcon,
+    SquarePenIcon,
     TrashIcon,
     EyeIcon,
     HistoryIcon,
@@ -85,10 +87,12 @@ import {
     listSftpDirectory,
     getSftpHomeDirectory,
     createRemoteDirectory,
+    createRemoteFile,
     deleteRemotePaths,
     renameRemoteFile,
     uploadFile,
     downloadFile,
+    editRemoteFile,
     statRemoteFile,
     pickLocalFile,
     pickLocalFolder,
@@ -109,6 +113,13 @@ import { ResizeHandle } from '@/components/sftp/ResizeHandle';
 import { useDragDropUpload } from '@/hooks/useDragDropUpload';
 import { useDragOutDownload } from '@/hooks/useDragOutDownload';
 import { useTransferStore } from '@/stores/transferStore';
+import { listen } from '@tauri-apps/api/event';
+import { EVENT_NAMES } from '@/lib/events';
+import type {
+    EditErrorEvent,
+    EditStoppedEvent,
+    EditTransferStartedEvent,
+} from '@/types/events';
 
 const EMPTY_PATHS: string[] = [];
 
@@ -153,6 +164,7 @@ interface FileRowProps {
     selectedCount: number;
     onOpen: (entry: FileEntry) => void;
     onDownload: (entry: FileEntry) => void;
+    onEdit: (entry: FileEntry) => void;
     onBatchDownload: () => void;
     onRename: (entry: FileEntry) => void;
     onDelete: (entry: FileEntry) => void;
@@ -168,6 +180,7 @@ const FileRow = memo(function FileRow({
     selectedCount,
     onOpen,
     onDownload,
+    onEdit,
     onBatchDownload,
     onRename,
     onDelete,
@@ -267,6 +280,12 @@ const FileRow = memo(function FileRow({
                                 <DownloadIcon data-icon='inline-start' />
                                 Download
                             </ContextMenuItem>
+                            {!entry.isDir && (
+                                <ContextMenuItem onClick={() => onEdit(entry)}>
+                                    <SquarePenIcon data-icon='inline-start' />
+                                    Edit
+                                </ContextMenuItem>
+                            )}
                             <ContextMenuItem onClick={() => onRename(entry)}>
                                 <PencilIcon data-icon='inline-start' />
                                 Rename
@@ -389,6 +408,9 @@ export function SftpBrowser({
 
     const [mkdirDialogOpen, setMkdirDialogOpen] = useState(false);
     const [mkdirValue, setMkdirValue] = useState('');
+
+    const [newFileDialogOpen, setNewFileDialogOpen] = useState(false);
+    const [newFileValue, setNewFileValue] = useState('');
 
     const [pendingUpload, setPendingUpload] = useState<PendingUpload | null>(
         null,
@@ -557,7 +579,38 @@ export function SftpBrowser({
                     etaSecs: null,
                     status: 'queued',
                     error: null,
+                    label: null,
                 });
+            } catch (e) {
+                setError(extractErrorMessage(e));
+            }
+        },
+        [sessionId],
+    );
+
+    const handleEdit = useCallback(
+        async (entry: FileEntry) => {
+            if (entry.isDir) return;
+            try {
+                const result = await editRemoteFile(sessionId, entry.path);
+                // Add the download transfer to the transfer panel
+                if (result.downloadTransferId) {
+                    const filename = entry.path.split('/').pop() || entry.path;
+                    useTransferStore.getState().addTransfer({
+                        id: result.downloadTransferId,
+                        sessionId,
+                        direction: 'download',
+                        localPath: '',
+                        remotePath: entry.path,
+                        totalBytes: null,
+                        transferredBytes: 0,
+                        speedBps: null,
+                        etaSecs: null,
+                        status: 'queued',
+                        error: null,
+                        label: `Edit: ${filename}`,
+                    });
+                }
             } catch (e) {
                 setError(extractErrorMessage(e));
             }
@@ -602,6 +655,7 @@ export function SftpBrowser({
                         etaSecs: null,
                         status: 'queued',
                         error: null,
+                        label: null,
                     });
                 } catch (e) {
                     setError(extractErrorMessage(e));
@@ -722,6 +776,50 @@ export function SftpBrowser({
         onError: setError,
     });
 
+    useEffect(() => {
+        const unlisteners: Promise<() => void>[] = [];
+
+        unlisteners.push(
+            listen<EditErrorEvent>(EVENT_NAMES.EDIT_ERROR, (e) => {
+                if (e.payload.sessionId !== sessionId) return;
+                setError(`Edit failed: ${e.payload.error}`);
+            }),
+        );
+
+        unlisteners.push(
+            listen<EditStoppedEvent>(EVENT_NAMES.EDIT_STOPPED, (e) => {
+                if (e.payload.sessionId !== sessionId) return;
+            }),
+        );
+
+        unlisteners.push(
+            listen<EditTransferStartedEvent>(
+                EVENT_NAMES.EDIT_TRANSFER_STARTED,
+                (e) => {
+                    if (e.payload.sessionId !== sessionId) return;
+                    useTransferStore.getState().addTransfer({
+                        id: e.payload.transferId,
+                        sessionId,
+                        direction: e.payload.direction as 'upload' | 'download',
+                        localPath: '',
+                        remotePath: e.payload.remotePath,
+                        totalBytes: null,
+                        transferredBytes: 0,
+                        speedBps: null,
+                        etaSecs: null,
+                        status: 'queued',
+                        error: null,
+                        label: e.payload.label,
+                    });
+                },
+            ),
+        );
+
+        return () => {
+            unlisteners.forEach((p) => p.then((un) => un()));
+        };
+    }, [sessionId]);
+
     const handleMkdir = useCallback(async () => {
         if (!mkdirValue.trim()) return;
         const path = currentPath.endsWith('/')
@@ -737,6 +835,22 @@ export function SftpBrowser({
             setError(extractErrorMessage(e));
         }
     }, [sessionId, currentPath, mkdirValue, fetchDir]);
+
+    const handleNewFile = useCallback(async () => {
+        if (!newFileValue.trim()) return;
+        const path = currentPath.endsWith('/')
+            ? `${currentPath}${newFileValue.trim()}`
+            : `${currentPath}/${newFileValue.trim()}`;
+        try {
+            await createRemoteFile(sessionId, path);
+            setNewFileValue('');
+            setNewFileDialogOpen(false);
+            useSftpStore.getState().clearCachedDir(sessionId, currentPath);
+            fetchDir(currentPath);
+        } catch (e) {
+            setError(extractErrorMessage(e));
+        }
+    }, [sessionId, currentPath, newFileValue, fetchDir]);
 
     const handleDelete = useCallback((entry: FileEntry) => {
         setDeleteTargets([entry]);
@@ -848,6 +962,7 @@ export function SftpBrowser({
                     etaSecs: null,
                     status: 'queued',
                     error: null,
+                    label: null,
                 });
             } catch (e) {
                 setError(extractErrorMessage(e));
@@ -1163,6 +1278,7 @@ export function SftpBrowser({
                                             selectedCount={selectedPaths.size}
                                             onOpen={handleOpen}
                                             onDownload={handleDownload}
+                                            onEdit={handleEdit}
                                             onBatchDownload={
                                                 handleBatchDownload
                                             }
@@ -1213,6 +1329,12 @@ export function SftpBrowser({
                             <FolderPlusIcon data-icon='inline-start' />
                             New Folder
                         </ContextMenuItem>
+                        <ContextMenuItem
+                            onClick={() => setNewFileDialogOpen(true)}
+                        >
+                            <FilePlusIcon data-icon='inline-start' />
+                            New File
+                        </ContextMenuItem>
                         <ContextMenuItem onClick={handleUpload}>
                             <UploadIcon data-icon='inline-start' />
                             Upload
@@ -1232,6 +1354,34 @@ export function SftpBrowser({
 
             {/* Transfer Panel */}
             <TransferPanel sessionId={sessionId} />
+
+            {/* New File Dialog */}
+            <AlertDialog
+                open={newFileDialogOpen}
+                onOpenChange={setNewFileDialogOpen}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>New File</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Enter a name for the new file in {currentPath}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <Input
+                        value={newFileValue}
+                        onChange={(e) => setNewFileValue(e.target.value)}
+                        placeholder='File name'
+                        onKeyDown={(e) => e.key === 'Enter' && handleNewFile()}
+                        autoFocus
+                    />
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleNewFile}>
+                            Create
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
             {/* Mkdir Dialog */}
             <AlertDialog

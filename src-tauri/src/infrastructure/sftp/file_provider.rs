@@ -98,6 +98,22 @@ impl FileProvider for SftpFileProvider {
             .map_err(|e| DomainError::Sftp(format!("mkdir failed: {}", e)))
     }
 
+    async fn create_file(&self, path: &str) -> Result<(), DomainError> {
+        tracing::debug!(path = %path, "Creating SFTP file");
+        let mut file = self
+            .session
+            .create(path)
+            .await
+            .map_err(|e| DomainError::Sftp(format!("create_file failed: {}", e)))?;
+        file.flush()
+            .await
+            .map_err(|e| DomainError::Sftp(format!("create_file flush failed: {}", e)))?;
+        file.shutdown()
+            .await
+            .map_err(|e| DomainError::Sftp(format!("create_file close failed: {}", e)))?;
+        Ok(())
+    }
+
     async fn remove_file(&self, path: &str) -> Result<(), DomainError> {
         tracing::debug!(path = %path, "Removing SFTP file");
         self.session

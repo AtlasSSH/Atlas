@@ -90,6 +90,9 @@ pub async fn get_settings(app: AppHandle) -> Result<AppSettings, IpcError> {
     if let Ok(Some(val)) = settings_repo::get_setting(pool, "sftp_confirm_before_overwrite").await {
         settings.sftp.confirm_before_overwrite = val == "true";
     }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "sftp_external_editor_path").await {
+        settings.sftp.external_editor_path = val;
+    }
 
     if let Ok(Some(val)) = settings_repo::get_setting(pool, "appearance_theme").await {
         settings.appearance.theme = val;
@@ -141,6 +144,7 @@ pub async fn update_settings(app: AppHandle, settings: serde_json::Value) -> Res
         ("sftp_transfer_concurrency", &settings.sftp.transfer_concurrency.to_string()),
         ("sftp_confirm_before_delete", if settings.sftp.confirm_before_delete { "true" } else { "false" }),
         ("sftp_confirm_before_overwrite", if settings.sftp.confirm_before_overwrite { "true" } else { "false" }),
+        ("sftp_external_editor_path", settings.sftp.external_editor_path.as_str()),
         ("appearance_theme", settings.appearance.theme.as_str()),
         ("appearance_terminal_theme", settings.appearance.terminal_theme.as_str()),
         ("shortcuts_reconnect_key", settings.shortcuts.reconnect_key.as_str()),
@@ -159,10 +163,15 @@ pub async fn update_settings(app: AppHandle, settings: serde_json::Value) -> Res
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppSettings {
+    #[serde(default)]
     pub terminal: TerminalSettings,
+    #[serde(default)]
     pub ssh: SshSettings,
+    #[serde(default)]
     pub sftp: SftpSettings,
+    #[serde(default)]
     pub appearance: AppearanceSettings,
+    #[serde(default)]
     pub shortcuts: ShortcutsSettings,
 }
 
@@ -212,6 +221,7 @@ pub struct SftpSettings {
     pub transfer_concurrency: u32,
     pub confirm_before_delete: bool,
     pub confirm_before_overwrite: bool,
+    pub external_editor_path: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

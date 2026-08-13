@@ -18,6 +18,7 @@ import {
 import { KeyBrowser } from '@/components/settings/KeyBrowser';
 import { ProfileManagement } from '@/components/settings/ProfileManagement';
 import { ShortcutsSettings } from '@/components/settings/ShortcutsSettings';
+import { SftpSettingsPanel } from '@/components/settings/SftpSettingsPanel';
 
 export const Route = createLazyFileRoute('/settings')({
     component: SettingsPage,
@@ -74,14 +75,7 @@ function SettingsPage() {
                         </div>
                     </TabsContent>
                     <TabsContent value='sftp'>
-                        <SettingsCard
-                            title='SFTP'
-                            description='Configure file transfer defaults and SFTP browser preferences.'
-                        >
-                            <div className='text-muted-foreground text-sm'>
-                                SFTP settings will be available in Phase 6.
-                            </div>
-                        </SettingsCard>
+                        <SftpSettingsPanel />
                     </TabsContent>
                     <TabsContent value='appearance'>
                         <SettingsCard
