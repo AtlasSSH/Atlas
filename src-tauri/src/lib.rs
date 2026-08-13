@@ -45,6 +45,9 @@ pub fn run() {
                 s.transfer_manager = Mutex::new(Some(mgr));
             }
 
+            #[cfg(target_os = "macos")]
+            crate::infrastructure::platform::drag_drop::sweep_staging_dirs();
+
             tracing::info!("Klyra application starting up");
 
             #[cfg(debug_assertions)]
