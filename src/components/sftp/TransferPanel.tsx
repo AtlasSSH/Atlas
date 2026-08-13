@@ -57,7 +57,10 @@ const TransferItem = memo(function TransferItem({
     const isDone = transfer.status === 'completed';
     const isFailed =
         transfer.status === 'failed' || transfer.status === 'cancelled';
-    const name = transfer.remotePath.split('/').pop() || transfer.remotePath;
+    const name =
+        transfer.label ||
+        transfer.remotePath.split('/').pop() ||
+        transfer.remotePath;
     const Icon = transfer.direction === 'upload' ? UploadIcon : DownloadIcon;
 
     return (

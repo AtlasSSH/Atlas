@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use tauri::AppHandle;
-use tokio::sync::{Mutex, Semaphore};
+use tokio::sync::{Mutex, Semaphore, oneshot};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -15,22 +15,42 @@ use crate::events;
 use crate::infrastructure::sftp::file_provider::SftpFileProvider;
 use crate::state::SessionManager;
 
+enum TransferResult {
+    Success,
+    Error(String),
+    Cancelled,
+}
+
 struct TransferState {
     transfer: Mutex<Transfer>,
     cancel_token: CancellationToken,
     transferred: AtomicU64,
     total: AtomicU64,
     last_speed_sample: Mutex<(Instant, u64)>,
+    completion_tx: Mutex<Option<oneshot::Sender<TransferResult>>>,
 }
 
 impl TransferState {
-    fn new(transfer: Transfer) -> Self {
+    fn new(transfer: Transfer) -> (Self, oneshot::Receiver<TransferResult>) {
+        let (tx, rx) = oneshot::channel();
         Self {
             transfer: Mutex::new(transfer),
             cancel_token: CancellationToken::new(),
             transferred: AtomicU64::new(0),
             total: AtomicU64::new(0),
             last_speed_sample: Mutex::new((Instant::now(), 0)),
+            completion_tx: Mutex::new(Some(tx)),
+        }
+        .with_receiver(rx)
+    }
+
+    fn with_receiver(self, rx: oneshot::Receiver<TransferResult>) -> (Self, oneshot::Receiver<TransferResult>) {
+        (self, rx)
+    }
+
+    async fn send_completion(&self, result: TransferResult) {
+        if let Some(tx) = self.completion_tx.lock().await.take() {
+            let _ = tx.send(result);
         }
     }
 
@@ -42,24 +62,31 @@ impl TransferState {
         t.eta_secs = None;
         t.status = TransferStatus::Completed;
         t.finished_at = Some(chrono::Utc::now());
+        drop(t);
+        self.send_completion(TransferResult::Success).await;
     }
 
     async fn set_error(&self, error: String) {
         let mut t = self.transfer.lock().await;
         t.status = TransferStatus::Failed;
-        t.error = Some(error);
+        t.error = Some(error.clone());
         t.finished_at = Some(chrono::Utc::now());
+        drop(t);
+        self.send_completion(TransferResult::Error(error)).await;
     }
 
     async fn set_cancelled(&self) {
         let mut t = self.transfer.lock().await;
         t.status = TransferStatus::Cancelled;
         t.finished_at = Some(chrono::Utc::now());
+        drop(t);
+        self.send_completion(TransferResult::Cancelled).await;
     }
 }
 
 pub struct TransferManager {
     transfers: Mutex<HashMap<Uuid, Arc<TransferState>>>,
+    completion_receivers: Mutex<HashMap<Uuid, oneshot::Receiver<TransferResult>>>,
     semaphore: Arc<Semaphore>,
     app_handle: AppHandle,
     session_manager: Arc<SessionManager>,
@@ -74,6 +101,7 @@ impl TransferManager {
         let capacity = if concurrency == 0 { 4 } else { concurrency };
         Self {
             transfers: Mutex::new(HashMap::new()),
+            completion_receivers: Mutex::new(HashMap::new()),
             semaphore: Arc::new(Semaphore::new(capacity)),
             app_handle,
             session_manager,
@@ -86,6 +114,7 @@ impl TransferManager {
         direction: TransferDirection,
         local_path: String,
         remote_path: String,
+        label: Option<String>,
     ) -> Result<Uuid, DomainError> {
         let transfer_id = Uuid::new_v4();
 
@@ -103,10 +132,18 @@ impl TransferManager {
             error: None,
             started_at: chrono::Utc::now(),
             finished_at: None,
+            label,
         };
 
-        let state = Arc::new(TransferState::new(transfer));
+        let (state, completion_rx) = TransferState::new(transfer);
+        let state = Arc::new(state);
         self.transfers.lock().await.insert(transfer_id, state.clone());
+
+        // Store completion receiver for wait_for_completion
+        {
+            let mut completions = self.completion_receivers.lock().await;
+            completions.insert(transfer_id, completion_rx);
+        }
 
         let app = self.app_handle.clone();
         let sm = self.session_manager.clone();
@@ -145,6 +182,28 @@ impl TransferManager {
         Ok(())
     }
 
+    pub async fn wait_for_completion(&self, transfer_id: Uuid) -> Result<(), DomainError> {
+        let rx = {
+            let mut completions = self.completion_receivers.lock().await;
+            completions
+                .remove(&transfer_id)
+                .ok_or_else(|| DomainError::TransferFailed("Transfer not found".into()))?
+        };
+        match rx.await {
+            Ok(TransferResult::Success) => Ok(()),
+            Ok(TransferResult::Error(msg)) => Err(DomainError::TransferFailed(msg)),
+            Ok(TransferResult::Cancelled) => Err(DomainError::TransferCancelled),
+            Err(_) => Err(DomainError::TransferFailed("Transfer dropped".into())),
+        }
+    }
+
+    pub async fn get_transfer(&self, transfer_id: Uuid) -> Option<Transfer> {
+        let transfers = self.transfers.lock().await;
+        let state = transfers.get(&transfer_id)?;
+        let t = state.transfer.lock().await;
+        Some(t.clone())
+    }
+
     pub async fn retry_transfer(&self, transfer_id: Uuid) -> Result<(), DomainError> {
         let (session_id, direction, local_path, remote_path) = {
             let mut transfers = self.transfers.lock().await;
@@ -163,7 +222,7 @@ impl TransferManager {
             info
         };
 
-        self.start_transfer(session_id, direction, local_path, remote_path).await?;
+        self.start_transfer(session_id, direction, local_path, remote_path, None).await?;
         Ok(())
     }
 

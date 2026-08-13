@@ -31,6 +31,7 @@ const DEFAULT_SETTINGS: AppSettings = {
         transferConcurrency: 4,
         confirmBeforeDelete: true,
         confirmBeforeOverwrite: true,
+        externalEditorPath: '',
     },
     appearance: {
         theme: 'system',
@@ -50,7 +51,7 @@ interface SettingsStore {
     updateSettings: (partial: Partial<AppSettings>) => Promise<void>;
 }
 
-export const useSettingsStore = create<SettingsStore>((set) => ({
+export const useSettingsStore = create<SettingsStore>((set, get) => ({
     settings: DEFAULT_SETTINGS,
     loaded: false,
 
@@ -65,15 +66,14 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
     },
 
     updateSettings: async (partial) => {
-        set((state) => ({
-            settings: { ...state.settings, ...partial },
-        }));
+        const merged = { ...get().settings, ...partial };
+        set({ settings: merged });
         try {
             const { updateSettings: update } = await import('@/lib/ipc');
-            const updated = await update(partial);
+            const updated = await update(merged);
             set({ settings: updated });
-        } catch {
-            // Settings update failed — keep optimistic state
+        } catch (e) {
+            console.error('Failed to persist settings:', e);
         }
     },
 }));

@@ -117,6 +117,7 @@ export interface TransferMeta {
     etaSecs: number | null;
     status: TransferStatus;
     error: string | null;
+    label: string | null;
 }
 
 export interface KeyMetadata {

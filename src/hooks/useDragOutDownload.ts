@@ -61,6 +61,7 @@ export function useDragOutDownload({
                     etaSecs: null,
                     status: 'running',
                     error: null,
+                    label: null,
                 });
             });
 

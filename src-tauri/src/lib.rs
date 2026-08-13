@@ -79,6 +79,7 @@ pub fn run() {
             commands::sftp::list_sftp_directory,
             commands::sftp::stat_remote_file,
             commands::sftp::create_remote_directory,
+            commands::sftp::create_remote_file,
             commands::sftp::delete_remote_file,
             commands::sftp::delete_remote_directory,
             commands::sftp::delete_remote_paths,
@@ -86,6 +87,9 @@ pub fn run() {
             commands::sftp::upload_file,
             commands::sftp::download_file,
             commands::sftp::start_sftp_drag,
+            // Edit
+            commands::edit::edit_remote_file,
+            commands::edit::stop_edit_file,
             // Files
             commands::files::pick_local_file,
             commands::files::pick_local_folder,

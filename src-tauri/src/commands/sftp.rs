@@ -143,6 +143,18 @@ pub async fn create_remote_directory(
 }
 
 #[tauri::command]
+pub async fn create_remote_file(
+    app: AppHandle,
+    session_id: String,
+    path: String,
+) -> Result<(), IpcError> {
+    validate_remote_path(&path)?;
+    let sm = get_session_manager(&app)?;
+    let provider = ensure_provider(&sm, &session_id).await?;
+    provider.create_file(&path).await.map_err(domain_to_ipc)
+}
+
+#[tauri::command]
 pub async fn delete_remote_file(
     app: AppHandle,
     session_id: String,
@@ -253,7 +265,7 @@ pub async fn upload_file(
 
     let tm = get_transfer_manager(&app)?;
     let transfer_id = tm
-        .start_transfer(sid, TransferDirection::Upload, local_path, remote_path)
+        .start_transfer(sid, TransferDirection::Upload, local_path, remote_path, None)
         .await
         .map_err(|e| IpcError::new("TRANSFER_FAILED", e.to_string()))?;
 
@@ -280,7 +292,7 @@ pub async fn download_file(
 
     let tm = get_transfer_manager(&app)?;
     let transfer_id = tm
-        .start_transfer(sid, TransferDirection::Download, remote_path, local_path)
+        .start_transfer(sid, TransferDirection::Download, remote_path, local_path, None)
         .await
         .map_err(|e| IpcError::new("TRANSFER_FAILED", e.to_string()))?;
 

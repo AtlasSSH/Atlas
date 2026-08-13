@@ -13,6 +13,10 @@ pub const TRANSFER_PROGRESS: &str = "transfer:progress";
 pub const TRANSFER_COMPLETE: &str = "transfer:complete";
 pub const TRANSFER_ERROR: &str = "transfer:error";
 pub const RECONNECT_ATTEMPT: &str = "connection:reconnect-attempt";
+pub const EDIT_UPLOADED: &str = "edit:uploaded";
+pub const EDIT_ERROR: &str = "edit:error";
+pub const EDIT_STOPPED: &str = "edit:stopped";
+pub const EDIT_TRANSFER_STARTED: &str = "edit:transfer_started";
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -245,4 +249,104 @@ pub fn emit_reconnect_attempt(
         delay_ms,
     };
     let _ = app.emit(RECONNECT_ATTEMPT, payload);
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditUploadedPayload {
+    pub edit_id: String,
+    pub session_id: String,
+    pub remote_path: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditErrorPayload {
+    pub edit_id: String,
+    pub session_id: String,
+    pub remote_path: String,
+    pub error: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditStoppedPayload {
+    pub edit_id: String,
+    pub session_id: String,
+    pub remote_path: String,
+}
+
+pub fn emit_edit_uploaded(
+    app: &AppHandle,
+    edit_id: Uuid,
+    session_id: Uuid,
+    remote_path: &str,
+) {
+    let payload = EditUploadedPayload {
+        edit_id: edit_id.to_string(),
+        session_id: session_id.to_string(),
+        remote_path: remote_path.to_string(),
+    };
+    let _ = app.emit(EDIT_UPLOADED, payload);
+}
+
+pub fn emit_edit_error(
+    app: &AppHandle,
+    edit_id: Uuid,
+    session_id: Uuid,
+    remote_path: &str,
+    error: &str,
+) {
+    let payload = EditErrorPayload {
+        edit_id: edit_id.to_string(),
+        session_id: session_id.to_string(),
+        remote_path: remote_path.to_string(),
+        error: error.to_string(),
+    };
+    let _ = app.emit(EDIT_ERROR, payload);
+}
+
+pub fn emit_edit_stopped(
+    app: &AppHandle,
+    edit_id: Uuid,
+    session_id: Uuid,
+    remote_path: &str,
+) {
+    let payload = EditStoppedPayload {
+        edit_id: edit_id.to_string(),
+        session_id: session_id.to_string(),
+        remote_path: remote_path.to_string(),
+    };
+    let _ = app.emit(EDIT_STOPPED, payload);
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditTransferStartedPayload {
+    pub edit_id: String,
+    pub session_id: String,
+    pub transfer_id: String,
+    pub direction: String,
+    pub remote_path: String,
+    pub label: String,
+}
+
+pub fn emit_edit_transfer_started(
+    app: &AppHandle,
+    edit_id: Uuid,
+    session_id: Uuid,
+    transfer_id: Uuid,
+    direction: &str,
+    remote_path: &str,
+    label: &str,
+) {
+    let payload = EditTransferStartedPayload {
+        edit_id: edit_id.to_string(),
+        session_id: session_id.to_string(),
+        transfer_id: transfer_id.to_string(),
+        direction: direction.to_string(),
+        remote_path: remote_path.to_string(),
+        label: label.to_string(),
+    };
+    let _ = app.emit(EDIT_TRANSFER_STARTED, payload);
 }
