@@ -61,7 +61,6 @@ import {
 } from '@/lib/ipc';
 import { useConnectionStore } from '@/stores/connectionStore';
 import { useTabStore } from '@/stores/tabStore';
-import { useSidebarStore } from '@/stores/sidebarStore';
 import { useExpandedFolders } from '@/hooks/useExpandedFolders';
 import { useTreeKeyboardNav } from '@/hooks/useTreeKeyboardNav';
 import {
@@ -164,7 +163,9 @@ export function ProfilesPanel() {
                     sessionId,
                     contentType: 'terminal',
                 });
-                useSidebarStore.getState().setActiveTab('sftp');
+                window.dispatchEvent(
+                    new CustomEvent('sidebar-switch-tab', { detail: 'sftp' }),
+                );
             } catch (e) {
                 setError(extractErrorMessage(e));
             }
@@ -218,7 +219,9 @@ export function ProfilesPanel() {
                     });
                 }
 
-                useSidebarStore.getState().setActiveTab('sftp');
+                window.dispatchEvent(
+                    new CustomEvent('sidebar-switch-tab', { detail: 'sftp' }),
+                );
             } catch (e) {
                 setError(extractErrorMessage(e));
             }
@@ -736,7 +739,11 @@ export function ProfilesPanel() {
                                 sessionId,
                                 contentType: 'terminal',
                             });
-                            useSidebarStore.getState().setActiveTab('sftp');
+                            window.dispatchEvent(
+                                new CustomEvent('sidebar-switch-tab', {
+                                    detail: 'sftp',
+                                }),
+                            );
                             setConnectAsProfile(null);
                         }}
                     />
