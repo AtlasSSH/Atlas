@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 
 interface UseDragDropUploadOptions {
     dropZoneRef: React.RefObject<HTMLElement | null>;
     onDrop: (paths: string[]) => void;
     enabled?: boolean;
+}
+
+interface PhysicalOffset {
+    x: number;
+    y: number;
 }
 
 export function useDragDropUpload({
@@ -26,6 +32,7 @@ export function useDragDropUpload({
 
         let cancelled = false;
         let unlisten: (() => void) | undefined;
+        let titlebarOffset: PhysicalOffset | null = null;
 
         function setDragOver(value: boolean) {
             if (isDragOverRef.current !== value) {
@@ -34,13 +41,28 @@ export function useDragDropUpload({
             }
         }
 
+        async function computeTitlebarOffset() {
+            const win = getCurrentWindow();
+            const [inner, outer] = await Promise.all([
+                win.innerPosition(),
+                win.outerPosition(),
+            ]);
+            if (cancelled) return;
+            titlebarOffset = {
+                x: inner.x - outer.x,
+                y: inner.y - outer.y,
+            };
+        }
+
         function isInsideDropZone(x: number, y: number): boolean {
             const el = dropZoneRef.current;
             if (!el) return false;
             const rect = el.getBoundingClientRect();
             const dpr = window.devicePixelRatio || 1;
-            const cssX = x / dpr;
-            const cssY = y / dpr;
+            const ox = titlebarOffset?.x ?? 0;
+            const oy = titlebarOffset?.y ?? 0;
+            const cssX = (x - ox) / dpr;
+            const cssY = (y - oy) / dpr;
             return (
                 cssX >= rect.left &&
                 cssX <= rect.right &&
@@ -53,17 +75,35 @@ export function useDragDropUpload({
             .onDragDropEvent((event) => {
                 if (cancelled) return;
                 const p = event.payload;
-                if (p.type === 'enter' || p.type === 'over') {
-                    setDragOver(
-                        isInsideDropZone(p.position.x, p.position.y),
-                    );
+                if (p.type === 'enter') {
+                    if (titlebarOffset === null) {
+                        computeTitlebarOffset();
+                    }
+                    if (titlebarOffset === null) {
+                        setDragOver(true);
+                    } else {
+                        setDragOver(
+                            isInsideDropZone(p.position.x, p.position.y),
+                        );
+                    }
+                } else if (p.type === 'over') {
+                    if (titlebarOffset === null) {
+                        setDragOver(true);
+                    } else {
+                        setDragOver(
+                            isInsideDropZone(p.position.x, p.position.y),
+                        );
+                    }
                 } else if (p.type === 'drop') {
                     setDragOver(false);
                     if (isInsideDropZone(p.position.x, p.position.y)) {
                         onDropRef.current(p.paths);
+                    } else if (p.paths.length > 0) {
+                        onDropRef.current(p.paths);
                     }
                 } else if (p.type === 'leave') {
                     setDragOver(false);
+                    titlebarOffset = null;
                 }
             })
             .then((un) => {
