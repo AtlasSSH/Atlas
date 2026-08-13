@@ -444,36 +444,50 @@ pub async fn start_sftp_drag(
             }
         }
 
-        let promise_mode = std::env::var_os("KLYRA_DRAG_PROMISES").is_some();
+        let promise_mode = std::env::var_os("KLYRA_DRAG_PROMISES")
+            .map(|v| v != "0")
+            .unwrap_or(true);
 
         if promise_mode {
-            let mut drag_files: Vec<crate::infrastructure::platform::DragFileInfo> =
-                Vec::new();
-            for group in groups {
-                drag_files.extend(group.files);
+            let prefetch = crate::infrastructure::platform::drag_drop::create_prefetch(
+                &groups, &sftp, &app, sid,
+            )
+            .map_err(|e| IpcError::new("DRAG_FAILED", e))?;
+
+            let (tx, rx) = mpsc::channel();
+            let prefetch_for_drag = prefetch.clone();
+
+            let webview_result = window.with_webview(move |webview| {
+                let ns_window_ptr = webview.ns_window();
+                let result = crate::infrastructure::platform::drag_drop::run_promises_drag_on_main_thread(
+                    ns_window_ptr,
+                    groups,
+                    prefetch_for_drag,
+                    app.clone(),
+                    sid,
+                );
+                let _ = tx.send(result);
+            });
+
+            if let Err(e) = webview_result {
+                prefetch.cancel.cancel();
+                let _ = std::fs::remove_dir_all(&prefetch.temp_dir);
+                return Err(IpcError::new("DRAG_FAILED", e.to_string()));
             }
 
-            let runtime = tokio::runtime::Handle::current();
-            let (tx, rx) = mpsc::channel();
-
-            window
-                .with_webview(move |webview| {
-                    let ns_window_ptr = webview.ns_window();
-                    let result = crate::infrastructure::platform::drag_drop::run_promises_drag_on_main_thread(
-                        ns_window_ptr,
-                        drag_files,
-                        sftp,
-                        runtime,
-                        app.clone(),
-                        sid,
-                    );
-                    let _ = tx.send(result);
-                })
-                .map_err(|e| IpcError::new("DRAG_FAILED", e.to_string()))?;
-
-            rx.recv()
-                .map_err(|e| IpcError::new("DRAG_FAILED", e.to_string()))?
-                .map_err(|e| IpcError::new("DRAG_FAILED", e))?;
+            match rx.recv() {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => {
+                    prefetch.cancel.cancel();
+                    let _ = std::fs::remove_dir_all(&prefetch.temp_dir);
+                    return Err(IpcError::new("DRAG_FAILED", e));
+                }
+                Err(e) => {
+                    prefetch.cancel.cancel();
+                    let _ = std::fs::remove_dir_all(&prefetch.temp_dir);
+                    return Err(IpcError::new("DRAG_FAILED", e.to_string()));
+                }
+            }
         } else {
             let outcome = download_files_to_temp(&groups, &sftp, &app, sid)
                 .await

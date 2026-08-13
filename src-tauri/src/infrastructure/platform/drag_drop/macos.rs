@@ -1,7 +1,7 @@
 #![allow(non_snake_case)]
 
 use std::ffi::c_void;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -19,13 +19,10 @@ use objc2_foundation::{
     NSProcessInfo, NSRect, NSSize, NSString, NSURL,
 };
 use objc2_uniform_type_identifiers::UTType;
-use russh_sftp::client::SftpSession;
 use tauri::AppHandle;
-use tokio::io::AsyncReadExt;
-use tokio::runtime::Handle;
 use uuid::Uuid;
 
-use crate::infrastructure::platform::DragFileInfo;
+use super::{sanitize_relative, DragDownloadItem, DragPrefetch};
 
 enum DragState {
     FileDrag {
@@ -38,7 +35,7 @@ enum DragState {
         delegates_ptr: usize,
         providers_ptr: usize,
         pending_writes: Arc<AtomicUsize>,
-        transfer_ids: Vec<Option<Uuid>>,
+        prefetch: Arc<DragPrefetch>,
         session_id: Uuid,
         app_handle: AppHandle,
         ended: bool,
@@ -50,9 +47,8 @@ static DRAG_STATE: Mutex<Option<DragState>> = Mutex::new(None);
 struct DragDelegateIvars;
 
 struct PromiseDelegateIvars {
-    file: DragFileInfo,
-    sftp: Arc<SftpSession>,
-    runtime: Handle,
+    item: DragDownloadItem,
+    prefetch: Arc<DragPrefetch>,
     app_handle: AppHandle,
     session_id: Uuid,
     pending_writes: Arc<AtomicUsize>,
@@ -139,9 +135,11 @@ fn maybe_release_state() {
             DragState::PromiseDrag {
                 delegates_ptr,
                 providers_ptr,
+                prefetch,
                 app_handle,
                 ..
             } => {
+                let temp_dir = prefetch.temp_dir.clone();
                 let _ = app_handle.run_on_main_thread(move || unsafe {
                     let delegates = delegates_ptr as *mut Vec<Retained<PromiseDragDelegate>>;
                     if !delegates.is_null() {
@@ -151,6 +149,7 @@ fn maybe_release_state() {
                     if !providers.is_null() {
                         drop(Box::from_raw(providers));
                     }
+                    let _ = std::fs::remove_dir_all(&temp_dir);
                 });
             }
         }
@@ -335,69 +334,73 @@ pub fn run_drag_on_main_thread(
     Ok(())
 }
 
-fn download_file_to_path(
-    sftp: &Arc<SftpSession>,
-    runtime: &Handle,
-    file: &DragFileInfo,
-    dest_path: &str,
-    app_handle: &AppHandle,
-    session_id: Uuid,
-) -> Result<(), String> {
-    tracing::info!(
-        remote = %file.remote_path,
-        dest = %dest_path,
-        "Streaming promised file to destination"
-    );
-
-    let sftp_clone = sftp.clone();
-    let path_clone = file.remote_path.clone();
-    let f = runtime
-        .block_on(async move { sftp_clone.open(&path_clone).await })
-        .map_err(|e| format!("Failed to open SFTP file: {}", e))?;
-
-    let mut file_handle = f;
-    let mut out = std::fs::File::create(dest_path)
-        .map_err(|e| format!("Failed to create local file: {}", e))?;
-
-    let mut transferred: u64 = 0;
-    let mut buf = vec![0u8; 64 * 1024];
-
+fn wait_for_staging(prefetch: &DragPrefetch, remote_path: &str) -> Result<PathBuf, String> {
+    let state = prefetch
+        .files
+        .get(remote_path)
+        .cloned()
+        .ok_or_else(|| format!("No staged file for {remote_path}"))?;
     loop {
-        let n = {
-            let file_handle_ref = &mut file_handle;
-            let buf_ref = &mut buf;
-            runtime
-                .block_on(async move { file_handle_ref.read(buf_ref).await })
-                .map_err(|e| format!("SFTP read error: {}", e))?
-        };
-
-        if n == 0 {
-            break;
+        if prefetch.cancel.is_cancelled() {
+            return Err("Drag cancelled".to_string());
         }
-
-        std::io::Write::write_all(&mut out, &buf[..n])
-            .map_err(|e| format!("Local write error: {}", e))?;
-
-        transferred += n as u64;
-
-        if let Some(tid) = file.transfer_id {
-            crate::events::emit_transfer_progress(
-                app_handle,
-                tid,
-                session_id,
-                transferred,
-                if file.size > 0 { Some(file.size) } else { None },
-                None,
-                None,
-            );
+        {
+            let guard = match state.lock() {
+                Ok(g) => g,
+                Err(p) => p.into_inner(),
+            };
+            if guard.done {
+                return Ok(guard.staging_path.clone());
+            }
+            if let Some(e) = &guard.failed {
+                return Err(e.clone());
+            }
         }
+        std::thread::sleep(std::time::Duration::from_millis(50));
     }
+}
 
-    if let Some(tid) = file.transfer_id {
-        crate::events::emit_transfer_complete(app_handle, tid, session_id);
+fn materialize(staging: &Path, dest: &Path) -> Result<(), String> {
+    if std::fs::hard_link(staging, dest).is_ok() {
+        return Ok(());
     }
+    std::fs::copy(staging, dest)
+        .map(|_| ())
+        .map_err(|e| format!("Failed to write {}: {e}", dest.display()))
+}
 
-    Ok(())
+fn serve_promise(ivars: &PromiseDelegateIvars, dest_path: &str) -> Result<(), String> {
+    let item = &ivars.item;
+    if item.is_dir {
+        let dest_root = Path::new(dest_path);
+        std::fs::create_dir_all(dest_root)
+            .map_err(|e| format!("Failed to create folder: {e}"))?;
+        let prefix = format!("{}/", item.display_name);
+        for child in &item.files {
+            let staging = wait_for_staging(&ivars.prefetch, &child.remote_path)?;
+            let rel = child
+                .display_name
+                .strip_prefix(&prefix)
+                .unwrap_or(&child.display_name);
+            let rel = sanitize_relative(rel)
+                .ok_or_else(|| format!("Invalid file name: {}", child.display_name))?;
+            let target = dest_root.join(rel);
+            if let Some(parent) = target.parent() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("Failed to create folder: {e}"))?;
+            }
+            materialize(&staging, &target)?;
+        }
+        Ok(())
+    } else {
+        let remote = &item
+            .files
+            .first()
+            .ok_or_else(|| "Nothing to drag".to_string())?
+            .remote_path;
+        let staging = wait_for_staging(&ivars.prefetch, remote)?;
+        materialize(&staging, Path::new(dest_path))
+    }
 }
 
 define_class!(
@@ -415,7 +418,7 @@ define_class!(
             _provider: &NSFilePromiseProvider,
             _file_type: &NSString,
         ) -> Retained<NSString> {
-            let name = self.ivars().file.display_name.clone();
+            let name = self.ivars().item.display_name.clone();
             NSString::from_str(&name)
         }
 
@@ -436,18 +439,11 @@ define_class!(
 
             tracing::info!(
                 url = %url_path,
-                remote = %ivars.file.remote_path,
+                item = %ivars.item.display_name,
                 "writePromiseToURL called"
             );
 
-            let result = download_file_to_path(
-                &ivars.sftp,
-                &ivars.runtime,
-                &ivars.file,
-                &url_path,
-                &ivars.app_handle,
-                ivars.session_id,
-            );
+            let result = serve_promise(ivars, &url_path);
 
             match result {
                 Ok(()) => {
@@ -456,7 +452,7 @@ define_class!(
                 }
                 Err(e) => {
                     tracing::error!(url = %url_path, error = %e, "Promise write failed");
-                    if let Some(tid) = ivars.file.transfer_id {
+                    if let Some(tid) = ivars.item.transfer_id {
                         crate::events::emit_transfer_error(
                             &ivars.app_handle,
                             tid,
@@ -530,7 +526,7 @@ define_class!(
                 };
                 if let Some(DragState::PromiseDrag {
                     ended,
-                    transfer_ids,
+                    prefetch,
                     session_id,
                     app_handle,
                     ..
@@ -538,14 +534,13 @@ define_class!(
                 {
                     *ended = true;
                     if operation == NSDragOperation::None {
-                        for transfer_id in transfer_ids.iter().flatten() {
-                            crate::events::emit_transfer_error(
-                                app_handle,
-                                *transfer_id,
-                                *session_id,
-                                "Drag cancelled or destination rejected the drop",
-                            );
-                        }
+                        prefetch.cancel.cancel();
+                        let _ = std::fs::remove_dir_all(&prefetch.temp_dir);
+                        prefetch.fail_unfinished_groups(
+                            app_handle,
+                            *session_id,
+                            "Drag cancelled or destination rejected the drop",
+                        );
                     }
                 }
             }
@@ -557,13 +552,12 @@ define_class!(
 
 pub fn run_promises_drag_on_main_thread(
     ns_window_ptr: *mut c_void,
-    files: Vec<DragFileInfo>,
-    sftp: Arc<SftpSession>,
-    runtime: Handle,
+    items: Vec<DragDownloadItem>,
+    prefetch: Arc<DragPrefetch>,
     app_handle: AppHandle,
     session_id: Uuid,
 ) -> Result<(), String> {
-    if files.is_empty() {
+    if items.is_empty() {
         return Err("No files to drag".to_string());
     }
 
@@ -584,7 +578,7 @@ pub fn run_promises_drag_on_main_thread(
         }
     }
 
-    let file_count = files.len();
+    let file_count = items.len();
     tracing::info!(file_count, "Starting macOS promise drag-out");
 
     let mtm = MainThreadMarker::new()
@@ -596,20 +590,21 @@ pub fn run_promises_drag_on_main_thread(
     let mut providers: Vec<Retained<NSFilePromiseProvider>> = Vec::with_capacity(file_count);
     let mut dragging_items: Vec<Retained<NSDraggingItem>> = Vec::with_capacity(file_count);
 
-    for file in &files {
-        let ivars = PromiseDelegateIvars {
-            file: file.clone(),
-            sftp: sftp.clone(),
-            runtime: runtime.clone(),
+    for item in items {
+        let delegate = PromiseDragDelegate::alloc(mtm).set_ivars(PromiseDelegateIvars {
+            item,
+            prefetch: prefetch.clone(),
             app_handle: app_handle.clone(),
             session_id,
             pending_writes: pending_writes.clone(),
-        };
-
-        let delegate = PromiseDragDelegate::alloc(mtm).set_ivars(ivars);
+        });
         let delegate: Retained<PromiseDragDelegate> = unsafe { msg_send![super(delegate), init] };
 
-        let uti = uti_for_file(&file.display_name);
+        let uti = if delegate.ivars().item.is_dir {
+            NSString::from_str("public.folder")
+        } else {
+            uti_for_file(&delegate.ivars().item.display_name)
+        };
         let provider = NSFilePromiseProvider::initWithFileType_delegate(
             NSFilePromiseProvider::alloc(),
             &uti,
@@ -698,8 +693,6 @@ pub fn run_promises_drag_on_main_thread(
         }
     }
 
-    let transfer_ids: Vec<Option<Uuid>> = files.iter().map(|f| f.transfer_id).collect();
-
     let delegates_ptr = Box::into_raw(Box::new(delegates)) as usize;
     let providers_ptr = Box::into_raw(Box::new(providers)) as usize;
 
@@ -713,7 +706,7 @@ pub fn run_promises_drag_on_main_thread(
             providers_ptr,
             pending_writes,
             ended: false,
-            transfer_ids,
+            prefetch,
             session_id,
             app_handle,
         });
