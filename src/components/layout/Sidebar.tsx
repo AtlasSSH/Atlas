@@ -1,13 +1,31 @@
+import { useCallback, useEffect, useState } from 'react';
 import { ServerIcon, FolderTreeIcon } from 'lucide-react';
 import { SftpPanel } from '@/components/sftp/SftpPanel';
 import { ProfilesPanel } from '@/components/connections/ProfilesPanel';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export function Sidebar() {
+    const [activeTab, setActiveTab] = useState<'profiles' | 'sftp'>('profiles');
+
+    useEffect(() => {
+        const handler = (e: Event) => {
+            const detail = (e as CustomEvent).detail;
+            if (detail === 'profiles' || detail === 'sftp')
+                setActiveTab(detail);
+        };
+        window.addEventListener('sidebar-switch-tab', handler);
+        return () => window.removeEventListener('sidebar-switch-tab', handler);
+    }, []);
+
+    const handleValueChange = useCallback((v: string) => {
+        setActiveTab(v as 'profiles' | 'sftp');
+    }, []);
+
     return (
         <div className='bg-sidebar text-sidebar-foreground border-sidebar-border flex h-full flex-col border-r-2'>
             <Tabs
-                defaultValue='profiles'
+                value={activeTab}
+                onValueChange={handleValueChange}
                 className='flex flex-1 flex-col overflow-hidden'
             >
                 <div className='px-2 pt-2'>
