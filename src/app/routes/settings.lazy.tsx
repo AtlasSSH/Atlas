@@ -40,7 +40,7 @@ function SettingsPage() {
                 <h1 className='text-lg font-semibold'>Settings</h1>
             </div>
             <div className='flex-1 overflow-auto p-4'>
-                <Tabs defaultValue='terminal' className='w-full'>
+                <Tabs defaultValue='profiles' className='w-full'>
                     <TabsList>
                         <TabsTrigger value='terminal'>Terminal</TabsTrigger>
                         <TabsTrigger value='ssh'>SSH</TabsTrigger>
