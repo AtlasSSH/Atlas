@@ -71,6 +71,43 @@ jobs:
             - name: Install frontend dependencies
               run: bun install --frozen-lockfile
 
+            - name: Set version from tag
+              shell: pwsh
+              run: |
+                  $VERSION = "${{ github.ref_name }}" -replace '^v', ''
+                  Write-Host "Setting version to $VERSION"
+                  # Update tauri.conf.json
+                  $tauriConf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+                  $tauriConf.version = $VERSION
+                  $tauriConf | ConvertTo-Json -Depth 10 | Set-Content src-tauri/tauri.conf.json
+                  # Update Cargo.toml
+                  $cargoToml = Get-Content src-tauri/Cargo.toml -Raw
+                  $cargoToml = $cargoToml -replace '(?m)^version = "[^"]*"', "version = "$VERSION""
+                  Set-Content src-tauri/Cargo.toml $cargoToml
+                  # Update package.json
+                  $pkgJson = Get-Content package.json -Raw | ConvertFrom-Json
+                  $pkgJson.version = $VERSION
+                  $pkgJson | ConvertTo-Json -Depth 10 | Set-Content package.json
+                  Write-Host "Version set to $VERSION in all config files"
+
+            - name: Verify signing env vars
+              shell: pwsh
+              env:
+                  TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+                  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+              run: |
+                  $keyLen = "$env:TAURI_SIGNING_PRIVATE_KEY".Length
+                  $passLen = "$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD".Length
+                  Write-Host "TAURI_SIGNING_PRIVATE_KEY length: $keyLen"
+                  Write-Host "TAURI_SIGNING_PRIVATE_KEY_PASSWORD length: $passLen"
+                  if ($keyLen -eq 0) {
+                    throw "TAURI_SIGNING_PRIVATE_KEY is not set or empty — cannot sign updates"
+                  }
+                  if ($passLen -eq 0) {
+                    throw "TAURI_SIGNING_PRIVATE_KEY_PASSWORD is not set or empty — cannot sign updates"
+                  }
+                  Write-Host "Signing env vars verified OK"
+
             - name: Build signed release
               env:
                   TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -113,12 +150,17 @@ jobs:
               shell: pwsh
               run: |
                   $nsisDir = "src-tauri/target/release/bundle/nsis"
+                  Write-Host "All files in $nsisDir :"
+                  Get-ChildItem $nsisDir -Recurse | ForEach-Object { Write-Host "  $($_.Name)" }
                   $exe = Get-ChildItem "$nsisDir/*.exe" | Select-Object -First 1
                   $sig = Get-ChildItem "$nsisDir/*.sig" | Select-Object -First 1
                   if (-not $exe) { throw "No .exe found in $nsisDir" }
+                  if (-not $sig) { throw "No .sig file found in $nsisDir — build did not sign the installer. Check TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD secrets." }
                   Copy-Item $exe.FullName "Klyra_${{ github.ref_name }}_x64-setup.exe"
-                  if ($sig) { Copy-Item $sig.FullName "Klyra_${{ github.ref_name }}_x64-setup.exe.sig" }
-                  Write-Host "installer=Klyra_${{ github.ref_name }}_x64-setup.exe" >> $env:GITHUB_OUTPUT
+                  Copy-Item $sig.FullName "Klyra_${{ github.ref_name }}_x64-setup.exe.sig"
+                  Write-Host "Copied: Klyra_${{ github.ref_name }}_x64-setup.exe"
+                  Write-Host "Copied: Klyra_${{ github.ref_name }}_x64-setup.exe.sig"
+                  Add-Content -Path $env:GITHUB_OUTPUT -Value "installer=Klyra_${{ github.ref_name }}_x64-setup.exe"
 
             - name: Upload artifacts
               uses: actions/upload-artifact@v4
@@ -188,6 +230,37 @@ jobs:
             - name: Install frontend dependencies
               run: bun install --frozen-lockfile
 
+            - name: Set version from tag
+              run: |
+                  VERSION="${GITHUB_REF_NAME#v}"
+                  echo "Setting version to $VERSION"
+                  # Update tauri.conf.json
+                  jq --arg v "$VERSION" '.version = $v' src-tauri/tauri.conf.json > tmp.json && mv tmp.json src-tauri/tauri.conf.json
+                  # Update Cargo.toml
+                  sed -i.bak "s/^version = \"[^\"]*\"/version = \"$VERSION\"/" src-tauri/Cargo.toml && rm -f src-tauri/Cargo.toml.bak
+                  # Update package.json
+                  jq --arg v "$VERSION" '.version = $v' package.json > tmp.json && mv tmp.json package.json
+                  echo "Version set to $VERSION in all config files"
+
+            - name: Verify signing env vars
+              env:
+                  TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+                  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+              run: |
+                  KEY_LEN=${#TAURI_SIGNING_PRIVATE_KEY}
+                  PASS_LEN=${#TAURI_SIGNING_PRIVATE_KEY_PASSWORD}
+                  echo "TAURI_SIGNING_PRIVATE_KEY length: $KEY_LEN"
+                  echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD length: $PASS_LEN"
+                  if [ "$KEY_LEN" -eq 0 ]; then
+                    echo "::error::TAURI_SIGNING_PRIVATE_KEY is not set or empty — cannot sign updates"
+                    exit 1
+                  fi
+                  if [ "$PASS_LEN" -eq 0 ]; then
+                    echo "::error::TAURI_SIGNING_PRIVATE_KEY_PASSWORD is not set or empty — cannot sign updates"
+                    exit 1
+                  fi
+                  echo "Signing env vars verified OK"
+
             - name: Build signed release
               env:
                   TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -224,11 +297,16 @@ jobs:
               run: |
                   ARCH=$(echo "${{ matrix.target }}" | cut -d'-' -f1)
                   DMG_DIR="src-tauri/target/${{ matrix.target }}/release/bundle/dmg"
+                  echo "All files in $DMG_DIR :"
+                  find "$DMG_DIR" -type f | while read f; do echo "  $(basename "$f")"; done
                   DMG=$(find "$DMG_DIR" -name "*.dmg" | head -1)
                   SIG=$(find "$DMG_DIR" -name "*.sig" | head -1)
                   if [ -z "$DMG" ]; then echo "No .dmg found in $DMG_DIR"; exit 1; fi
+                  if [ -z "$SIG" ]; then echo "No .sig file found in $DMG_DIR — build did not sign the installer. Check TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD secrets."; exit 1; fi
                   cp "$DMG" "Klyra_${{ github.ref_name }}_${ARCH}.dmg"
-                  if [ -n "$SIG" ]; then cp "$SIG" "Klyra_${{ github.ref_name }}_${ARCH}.dmg.sig"; fi
+                  cp "$SIG" "Klyra_${{ github.ref_name }}_${ARCH}.dmg.sig"
+                  echo "Copied: Klyra_${{ github.ref_name }}_${ARCH}.dmg"
+                  echo "Copied: Klyra_${{ github.ref_name }}_${ARCH}.dmg.sig"
                   echo "arch=$ARCH" >> "$GITHUB_OUTPUT"
 
             - name: Upload artifacts
@@ -262,10 +340,20 @@ jobs:
             - name: Prepare release files
               run: |
                   mkdir -p release-files
+                  echo "All downloaded artifacts:"
+                  find artifacts -type f | sort
                   find artifacts \( -name "*.exe" -o -name "*.exe.sig" -o -name "*.dmg" -o -name "*.dmg.sig" \) | while read f; do
                     cp "$f" release-files/
                   done
+                  echo "Release files:"
                   ls -la release-files/
+                  # Verify .sig files are present
+                  SIG_COUNT=$(find release-files -name "*.sig" | wc -l)
+                  if [ "$SIG_COUNT" -eq 0 ]; then
+                    echo "::error::No .sig files found in release-files — signatures were not generated or lost in artifact transfer"
+                    exit 1
+                  fi
+                  echo "Found $SIG_COUNT signature files"
 
             - name: Upload installers to R2
               env:
@@ -273,11 +361,14 @@ jobs:
                   CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
               run: |
                   cd release-files
+                  UPLOADED=0
                   for f in *.exe *.dmg *.sig; do
                     [ -f "$f" ] || continue
-                    echo "Uploading $f to R2..."
-                    wrangler r2 object put "${{ env.R2_BUCKET }}/$f" --file="$f" --remote
+                    echo "Uploading releases/$f to R2..."
+                    wrangler r2 object put "${{ env.R2_BUCKET }}/releases/$f" --file="$f" --remote
+                    UPLOADED=$((UPLOADED + 1))
                   done
+                  echo "Uploaded $UPLOADED files to R2 releases/ prefix"
 
             - name: Generate and upload latest.json
               env:
@@ -289,34 +380,52 @@ jobs:
                   BASE="${{ env.RELEASES_BASE_URL }}"
 
                   # Read signature files
-                  WIN_SIG=$(cat release-files/Klyra_${GITHUB_REF_NAME}_x64-setup.exe.sig 2>/dev/null || echo "")
-                  MAC_ARM_SIG=$(cat release-files/Klyra_${GITHUB_REF_NAME}_aarch64.dmg.sig 2>/dev/null || echo "")
+                  WIN_SIG=$(cat "release-files/Klyra_${GITHUB_REF_NAME}_x64-setup.exe.sig" 2>/dev/null || echo "")
+                  MAC_ARM_SIG=$(cat "release-files/Klyra_${GITHUB_REF_NAME}_aarch64.dmg.sig" 2>/dev/null || echo "")
 
-                  # Build platform entries
-                  PLATFORMS=""
-                  if [ -n "$WIN_SIG" ]; then
-                    PLATFORMS="${PLATFORMS}\"windows-x86_64\":{\"signature\":\"${WIN_SIG}\",\"url\":\"${BASE}/Klyra_${GITHUB_REF_NAME}_x64-setup.exe\"}"
-                  fi
-                  if [ -n "$MAC_ARM_SIG" ]; then
-                    [ -n "$PLATFORMS" ] && PLATFORMS="${PLATFORMS},"
-                    PLATFORMS="${PLATFORMS}\"darwin-aarch64\":{\"signature\":\"${MAC_ARM_SIG}\",\"url\":\"${BASE}/Klyra_${GITHUB_REF_NAME}_aarch64.dmg\"}"
-                  fi
+                  echo "WIN_SIG length: ${#WIN_SIG}"
+                  echo "MAC_ARM_SIG length: ${#MAC_ARM_SIG}"
 
-                  cat > latest.json << EOF
-                  {
-                    "version": "${VERSION}",
-                    "notes": "Release ${VERSION}",
-                    "pub_date": "${PUB_DATE}",
-                    "platforms": {
-                      ${PLATFORMS}
-                    }
-                  }
-                  EOF
+                  # Build the platforms object conditionally
+                  if [ -n "$WIN_SIG" ] && [ -n "$MAC_ARM_SIG" ]; then
+                    jq -n \
+                      --arg version "$VERSION" \
+                      --arg notes "Release $VERSION" \
+                      --arg pub_date "$PUB_DATE" \
+                      --arg win_sig "$WIN_SIG" --arg win_url "${BASE}/Klyra_${GITHUB_REF_NAME}_x64-setup.exe" \
+                      --arg mac_sig "$MAC_ARM_SIG" --arg mac_url "${BASE}/Klyra_${GITHUB_REF_NAME}_aarch64.dmg" \
+                      '{version: $version, notes: $notes, pub_date: $pub_date, platforms: {"windows-x86_64": {signature: $win_sig, url: $win_url}, "darwin-aarch64": {signature: $mac_sig, url: $mac_url}}}' > latest.json
+                  elif [ -n "$WIN_SIG" ]; then
+                    jq -n \
+                      --arg version "$VERSION" \
+                      --arg notes "Release $VERSION" \
+                      --arg pub_date "$PUB_DATE" \
+                      --arg win_sig "$WIN_SIG" --arg win_url "${BASE}/Klyra_${GITHUB_REF_NAME}_x64-setup.exe" \
+                      '{version: $version, notes: $notes, pub_date: $pub_date, platforms: {"windows-x86_64": {signature: $win_sig, url: $win_url}}}' > latest.json
+                  elif [ -n "$MAC_ARM_SIG" ]; then
+                    jq -n \
+                      --arg version "$VERSION" \
+                      --arg notes "Release $VERSION" \
+                      --arg pub_date "$PUB_DATE" \
+                      --arg mac_sig "$MAC_ARM_SIG" --arg mac_url "${BASE}/Klyra_${GITHUB_REF_NAME}_aarch64.dmg" \
+                      '{version: $version, notes: $notes, pub_date: $pub_date, platforms: {"darwin-aarch64": {signature: $mac_sig, url: $mac_url}}}' > latest.json
+                  else
+                    echo "::error::No signatures found — cannot generate latest.json with empty platforms"
+                    exit 1
+                  fi
 
                   echo "Generated latest.json:"
                   cat latest.json
 
-                  wrangler r2 object put "${{ env.R2_BUCKET }}/latest.json" --file=latest.json --remote
+                  # Validate platforms is not empty
+                  PLATFORM_COUNT=$(jq '.platforms | length' latest.json)
+                  if [ "$PLATFORM_COUNT" -eq 0 ]; then
+                    echo "::error::latest.json has empty platforms — signatures were not generated"
+                    exit 1
+                  fi
+                  echo "Platforms count: $PLATFORM_COUNT"
+
+                  wrangler r2 object put "${{ env.R2_BUCKET }}/releases/latest.json" --file=latest.json --remote
 
             - name: Create GitHub Release
               uses: softprops/action-gh-release@v2

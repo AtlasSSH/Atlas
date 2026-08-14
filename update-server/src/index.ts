@@ -127,7 +127,7 @@ async function handleUpdateCheck(
     target: string,
     currentVersion: string,
 ): Promise<Response> {
-    const manifestObj = await env.R2.get('latest.json');
+    const manifestObj = await env.R2.get('releases/latest.json');
     if (!manifestObj) {
         return new Response('Manifest not found', {
             status: 404,
@@ -168,7 +168,7 @@ async function handleReleaseDownload(
     env: Env,
     filename: string,
 ): Promise<Response> {
-    const object = await env.R2.get(filename);
+    const object = await env.R2.get(`releases/${filename}`);
     if (!object) {
         return new Response('File not found', {
             status: 404,
@@ -185,7 +185,7 @@ async function handleReleaseDownload(
 }
 
 async function handleManifestDirect(env: Env): Promise<Response> {
-    const manifestObj = await env.R2.get('latest.json');
+    const manifestObj = await env.R2.get('releases/latest.json');
     if (!manifestObj) {
         return new Response('Manifest not found', {
             status: 404,
