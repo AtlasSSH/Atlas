@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { EVENT_NAMES } from '@/lib/events';
 import type {
-    TerminalDataEvent,
     TerminalExitEvent,
     ConnectionStateEvent,
     ConnectionErrorEvent,
@@ -17,7 +16,6 @@ import { useTerminalStore } from '@/stores/terminalStore';
 export function useTerminalEvents() {
     const updateSessionState = useConnectionStore((s) => s.updateSessionState);
     const setSessionError = useConnectionStore((s) => s.setSessionError);
-    const appendData = useTerminalStore((s) => s.appendData);
     const setExited = useTerminalStore((s) => s.setExited);
     const setHostKeyRequest = useTerminalStore((s) => s.setHostKeyRequest);
     const setHostKeyChangedRequest = useTerminalStore(
@@ -29,12 +27,6 @@ export function useTerminalEvents() {
 
     useEffect(() => {
         const unlisteners: Promise<() => void>[] = [];
-
-        unlisteners.push(
-            listen<TerminalDataEvent>(EVENT_NAMES.TERMINAL_DATA, (e) => {
-                appendData(e.payload.sessionId, e.payload.data);
-            }),
-        );
 
         unlisteners.push(
             listen<TerminalExitEvent>(EVENT_NAMES.TERMINAL_EXIT, (e) => {
@@ -93,7 +85,6 @@ export function useTerminalEvents() {
             unlisteners.forEach((p) => p.then((un) => un()));
         };
     }, [
-        appendData,
         setExited,
         updateSessionState,
         setSessionError,

@@ -117,7 +117,9 @@ impl ConnectionService {
                 match pty.read().await {
                     Ok(data) => {
                         sm.append_scrollback(sid, &data).await;
-                        events::emit_terminal_data(&app_handle, sid, &data);
+                        if let Some(ch) = sm.get_terminal_channel(sid).await {
+                            let _ = ch.send(String::from_utf8_lossy(&data).into_owned());
+                        }
                     }
                     Err(_) => {
                         let exit_code = pty.exit_status().await;
@@ -213,7 +215,9 @@ impl ConnectionService {
                                                 match new_pty.read().await {
                                                     Ok(data) => {
                                                         sm2.append_scrollback(sid, &data).await;
-                                                        events::emit_terminal_data(&ah2, sid, &data);
+                                                        if let Some(ch) = sm2.get_terminal_channel(sid).await {
+                                                            let _ = ch.send(String::from_utf8_lossy(&data).into_owned());
+                                                        }
                                                     }
                                                     Err(_) => {
                                                         let ec = new_pty.exit_status().await;
@@ -306,6 +310,7 @@ impl ConnectionService {
         session_manager.remove_home_dir(session_id).await;
         session_manager.remove_session_info(session_id).await;
         session_manager.remove_scrollback(session_id).await;
+        session_manager.remove_terminal_channel(session_id).await;
 
         events::emit_connection_state(app, session_id, "disconnected");
         tracing::info!("Session {} disconnected", session_id);

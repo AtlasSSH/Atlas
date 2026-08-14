@@ -74,6 +74,8 @@ pub fn run() {
             commands::terminal::resize_terminal,
             commands::terminal::close_terminal,
             commands::terminal::search_terminal,
+            commands::terminal::register_terminal_channel,
+            commands::terminal::unregister_terminal_channel,
             // SFTP
             commands::sftp::get_sftp_home_directory,
             commands::sftp::list_sftp_directory,

@@ -26,7 +26,7 @@ interface ConnectAsDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     profile: ServerProfile | null;
-    onConnect: (sessionId: string) => void;
+    onConnect: (sessionId: string, username: string) => void;
 }
 
 const HISTORY_KEY = 'klyra:connect-as-history';
@@ -101,7 +101,7 @@ export function ConnectAsDialog({
                 setHistory(updated);
                 saveHistory(profile.id, updated);
 
-                onConnect(sessionId);
+                onConnect(sessionId, usernameToUse.trim());
                 handleClose(false);
             } catch (e) {
                 setError(extractErrorMessage(e));

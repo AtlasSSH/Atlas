@@ -2,6 +2,7 @@ use crate::error::ipc::IpcError;
 use crate::application::terminal_service::TerminalService;
 use crate::state::AppState;
 use std::sync::{Arc, Mutex};
+use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
 use uuid::Uuid;
 
@@ -49,6 +50,31 @@ pub async fn close_terminal(app: AppHandle, session_id: String) -> Result<(), Ip
     TerminalService::close(&session_manager, sid)
         .await
         .map_err(IpcError::from)
+}
+
+#[tauri::command]
+pub async fn register_terminal_channel(
+    app: AppHandle,
+    session_id: String,
+    on_data: Channel<String>,
+) -> Result<String, IpcError> {
+    let sid = Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", format!("Invalid session ID: {}", e)))?;
+    let session_manager = get_session_manager(&app)?;
+    let scrollback = session_manager.register_terminal_channel(sid, on_data).await;
+    Ok(scrollback)
+}
+
+#[tauri::command]
+pub async fn unregister_terminal_channel(
+    app: AppHandle,
+    session_id: String,
+) -> Result<(), IpcError> {
+    let sid = Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", format!("Invalid session ID: {}", e)))?;
+    let session_manager = get_session_manager(&app)?;
+    session_manager.remove_terminal_channel(sid).await;
+    Ok(())
 }
 
 #[tauri::command]

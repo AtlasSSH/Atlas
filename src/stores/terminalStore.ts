@@ -6,7 +6,6 @@ import type {
 } from '@/types/events';
 
 interface TerminalBuffer {
-    data: string;
     exited: boolean;
     exitCode: number | null;
     exitReason: string | null;
@@ -18,7 +17,6 @@ interface TerminalStore {
     hostKeyChangedRequest: HostKeyChangedEvent | null;
     passphraseRequest: PassphraseRequiredEvent | null;
 
-    appendData: (sessionId: string, data: string) => void;
     setExited: (
         sessionId: string,
         exitCode: number,
@@ -41,37 +39,17 @@ export const useTerminalStore = create<TerminalStore>((set) => ({
     hostKeyChangedRequest: null,
     passphraseRequest: null,
 
-    appendData: (sessionId, data) =>
-        set((state) => {
-            const existing = state.buffers[sessionId];
-            return {
-                buffers: {
-                    ...state.buffers,
-                    [sessionId]: {
-                        data: (existing?.data ?? '') + data,
-                        exited: existing?.exited ?? false,
-                        exitCode: existing?.exitCode ?? null,
-                        exitReason: existing?.exitReason ?? null,
-                    },
-                },
-            };
-        }),
-
     setExited: (sessionId, exitCode, exitReason) =>
-        set((state) => {
-            const existing = state.buffers[sessionId];
-            return {
-                buffers: {
-                    ...state.buffers,
-                    [sessionId]: {
-                        data: existing?.data ?? '',
-                        exited: true,
-                        exitCode,
-                        exitReason,
-                    },
+        set((state) => ({
+            buffers: {
+                ...state.buffers,
+                [sessionId]: {
+                    exited: true,
+                    exitCode,
+                    exitReason,
                 },
-            };
-        }),
+            },
+        })),
 
     clearBuffer: (sessionId) =>
         set((state) => {
@@ -85,7 +63,6 @@ export const useTerminalStore = create<TerminalStore>((set) => ({
             buffers: {
                 ...state.buffers,
                 [sessionId]: {
-                    data: '',
                     exited: false,
                     exitCode: null,
                     exitReason: null,
