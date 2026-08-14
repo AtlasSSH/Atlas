@@ -57,7 +57,7 @@ jobs:
               shell: pwsh
               run: |
                   $ErrorActionPreference = 'Continue'
-                  bunx wrangler r2 object get "${{ env.R2_BUCKET }}/sccache/windows-x86_64.tar.gz" --file=sccache.tar.gz 2>$null
+                  npx --yes wrangler r2 object get "${{ env.R2_BUCKET }}/sccache/windows-x86_64.tar.gz" --file=sccache.tar.gz 2>$null
                   if (Test-Path sccache.tar.gz) {
                     tar -xzf sccache.tar.gz -C ${{ runner.temp }}
                     Remove-Item sccache.tar.gz
@@ -93,7 +93,7 @@ jobs:
               run: |
                   if (Test-Path ${{ env.SCCACHE_DIR }}) {
                     tar -czf sccache.tar.gz -C ${{ runner.temp }} sccache
-                    bunx wrangler r2 object put "${{ env.R2_BUCKET }}/sccache/windows-x86_64.tar.gz" --file=sccache.tar.gz --remote
+                    npx --yes wrangler r2 object put "${{ env.R2_BUCKET }}/sccache/windows-x86_64.tar.gz" --file=sccache.tar.gz --remote
                     Write-Host "sccache cache uploaded to R2"
                   } else {
                     Write-Host "No sccache directory to upload"
@@ -165,7 +165,7 @@ jobs:
                   CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
                   SCCACHE_DIR: ${{ runner.temp }}/sccache
               run: |
-                  bunx wrangler r2 object get "${{ env.R2_BUCKET }}/sccache/macos-aarch64.tar.gz" --file=sccache.tar.gz 2>/dev/null || true
+                  npx --yes wrangler r2 object get "${{ env.R2_BUCKET }}/sccache/macos-aarch64.tar.gz" --file=sccache.tar.gz 2>/dev/null || true
                   if [ -f sccache.tar.gz ]; then
                     tar -xzf sccache.tar.gz -C ${{ runner.temp }}
                     rm sccache.tar.gz
@@ -200,7 +200,7 @@ jobs:
               run: |
                   if [ -d "${{ env.SCCACHE_DIR }}" ]; then
                     tar -czf sccache.tar.gz -C ${{ runner.temp }} sccache
-                    bunx wrangler r2 object put "${{ env.R2_BUCKET }}/sccache/macos-aarch64.tar.gz" --file=sccache.tar.gz --remote
+                    npx --yes wrangler r2 object put "${{ env.R2_BUCKET }}/sccache/macos-aarch64.tar.gz" --file=sccache.tar.gz --remote
                     echo "sccache cache uploaded to R2"
                   else
                     echo "No sccache directory to upload"
