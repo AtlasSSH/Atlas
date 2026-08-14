@@ -11,6 +11,10 @@ permissions:
 env:
     R2_BUCKET: klyra-releases
     RELEASES_BASE_URL: https://atlas.snakestudios.net/releases
+    CARGO_INCREMENTAL: 0
+    CARGO_NET_RETRY: 8
+    RUSTUP_MAX_RETRIES: 8
+    SCCACHE_GHA_ENABLED: true
 
 jobs:
     build-windows:
@@ -41,6 +45,10 @@ jobs:
               uses: Swatinem/rust-cache@v2
               with:
                   workspaces: src-tauri
+                  shared-key: klyra
+
+            - name: Setup sccache
+              uses: mozilla-actions/sccache-action@v0.0.9
 
             - name: Install frontend dependencies
               run: bun install --frozen-lockfile
@@ -49,7 +57,11 @@ jobs:
               env:
                   TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
                   TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+                  RUSTC_WRAPPER: sccache
               run: bun run tauri build
+
+            - name: Show sccache stats
+              run: sccache --show-stats
 
             - name: Find installer artifacts
               id: find-artifacts
@@ -105,7 +117,11 @@ jobs:
               uses: Swatinem/rust-cache@v2
               with:
                   workspaces: src-tauri
+                  shared-key: klyra
                   key: ${{ matrix.target }}
+
+            - name: Setup sccache
+              uses: mozilla-actions/sccache-action@v0.0.9
 
             - name: Install frontend dependencies
               run: bun install --frozen-lockfile
@@ -114,7 +130,11 @@ jobs:
               env:
                   TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
                   TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+                  RUSTC_WRAPPER: sccache
               run: bun run tauri build --target ${{ matrix.target }}
+
+            - name: Show sccache stats
+              run: sccache --show-stats
 
             - name: Find and rename artifacts
               id: find-artifacts
