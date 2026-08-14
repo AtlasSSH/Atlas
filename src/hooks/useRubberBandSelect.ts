@@ -51,7 +51,8 @@ export function useRubberBandSelect(
         const selRight = selLeft + width;
         const selBottom = selTop + height;
 
-        const rows = container.querySelectorAll<HTMLElement>('[data-row-index]');
+        const rows =
+            container.querySelectorAll<HTMLElement>('[data-row-index]');
         const paths = new Set<string>();
         rows.forEach((row) => {
             const rowRect = row.getBoundingClientRect();

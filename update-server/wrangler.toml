@@ -1,0 +1,11 @@
+name = "klyra-updates"
+main = "src/index.ts"
+compatibility_date = "2026-08-14"
+
+[[r2_buckets]]
+binding = "R2"
+bucket_name = "klyra-releases"
+
+[[routes]]
+pattern = "atlas.snakestudios.net/*"
+custom_domain = true

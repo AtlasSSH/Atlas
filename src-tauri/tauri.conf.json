@@ -33,5 +33,15 @@
             "icons/icon.icns",
             "icons/icon.ico"
         ]
+    },
+    "plugins": {
+        "updater": {
+            "active": true,
+            "endpoints": [
+                "https://atlas.snakestudios.net/update/{{target}}/{{current_version}}"
+            ],
+            "pubkey": "PLACEHOLDER_GENERATE_VIA_CARGO_TAURI_SIGNER",
+            "dialog": false
+        }
     }
 }

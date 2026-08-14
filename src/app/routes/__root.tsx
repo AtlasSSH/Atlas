@@ -9,6 +9,7 @@ import {
     HostKeyChangedDialog,
 } from '@/components/terminal/HostKeyDialog';
 import { PassphraseDialog } from '@/components/terminal/PassphraseDialog';
+import { UpdateDialog } from '@/components/UpdateDialog';
 import { useSettingsStore } from '@/stores/settingsStore';
 import type { AppRouterContext } from '../router';
 
@@ -32,6 +33,7 @@ function RootLayout() {
                 <HostKeyDialog />
                 <HostKeyChangedDialog />
                 <PassphraseDialog />
+                <UpdateDialog />
             </div>
         </TooltipProvider>
     );

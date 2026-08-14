@@ -384,3 +384,17 @@ export const getKeyDirectory = (): Promise<string> =>
 
 export const setKeyDirectory = (path: string): Promise<void> =>
     invoke<void>('set_key_directory', { path });
+
+// --- Updater commands ---
+
+export interface UpdateInfo {
+    version: string;
+    notes: string | null;
+    pub_date: string | null;
+}
+
+export const checkForUpdates = (): Promise<UpdateInfo | null> =>
+    invoke<UpdateInfo | null>('check_for_updates');
+
+export const downloadAndInstallUpdate = (): Promise<void> =>
+    invoke<void>('download_and_install_update');
