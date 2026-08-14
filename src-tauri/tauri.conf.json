@@ -40,7 +40,7 @@
             "endpoints": [
                 "https://atlas.snakestudios.net/update/{{target}}/{{current_version}}"
             ],
-            "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFDRjgyOTgwMDU4OUQwRTIKUldUaTBJa0ZnQ240ckJocTVTWGxLRE5wOXNUVFovR0I2OWxwS3NRMi9Bb0huT29Rd3Z1dnJPeUYK",
+            "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJBREJFQUMzOEIyRDFDRjkKUldUNUhDMkx3K3JidWh3Q2gxUDNNYXR4VFlNeXJZTWVYeUdsQ3B6RFJ0MTEreE5ta3lOd0JsQ24K",
             "dialog": false
         }
     }
