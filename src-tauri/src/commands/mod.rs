@@ -10,4 +10,5 @@ pub mod settings;
 pub mod sftp;
 pub mod terminal;
 pub mod transfers;
+pub mod updater;
 pub mod wsl;
