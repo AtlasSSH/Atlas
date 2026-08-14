@@ -38,6 +38,7 @@ pub async fn download_and_install_update(app: tauri::AppHandle) -> Result<(), St
     let update = update.ok_or("No update available")?;
 
     let app_handle = app.clone();
+    let app_clone = app.clone();
     update
         .download_and_install(
             move |chunk_length, content_length| {
@@ -50,7 +51,7 @@ pub async fn download_and_install_update(app: tauri::AppHandle) -> Result<(), St
                 );
             },
             move || {
-                let _ = app.emit("update-downloaded", ());
+                let _ = app_clone.emit("update-downloaded", ());
             },
         )
         .await
