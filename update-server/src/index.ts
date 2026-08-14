@@ -1,7 +1,3 @@
-interface Env {
-    R2: R2Bucket;
-}
-
 interface PlatformEntry {
     signature: string;
     url: string;
@@ -36,44 +32,81 @@ function getContentType(filename: string): string {
 }
 
 export default {
-    async fetch(request: Request, env: Env): Promise<Response> {
+    async fetch(
+        request: Request,
+        env: Env,
+        ctx: ExecutionContext,
+    ): Promise<Response> {
         const url = new URL(request.url);
         const path = url.pathname;
 
-        if (request.method === 'OPTIONS') {
-            return new Response(null, { status: 204, headers: CORS_HEADERS });
-        }
+        console.log(
+            JSON.stringify({
+                message: 'incoming request',
+                method: request.method,
+                path,
+            }),
+        );
 
-        if (request.method !== 'GET') {
-            return new Response('Method not allowed', {
-                status: 405,
+        try {
+            if (request.method === 'OPTIONS') {
+                return new Response(null, {
+                    status: 204,
+                    headers: CORS_HEADERS,
+                });
+            }
+
+            if (request.method !== 'GET') {
+                return new Response('Method not allowed', {
+                    status: 405,
+                    headers: CORS_HEADERS,
+                });
+            }
+
+            // GET /update/:target/:current_version
+            const updateMatch = path.match(/^\/update\/([^/]+)\/([^/]+)$/);
+            if (updateMatch) {
+                return handleUpdateCheck(env, updateMatch[1], updateMatch[2]);
+            }
+
+            // GET /releases/:filename
+            const releasesMatch = path.match(/^\/releases\/(.+)$/);
+            if (releasesMatch) {
+                return handleReleaseDownload(env, releasesMatch[1]);
+            }
+
+            // GET /latest.json (direct manifest access, useful for debugging)
+            if (path === '/latest.json') {
+                return handleManifestDirect(env);
+            }
+
+            return new Response('Not found', {
+                status: 404,
                 headers: CORS_HEADERS,
             });
+        } catch (error) {
+            const message =
+                error instanceof Error ? error.message : 'Unknown error';
+            console.error(
+                JSON.stringify({
+                    message: 'unhandled error',
+                    error: message,
+                    path,
+                }),
+            );
+            return new Response(
+                JSON.stringify({ error: 'Internal server error' }),
+                {
+                    status: 500,
+                    headers: {
+                        ...CORS_HEADERS,
+                        'Content-Type': 'application/json',
+                    },
+                },
+            );
         }
-
-        // GET /update/:target/:current_version
-        const updateMatch = path.match(/^\/update\/([^/]+)\/([^/]+)$/);
-        if (updateMatch) {
-            return handleUpdateCheck(env, updateMatch[1], updateMatch[2]);
-        }
-
-        // GET /releases/:filename
-        const releasesMatch = path.match(/^\/releases\/(.+)$/);
-        if (releasesMatch) {
-            return handleReleaseDownload(env, releasesMatch[1]);
-        }
-
-        // GET /latest.json (direct manifest access, useful for debugging)
-        if (path === '/latest.json') {
-            return handleManifestDirect(env);
-        }
-
-        return new Response('Not found', {
-            status: 404,
-            headers: CORS_HEADERS,
-        });
     },
-};
+} satisfies ExportedHandler<Env>;
 
 async function handleUpdateCheck(
     env: Env,
