@@ -22,6 +22,9 @@ const CONTENT_TYPES: Record<string, string> = {
     '.deb': 'application/vnd.debian.binary-package',
     '.sig': 'text/plain',
     '.json': 'application/json',
+    '.png': 'image/png',
+    '.ico': 'image/x-icon',
+    '.icns': 'image/icns',
 };
 
 function getContentType(filename: string): string {
@@ -73,6 +76,17 @@ export default {
             const releasesMatch = path.match(/^\/releases\/(.+)$/);
             if (releasesMatch) {
                 return handleReleaseDownload(env, releasesMatch[1]);
+            }
+
+            // GET /icon/:size
+            const iconMatch = path.match(/^\/icon\/([^/]+)$/);
+            if (iconMatch) {
+                return handleIconRequest(env, iconMatch[1]);
+            }
+
+            // GET / (landing page)
+            if (path === '/') {
+                return handleLandingPage();
             }
 
             // GET /latest.json (direct manifest access, useful for debugging)
@@ -183,6 +197,480 @@ async function handleManifestDirect(env: Env): Promise<Response> {
         headers: {
             ...CORS_HEADERS,
             'Content-Type': 'application/json',
+            'Cache-Control': 'no-cache',
+        },
+    });
+}
+
+const ICON_MAP: Record<string, string> = {
+    '32': 'icons/32x32.png',
+    '64': 'icons/64x64.png',
+    '128': 'icons/128x128.png',
+    '256': 'icons/128x128@2x.png',
+    '310': 'icons/310x310.png',
+    ico: 'icons/icon.ico',
+};
+
+async function handleIconRequest(env: Env, size: string): Promise<Response> {
+    const key = ICON_MAP[size];
+    if (!key) {
+        return new Response(
+            'Icon size not found. Available: 32, 64, 128, 256, 310, ico',
+            {
+                status: 404,
+                headers: CORS_HEADERS,
+            },
+        );
+    }
+
+    const object = await env.R2.get(key);
+    if (!object) {
+        return new Response('Icon not found', {
+            status: 404,
+            headers: CORS_HEADERS,
+        });
+    }
+
+    const headers = new Headers(CORS_HEADERS);
+    headers.set('Content-Type', getContentType(key));
+    headers.set('Cache-Control', 'public, max-age=86400');
+
+    return new Response(object.body, { headers });
+}
+
+function handleLandingPage(): Response {
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/x-icon" href="/icon/ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/icon/32">
+<link rel="icon" type="image/png" sizes="128x128" href="/icon/128">
+<link rel="apple-touch-icon" sizes="128x128" href="/icon/128">
+<title>Server Atlas — Download</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#070710;
+  --surface:rgba(255,255,255,.035);
+  --surface-hover:rgba(255,255,255,.06);
+  --border:rgba(255,255,255,.07);
+  --border-hover:rgba(255,255,255,.12);
+  --text:#ececf4;
+  --muted:#7e7e96;
+  --muted-light:#a0a0b8;
+  --accent:#6366f1;
+  --accent-2:#8b5cf6;
+  --accent-3:#a855f7;
+  --accent-glow:rgba(99,102,241,.35);
+  --radius:16px;
+  --radius-sm:10px;
+}
+html{scroll-behavior:smooth}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  background:var(--bg);color:var(--text);min-height:100vh;
+  overflow-x:hidden;position:relative;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+}
+.grid-bg{position:fixed;inset:0;background-image:linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0}
+.glow-1{position:fixed;top:-30%;left:-15%;width:70%;height:70%;background:radial-gradient(circle,rgba(99,102,241,.13) 0%,transparent 55%);pointer-events:none;animation:float1 18s ease-in-out infinite;z-index:0}
+.glow-2{position:fixed;bottom:-30%;right:-15%;width:70%;height:70%;background:radial-gradient(circle,rgba(168,85,247,.10) 0%,transparent 55%);pointer-events:none;animation:float2 22s ease-in-out infinite;z-index:0}
+.glow-3{position:fixed;top:40%;left:50%;width:50%;height:50%;background:radial-gradient(circle,rgba(139,92,246,.06) 0%,transparent 50%);pointer-events:none;animation:float3 16s ease-in-out infinite;z-index:0}
+@keyframes float1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(40px,30px) scale(1.05)}}
+@keyframes float2{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-40px,-30px) scale(1.05)}}
+@keyframes float3{0%,100%{transform:translate(-50%,0) scale(1)}50%{transform:translate(-50%,-30px) scale(1.1)}}
+.container{max-width:1200px;margin:0 auto;padding:0 32px;display:flex;flex-direction:column;align-items:center;min-height:100vh;position:relative;z-index:1}
+.hero{flex:1;display:flex;flex-direction:row;gap:64px;align-items:center;justify-content:center;padding:100px 0 56px;width:100%}
+.hero-left{flex:0 0 40%;display:flex;flex-direction:column;align-items:flex-start;text-align:left}
+.hero-right{flex:1;display:flex;align-items:center;justify-content:center;min-width:0}
+.logo-wrap{position:relative;margin-bottom:28px}
+.logo{width:72px;height:72px;border-radius:20px;display:block;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 8px 32px var(--accent-glow);transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.logo-wrap::before{content:'';position:absolute;inset:-12px;border-radius:26px;background:radial-gradient(circle,var(--accent-glow) 0%,transparent 70%);opacity:.6;animation:pulse 4s ease-in-out infinite;z-index:-1}
+@keyframes pulse{0%,100%{opacity:.4;transform:scale(1)}50%{opacity:.7;transform:scale(1.08)}}
+.logo:hover{transform:scale(1.06) rotate(-2deg)}
+.hero h1{font-size:2.75rem;font-weight:800;letter-spacing:-.03em;margin-bottom:14px;background:linear-gradient(135deg,#fff 0%,#b0b0d0 60%,#9090b8 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1.1}
+.hero .subtitle{font-size:1.1rem;color:var(--muted-light);margin-bottom:32px;font-weight:400;letter-spacing:.01em;max-width:380px;line-height:1.55}
+/* App showcase mockup */
+.showcase{width:100%;margin:0;border-radius:14px;overflow:hidden;box-shadow:0 8px 48px rgba(0,0,0,.4),0 0 0 1px var(--border);background:#0d0d18}
+.mock-window{display:flex;flex-direction:column;height:440px}
+.mock-titlebar{display:flex;align-items:center;gap:8px;padding:10px 16px;background:#13131f;border-bottom:1px solid rgba(255,255,255,.06);flex-shrink:0}
+.mock-titlebar .dot{width:12px;height:12px;border-radius:50%}
+.mock-titlebar .dot-r{background:#ff5f57}
+.mock-titlebar .dot-y{background:#febc2e}
+.mock-titlebar .dot-g{background:#28c840}
+.mock-titlebar .title{margin-left:8px;font-size:.8rem;color:var(--muted);font-weight:500}
+.mock-body{display:flex;flex:1;overflow:hidden}
+.mock-sidebar{width:200px;background:#0f0f1a;border-right:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;flex-shrink:0}
+.mock-sidebar-tabs{display:flex;padding:8px;gap:4px;border-bottom:1px solid rgba(255,255,255,.04)}
+.mock-sidebar-tab{flex:1;padding:6px 10px;font-size:.75rem;text-align:center;border-radius:6px;color:var(--muted);font-weight:500;white-space:nowrap}
+.mock-sidebar-tab.active{background:rgba(99,102,241,.15);color:var(--accent)}
+.mock-server-list{flex:1;padding:8px;overflow:hidden}
+.mock-server{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:6px;margin-bottom:2px;cursor:default}
+.mock-server:hover{background:rgba(255,255,255,.03)}
+.mock-server.active{background:rgba(99,102,241,.1)}
+.mock-server-icon{width:15px;height:15px;border-radius:3px;flex-shrink:0;opacity:.6}
+.mock-server-name{font-size:.78rem;color:var(--muted-light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mock-server.active .mock-server-name{color:var(--text)}
+.mock-server-status{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-left:auto}
+.mock-server-status.online{background:#4ade80;box-shadow:0 0 6px rgba(74,222,128,.4)}
+.mock-server-status.offline{background:#6b7280}
+.mock-main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.mock-tabs{display:flex;align-items:center;gap:2px;padding:0 8px;background:#13131f;border-bottom:1px solid rgba(255,255,255,.06);height:36px;flex-shrink:0}
+.mock-tab{display:flex;align-items:center;gap:6px;padding:6px 14px;font-size:.76rem;color:var(--muted);border-radius:6px 6px 0 0;cursor:default;white-space:nowrap}
+.mock-tab.active{background:#0d0d18;color:var(--text)}
+.mock-terminal{flex:1;background:#0a0a12;padding:14px 16px;overflow:hidden;font-family:'SF Mono','Fira Code','Cascadia Code',Consolas,monospace;font-size:.82rem;line-height:1.55}
+.mock-terminal .line{white-space:pre-wrap;word-break:break-all}
+.mock-terminal .prompt{color:var(--accent)}
+.mock-terminal .cmd{color:#e8e8f0}
+.mock-terminal .output{color:var(--muted-light)}
+.mock-terminal .success{color:#4ade80}
+.mock-terminal .warn{color:#fbbf24}
+.mock-terminal .err{color:#f87171}
+.mock-terminal .info{color:#60a5fa}
+.mock-terminal .dim{color:var(--muted)}
+.mock-cursor{display:inline-block;width:8px;height:14px;background:var(--accent);vertical-align:text-bottom;animation:blink 1s step-end infinite}
+@keyframes blink{0%,50%{opacity:1}51%,100%{opacity:0}}
+.mock-statusbar{display:flex;align-items:center;gap:10px;padding:5px 14px;background:#13131f;border-top:1px solid rgba(255,255,255,.06);font-size:.72rem;color:var(--muted);flex-shrink:0}
+.mock-statusbar .badge{padding:2px 8px;border-radius:4px;background:rgba(74,222,128,.1);color:#4ade80;font-weight:500}
+.mock-statusbar .spacer{margin-left:auto}
+.mock-statusbar .icon-btn{width:18px;height:18px;opacity:.4}
+@media(min-width:1400px){
+  .container{max-width:1320px;padding:0 48px}
+  .hero{gap:80px}
+  .hero h1{font-size:3.25rem}
+  .hero .subtitle{font-size:1.2rem;max-width:420px}
+  .logo{width:80px;height:80px}
+  .mock-window{height:480px}
+  .mock-sidebar{width:220px}
+  .mock-terminal{font-size:.88rem;padding:16px 18px}
+}
+@media(max-width:1024px){
+  .container{max-width:900px;padding:0 24px}
+  .hero{gap:40px}
+  .hero h1{font-size:2.25rem}
+  .hero .subtitle{font-size:1rem;max-width:320px}
+  .logo{width:64px;height:64px}
+  .mock-window{height:380px}
+  .mock-sidebar{width:170px}
+  .mock-terminal{font-size:.76rem;padding:12px 14px}
+}
+@media(max-width:768px){
+  .container{max-width:600px;padding:0 20px}
+  .hero{flex-direction:column;gap:36px;padding:60px 0 40px}
+  .hero-left{align-items:center;text-align:center}
+  .hero h1{font-size:2.1rem}
+  .hero .subtitle{text-align:center;max-width:480px}
+  .logo{width:80px;height:80px}
+  .hero-right{width:100%;max-width:560px}
+  .mock-window{height:360px}
+  .mock-sidebar{width:150px}
+  .mock-terminal{font-size:.72rem}
+}
+@media(max-width:520px){
+  .container{padding:0 16px}
+  .mock-sidebar{width:120px}
+  .mock-terminal{font-size:.65rem;padding:10px 12px}
+  .mock-window{height:320px}
+}
+.download-btn{
+  display:inline-flex;align-items:center;gap:10px;
+  padding:15px 36px;font-size:1.05rem;font-weight:600;
+  color:#fff;background:linear-gradient(135deg,var(--accent) 0%,var(--accent-2) 50%,var(--accent-3) 100%);
+  background-size:200% 200%;border:none;border-radius:var(--radius-sm);
+  cursor:pointer;text-decoration:none;transition:all .3s ease;
+  box-shadow:0 4px 20px var(--accent-glow);
+  animation:gradientShift 6s ease infinite;
+}
+@keyframes gradientShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.download-btn:hover{transform:translateY(-2px);box-shadow:0 8px 36px var(--accent-glow)}
+.download-btn:active{transform:translateY(0)}
+.download-btn svg{width:20px;height:20px;flex-shrink:0}
+.version-badge{margin-top:18px;display:inline-flex;align-items:center;gap:8px;padding:5px 14px;background:var(--surface);border:1px solid var(--border);border-radius:20px;font-size:.82rem;color:var(--muted-light)}
+.version-badge .dot{width:6px;height:6px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px rgba(74,222,128,.5)}
+.version-badge .version{color:var(--text);font-weight:600}
+.section{width:100%;max-width:680px;padding:28px 0}
+.section h2{font-size:.95rem;font-weight:600;color:var(--muted-light);margin-bottom:14px;text-align:center;letter-spacing:.02em;text-transform:uppercase;font-size:.78rem}
+.notes-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:22px 24px;width:100%;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:border-color .2s ease}
+.notes-card:hover{border-color:var(--border-hover)}
+.notes-card .notes{color:var(--muted-light);font-size:.92rem;line-height:1.65;white-space:pre-wrap}
+.notes-card .pub-date{color:var(--muted);font-size:.78rem;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);display:flex;align-items:center;gap:6px}
+.notes-card .pub-date svg{width:13px;height:13px;opacity:.5}
+.all-downloads{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.alt-btn{display:inline-flex;align-items:center;gap:8px;padding:11px 22px;font-size:.88rem;font-weight:500;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;text-decoration:none;transition:all .2s ease;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.alt-btn:hover{background:var(--surface-hover);border-color:var(--border-hover);transform:translateY(-1px)}
+.alt-btn svg{width:16px;height:16px;flex-shrink:0;opacity:.6;transition:opacity .2s}
+.alt-btn:hover svg{opacity:.9}
+.error-msg{color:var(--muted);font-size:.95rem;padding:24px;text-align:center;max-width:400px}
+.hidden{display:none}
+footer{padding:28px 0 36px;font-size:.78rem;color:var(--muted);text-align:center;width:100%}
+footer a{color:var(--muted-light);text-decoration:none;transition:color .2s}
+footer a:hover{color:var(--text)}
+.spinner{width:22px;height:22px;border:2.5px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin-bottom:12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-wrap{display:flex;flex-direction:column;align-items:center;padding:8px 0}
+.loading-wrap .loading-text{color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div class="glow-1"></div>
+<div class="glow-2"></div>
+<div class="glow-3"></div>
+<div class="container">
+<div class="hero">
+<div class="hero-left">
+<div class="logo-wrap"><img src="/releases/logo.png" alt="Server Atlas" class="logo"></div>
+<h1>Server Atlas</h1>
+<p class="subtitle">A modern SSH client with built-in terminal, SFTP, and multi-server management. Connect, manage, and monitor your servers from one app.</p>
+<a id="primary-download" class="download-btn hidden" href="#">
+<span id="primary-icon"></span>
+<span id="primary-label">Download</span>
+</a>
+<div id="loading" class="loading-wrap">
+<div class="spinner"></div>
+<span class="loading-text">Loading latest release…</span>
+</div>
+<div id="version-badge" class="version-badge hidden">
+<span class="dot"></span>
+<span><span class="version" id="version-text"></span> · <span id="version-date"></span></span>
+</div>
+</div>
+<div class="hero-right">
+<div class="showcase">
+<div class="mock-window">
+<div class="mock-titlebar"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span><span class="title">Server Atlas</span></div>
+<div class="mock-body">
+<div class="mock-sidebar">
+<div class="mock-sidebar-tabs">
+<div class="mock-sidebar-tab active">Profiles</div>
+<div class="mock-sidebar-tab">Files</div>
+</div>
+<div class="mock-server-list">
+<div class="mock-server active"><svg class="mock-server-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg><span class="mock-server-name">prod-web-01</span><span class="mock-server-status online"></span></div>
+<div class="mock-server"><svg class="mock-server-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg><span class="mock-server-name">prod-db-02</span><span class="mock-server-status online"></span></div>
+<div class="mock-server"><svg class="mock-server-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg><span class="mock-server-name">staging-api</span><span class="mock-server-status online"></span></div>
+<div class="mock-server"><svg class="mock-server-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg><span class="mock-server-name">dev-redis</span><span class="mock-server-status offline"></span></div>
+<div class="mock-server"><svg class="mock-server-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg><span class="mock-server-name">backup-sftp</span><span class="mock-server-status offline"></span></div>
+</div>
+</div>
+<div class="mock-main">
+<div class="mock-tabs">
+<div class="mock-tab active">prod-web-01</div>
+<div class="mock-tab">prod-db-02</div>
+</div>
+<div class="mock-terminal" id="mock-terminal"></div>
+<div class="mock-statusbar">
+<span class="badge">connected</span>
+<span>root@prod-web-01</span>
+<span class="spacer"></span>
+<svg class="icon-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+<svg class="icon-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div id="notes-section" class="section hidden">
+<h2>Release Notes</h2>
+<div class="notes-card">
+<div id="notes-text" class="notes"></div>
+<div id="pub-date" class="pub-date"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span id="pub-date-text"></span></div>
+</div>
+</div>
+<div id="all-downloads-section" class="section hidden">
+<h2>All Downloads</h2>
+<div id="all-downloads" class="all-downloads"></div>
+</div>
+<footer>Built by <a href="https://snakestudios.net" target="_blank" rel="noopener">Snake Studios</a></footer>
+</div>
+<script>
+const PLATFORM_INFO = {
+  'windows-x86_64': {
+    name: 'Windows',
+    icon: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5L10.5 4.5V11.5H3V5.5M11.5 4.4L21 3V11.5H11.5V4.4M3 12.5H10.5V19.5L3 18.5V12.5M11.5 12.5H21V21L11.5 19.6V12.5Z"/></svg>'
+  },
+  'darwin-aarch64': {
+    name: 'macOS (Apple Silicon)',
+    icon: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.7 19.5c-.8 1.2-1.8 2.4-3.2 2.4-1.4 0-1.8-.9-3.4-.9-1.6 0-2.1.9-3.4.9-1.4 0-2.5-1.1-3.3-2.3C3.5 16.5 2.8 11 5.2 8.1c1.2-1.4 3-2.2 4.8-2.2c1.4 0 2.3.9 3.4.9c1.1 0 2-.9 3.4-.9c1.3 0 2.7.7 3.7 1.9c-3.2 1.8-2.7 6.4.2 7.7c-.3.8-.5 1.2-.9 1.9M14.5 4.3c.7-.9 1.3-2.1 1.1-3.3c-1.1.1-2.3.8-3.1 1.7c-.7.8-1.3 2-1.1 3.1c1.2.1 2.4-.6 3.1-1.5Z"/></svg>'
+  },
+  'darwin-x86_64': {
+    name: 'macOS (Intel)',
+    icon: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.7 19.5c-.8 1.2-1.8 2.4-3.2 2.4-1.4 0-1.8-.9-3.4-.9-1.6 0-2.1.9-3.4.9-1.4 0-2.5-1.1-3.3-2.3C3.5 16.5 2.8 11 5.2 8.1c1.2-1.4 3-2.2 4.8-2.2c1.4 0 2.3.9 3.4.9c1.1 0 2-.9 3.4-.9c1.3 0 2.7.7 3.7 1.9c-3.2 1.8-2.7 6.4.2 7.7c-.3.8-.5 1.2-.9 1.9M14.5 4.3c.7-.9 1.3-2.1 1.1-3.3c-1.1.1-2.3.8-3.1 1.7c-.7.8-1.3 2-1.1 3.1c1.2.1 2.4-.6 3.1-1.5Z"/></svg>'
+  }
+};
+
+function detectPlatform() {
+  const ua = navigator.userAgent;
+  if (ua.includes('Win')) return 'windows-x86_64';
+  if (ua.includes('Mac')) return 'darwin-aarch64';
+  return null;
+}
+
+function formatDate(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (isNaN(d)) return dateStr;
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+async function init() {
+  try {
+    const res = await fetch('/latest.json');
+    if (!res.ok) throw new Error('Failed to fetch manifest');
+    const manifest = await res.json();
+    const platforms = Object.keys(manifest.platforms || {});
+
+    document.getElementById('loading').classList.add('hidden');
+
+    const detected = detectPlatform();
+    const primary = detected && manifest.platforms[detected] ? detected : platforms[0];
+
+    if (primary && manifest.platforms[primary]) {
+      const info = PLATFORM_INFO[primary] || { name: primary, icon: '' };
+      const entry = manifest.platforms[primary];
+      const btn = document.getElementById('primary-download');
+      btn.href = entry.url;
+      btn.classList.remove('hidden');
+      document.getElementById('primary-icon').innerHTML = info.icon;
+      document.getElementById('primary-label').textContent = 'Download for ' + info.name;
+    }
+
+    document.getElementById('version-text').textContent = 'v' + manifest.version;
+    document.getElementById('version-date').textContent = formatDate(manifest.pub_date);
+    document.getElementById('version-badge').classList.remove('hidden');
+
+    if (manifest.notes) {
+      document.getElementById('notes-text').textContent = manifest.notes;
+      document.getElementById('pub-date-text').textContent = 'Released ' + formatDate(manifest.pub_date);
+      document.getElementById('notes-section').classList.remove('hidden');
+    }
+
+    if (platforms.length > 1 || (platforms.length === 1 && detected !== platforms[0])) {
+      const container = document.getElementById('all-downloads');
+      platforms.forEach(function(key) {
+        const info = PLATFORM_INFO[key] || { name: key, icon: '' };
+        const entry = manifest.platforms[key];
+        const a = document.createElement('a');
+        a.className = 'alt-btn';
+        a.href = entry.url;
+        a.innerHTML = info.icon + '<span>' + info.name + '</span>';
+        container.appendChild(a);
+      });
+      document.getElementById('all-downloads-section').classList.remove('hidden');
+    }
+  } catch (err) {
+    const loading = document.getElementById('loading');
+    if (loading) loading.remove();
+    const existing = document.querySelector('.error-msg');
+    if (existing) existing.remove();
+    const hero = document.querySelector('.hero');
+    const msg = document.createElement('div');
+    msg.className = 'error-msg';
+    msg.textContent = 'Downloads temporarily unavailable. Please try again later.';
+    hero.appendChild(msg);
+  }
+}
+
+init();
+
+(function() {
+  var term = document.getElementById('mock-terminal');
+  if (!term) return;
+
+  var lines = [
+    { t: 'prompt', text: 'root@prod-web-01:~$ ' },
+    { t: 'cmd', text: 'systemctl status nginx' },
+    { t: 'output', text: '\u25cf nginx.service - high performance web server' },
+    { t: 'success', text: '   Active: active (running) since Mon 2025-08-14' },
+    { t: 'dim', text: '   Main PID: 12345 (nginx)' },
+    { t: 'prompt', text: '\nroot@prod-web-01:~$ ' },
+    { t: 'cmd', text: 'docker ps --format "table {{.Names}}\\t{{.Status}}"' },
+    { t: 'output', text: 'NAMES               STATUS' },
+    { t: 'success', text: 'api-gateway         Up 3 days' },
+    { t: 'success', text: 'auth-service        Up 3 days' },
+    { t: 'warn', text: 'redis-cache         Restarting (1)' },
+    { t: 'prompt', text: '\nroot@prod-web-01:~$ ' },
+    { t: 'cmd', text: 'tail -f /var/log/app.log' },
+    { t: 'info', text: '[INFO]  Request: GET /api/users 200 12ms' },
+    { t: 'info', text: '[INFO]  Request: POST /api/auth 200 45ms' },
+    { t: 'warn', text: '[WARN]  Rate limit: 192.168.1.50' },
+    { t: 'info', text: '[INFO]  Request: GET /api/health 200 3ms' },
+    { t: 'err', text: '[ERROR] Connection timeout: db-secondary' },
+    { t: 'info', text: '[INFO]  Request: GET /api/metrics 200 8ms' },
+    { t: 'prompt', text: '\nroot@prod-web-01:~$ ' },
+    { t: 'cmd', text: '', cursor: true }
+  ];
+
+  var lineIdx = 0;
+  var charIdx = 0;
+  var currentLine = null;
+
+  function nextLine() {
+    if (lineIdx >= lines.length) {
+      lineIdx = 0;
+      term.innerHTML = '';
+      charIdx = 0;
+      currentLine = null;
+      setTimeout(nextLine, 2000);
+      return;
+    }
+    var data = lines[lineIdx];
+    var text = data.text;
+    if (text.startsWith('\\n')) {
+      term.appendChild(document.createElement('br'));
+      text = text.substring(1);
+    }
+    currentLine = document.createElement('div');
+    currentLine.className = 'line';
+    var span = document.createElement('span');
+    span.className = data.t;
+    currentLine.appendChild(span);
+    term.appendChild(currentLine);
+    data._text = text;
+    charIdx = 0;
+    typeChar();
+  }
+
+  function typeChar() {
+    if (!currentLine) { nextLine(); return; }
+    var data = lines[lineIdx];
+    var span = currentLine.querySelector('.' + data.t);
+    var text = data._text !== undefined ? data._text : data.text;
+    if (charIdx < text.length) {
+      span.textContent += text[charIdx];
+      charIdx++;
+      term.scrollTop = term.scrollHeight;
+      setTimeout(typeChar, data.t === 'cmd' ? 45 : 12);
+    } else {
+      if (data.cursor) {
+        var c = document.createElement('span');
+        c.className = 'mock-cursor';
+        currentLine.appendChild(c);
+      }
+      lineIdx++;
+      if (data.t === 'cmd' && text.length > 0) {
+        setTimeout(nextLine, 400);
+      } else if (data.t === 'prompt') {
+        setTimeout(nextLine, 200);
+      } else {
+        setTimeout(nextLine, 80);
+      }
+    }
+  }
+
+  setTimeout(nextLine, 1000);
+})();
+</script>
+</body>
+</html>`;
+
+    return new Response(html, {
+        headers: {
+            'Content-Type': 'text/html; charset=utf-8',
             'Cache-Control': 'no-cache',
         },
     });

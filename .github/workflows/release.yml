@@ -168,14 +168,6 @@ jobs:
               with:
                   node-version: '20'
 
-            - name: Cache Worker dependencies
-              uses: actions/cache@v4
-              with:
-                  path: update-server/node_modules
-                  key: npm-${{ runner.os }}-${{ hashFiles('update-server/package-lock.json') }}
-                  restore-keys: |
-                      npm-${{ runner.os }}-
-
             - name: Install wrangler
               run: npm install -g wrangler
 
@@ -242,15 +234,6 @@ jobs:
                   cat latest.json
 
                   wrangler r2 object put "${{ env.R2_BUCKET }}/latest.json" --file=latest.json
-
-            - name: Deploy Worker
-              env:
-                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-              run: |
-                  cd update-server
-                  npm install
-                  npx wrangler deploy
 
             - name: Create GitHub Release
               uses: softprops/action-gh-release@v2
