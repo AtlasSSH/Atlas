@@ -121,6 +121,7 @@ export function ProfilesPanel() {
 
     const connect = useConnectionStore((s) => s.connect);
     const addSession = useConnectionStore((s) => s.addSession);
+    const updateSessionState = useConnectionStore((s) => s.updateSessionState);
     const createTab = useTabStore((s) => s.createTab);
     const setPaneLayout = useTabStore((s) => s.setPaneLayout);
 
@@ -721,14 +722,15 @@ export function ProfilesPanel() {
                             !open && setConnectAsProfile(null)
                         }
                         profile={connectAsProfile}
-                        onConnect={(sessionId) => {
+                        onConnect={(sessionId, username) => {
                             addSession(
                                 sessionId,
                                 'ssh',
                                 connectAsProfile?.id ?? null,
                                 connectAsProfile?.name ?? null,
-                                connectAsProfile?.username ?? null,
+                                username,
                             );
+                            updateSessionState(sessionId, 'connected');
                             const tabId = createTab(
                                 connectAsProfile?.name ?? 'Terminal',
                                 connectAsProfile?.iconColor ?? null,

@@ -3,8 +3,14 @@ import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { SearchAddon } from '@xterm/addon-search';
+import { Channel } from '@tauri-apps/api/core';
 import '@xterm/xterm/css/xterm.css';
-import { writeTerminal, resizeTerminal } from '@/lib/ipc';
+import {
+    writeTerminal,
+    resizeTerminal,
+    registerTerminalChannel,
+    unregisterTerminalChannel,
+} from '@/lib/ipc';
 import { useTerminalStore } from '@/stores/terminalStore';
 import { useConnectionStore } from '@/stores/connectionStore';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -23,7 +29,6 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
     const termRef = useRef<Terminal | null>(null);
     const fitRef = useRef<FitAddon | null>(null);
     const searchRef = useRef<SearchAddon | null>(null);
-    const lastDataRef = useRef<string>('');
     const isActiveRef = useRef(isActive);
     isActiveRef.current = isActive;
 
@@ -77,7 +82,6 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
 
         resetSession(sessionId);
         term.reset();
-        lastDataRef.current = '';
 
         try {
             await reconnect(sessionId, profileId);
@@ -102,8 +106,6 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
 
     useEffect(() => {
         if (!containerRef.current) return;
-
-        lastDataRef.current = '';
 
         const term = new Terminal({
             fontFamily: effectiveSettings.fontFamily,
@@ -178,10 +180,32 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
             });
         }
 
+        let flushed = false;
+        const pendingChunks: string[] = [];
+
+        const dataChannel = new Channel<string>();
+        dataChannel.onmessage = (data: string) => {
+            if (flushed) {
+                term.write(data);
+            } else {
+                pendingChunks.push(data);
+            }
+        };
+
+        void registerTerminalChannel(sessionId, dataChannel).then(
+            (scrollback) => {
+                if (scrollback) term.write(scrollback);
+                for (const chunk of pendingChunks) term.write(chunk);
+                flushed = true;
+            },
+        );
+
         const handleClick = () => term.focus();
         containerRef.current.addEventListener('click', handleClick);
 
         return () => {
+            flushed = true;
+            void unregisterTerminalChannel(sessionId);
             fontReadyDone = true;
             onDataDisposable.dispose();
             onResizeDisposable.dispose();
@@ -261,18 +285,7 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         effectiveSettings.scrollback,
     ]);
 
-    // Write accumulated buffer data to terminal
-    useEffect(() => {
-        const term = termRef.current;
-        if (!term || !buffer) return;
-
-        const newData = buffer.data;
-        if (newData.length > lastDataRef.current.length) {
-            const chunk = newData.slice(lastDataRef.current.length);
-            term.write(chunk);
-            lastDataRef.current = newData;
-        }
-    }, [buffer]);
+    // Write accumulated buffer data to terminal — handled via Channel API in terminal creation effect
 
     // Global keyboard shortcuts for exited sessions (works without xterm focus)
     useEffect(() => {

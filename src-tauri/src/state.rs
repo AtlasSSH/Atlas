@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 use sqlx::SqlitePool;
+use tauri::ipc::Channel;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
@@ -37,6 +38,7 @@ pub struct SessionManager {
     pub sftp_sessions: Mutex<HashMap<Uuid, Arc<SftpSession>>>,
     pub home_dirs: Mutex<HashMap<Uuid, String>>,
     pub scrollback: Mutex<HashMap<Uuid, Vec<u8>>>,
+    pub terminal_channels: Mutex<HashMap<Uuid, Channel<String>>>,
     pub host_key_resolver: HostKeyResolver,
     pub passphrase_resolver: PassphraseResolver,
     pub credential_cache: SessionCredentialCache,
@@ -51,6 +53,7 @@ impl SessionManager {
             sftp_sessions: Mutex::new(HashMap::new()),
             home_dirs: Mutex::new(HashMap::new()),
             scrollback: Mutex::new(HashMap::new()),
+            terminal_channels: Mutex::new(HashMap::new()),
             host_key_resolver: HostKeyResolver::new(),
             passphrase_resolver: PassphraseResolver::new(),
             credential_cache: SessionCredentialCache::new(),
@@ -165,6 +168,29 @@ impl SessionManager {
 
     pub async fn clear_scrollback(&self, session_id: Uuid) {
         self.scrollback.lock().await.insert(session_id, Vec::new());
+    }
+
+    pub async fn register_terminal_channel(
+        &self,
+        session_id: Uuid,
+        channel: Channel<String>,
+    ) -> String {
+        let buffers = self.scrollback.lock().await;
+        let mut channels = self.terminal_channels.lock().await;
+        channels.insert(session_id, channel);
+        let scrollback = buffers
+            .get(&session_id)
+            .map(|b| String::from_utf8_lossy(b).into_owned())
+            .unwrap_or_default();
+        scrollback
+    }
+
+    pub async fn get_terminal_channel(&self, session_id: Uuid) -> Option<Channel<String>> {
+        self.terminal_channels.lock().await.get(&session_id).cloned()
+    }
+
+    pub async fn remove_terminal_channel(&self, session_id: Uuid) {
+        self.terminal_channels.lock().await.remove(&session_id);
     }
 }
 

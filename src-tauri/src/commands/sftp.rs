@@ -151,6 +151,9 @@ pub async fn create_remote_file(
     validate_remote_path(&path)?;
     let sm = get_session_manager(&app)?;
     let provider = ensure_provider(&sm, &session_id).await?;
+    if provider.stat(&path).await.is_ok() {
+        return Err(IpcError::new("FILE_EXISTS", "File already exists"));
+    }
     provider.create_file(&path).await.map_err(domain_to_ipc)
 }
 

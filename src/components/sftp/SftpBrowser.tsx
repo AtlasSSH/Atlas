@@ -411,6 +411,7 @@ export function SftpBrowser({
 
     const [newFileDialogOpen, setNewFileDialogOpen] = useState(false);
     const [newFileValue, setNewFileValue] = useState('');
+    const [newFileError, setNewFileError] = useState<string | null>(null);
 
     const [pendingUpload, setPendingUpload] = useState<PendingUpload | null>(
         null,
@@ -836,21 +837,39 @@ export function SftpBrowser({
         }
     }, [sessionId, currentPath, mkdirValue, fetchDir]);
 
-    const handleNewFile = useCallback(async () => {
-        if (!newFileValue.trim()) return;
-        const path = currentPath.endsWith('/')
-            ? `${currentPath}${newFileValue.trim()}`
-            : `${currentPath}/${newFileValue.trim()}`;
-        try {
-            await createRemoteFile(sessionId, path);
-            setNewFileValue('');
-            setNewFileDialogOpen(false);
-            useSftpStore.getState().clearCachedDir(sessionId, currentPath);
-            fetchDir(currentPath);
-        } catch (e) {
-            setError(extractErrorMessage(e));
-        }
-    }, [sessionId, currentPath, newFileValue, fetchDir]);
+    const openNewFileDialog = useCallback(() => {
+        setNewFileValue('');
+        setNewFileError(null);
+        setNewFileDialogOpen(true);
+    }, []);
+
+    const handleNewFile = useCallback(
+        async (e?: React.SyntheticEvent) => {
+            if (!newFileValue.trim()) return;
+            const path = currentPath.endsWith('/')
+                ? `${currentPath}${newFileValue.trim()}`
+                : `${currentPath}/${newFileValue.trim()}`;
+            const existing = await statRemoteFile(sessionId, path).catch(
+                () => null,
+            );
+            if (existing) {
+                e?.preventDefault();
+                setNewFileError('A file with this name already exists');
+                return;
+            }
+            try {
+                await createRemoteFile(sessionId, path);
+                setNewFileValue('');
+                setNewFileError(null);
+                useSftpStore.getState().clearCachedDir(sessionId, currentPath);
+                fetchDir(currentPath);
+            } catch (err) {
+                e?.preventDefault();
+                setNewFileError(extractErrorMessage(err));
+            }
+        },
+        [sessionId, currentPath, newFileValue, fetchDir],
+    );
 
     const handleDelete = useCallback((entry: FileEntry) => {
         setDeleteTargets([entry]);
@@ -1329,9 +1348,7 @@ export function SftpBrowser({
                             <FolderPlusIcon data-icon='inline-start' />
                             New Folder
                         </ContextMenuItem>
-                        <ContextMenuItem
-                            onClick={() => setNewFileDialogOpen(true)}
-                        >
+                        <ContextMenuItem onClick={openNewFileDialog}>
                             <FilePlusIcon data-icon='inline-start' />
                             New File
                         </ContextMenuItem>
@@ -1369,14 +1386,22 @@ export function SftpBrowser({
                     </AlertDialogHeader>
                     <Input
                         value={newFileValue}
-                        onChange={(e) => setNewFileValue(e.target.value)}
+                        onChange={(e) => {
+                            setNewFileValue(e.target.value);
+                            setNewFileError(null);
+                        }}
                         placeholder='File name'
-                        onKeyDown={(e) => e.key === 'Enter' && handleNewFile()}
+                        onKeyDown={(e) => e.key === 'Enter' && handleNewFile(e)}
                         autoFocus
                     />
+                    {newFileError && (
+                        <p className='text-destructive text-xs'>
+                            {newFileError}
+                        </p>
+                    )}
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleNewFile}>
+                        <AlertDialogAction onClick={(e) => handleNewFile(e)}>
                             Create
                         </AlertDialogAction>
                     </AlertDialogFooter>

@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, Channel } from '@tauri-apps/api/core';
 import type {
     ServerProfile,
     Folder,
@@ -90,6 +90,15 @@ export const searchTerminal = (
         query,
         options,
     });
+
+export const registerTerminalChannel = (
+    sessionId: string,
+    onData: Channel<string>,
+): Promise<string> =>
+    invoke<string>('register_terminal_channel', { sessionId, onData });
+
+export const unregisterTerminalChannel = (sessionId: string): Promise<void> =>
+    invoke<void>('unregister_terminal_channel', { sessionId });
 
 // --- SFTP commands ---
 
