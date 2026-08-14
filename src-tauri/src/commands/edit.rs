@@ -364,17 +364,12 @@ async fn run_watcher(
         return;
     }
 
-    // If we have a child process, spawn a blocking task to wait for it
-    let child_wait_task = if let Some(mut child_handle) = child {
-        let cancel_for_wait = cancel.clone();
-        Some(tokio::task::spawn_blocking(move || {
-            let status = child_handle.wait();
-            cancel_for_wait.store(true, Ordering::Relaxed);
-            status
-        }))
-    } else {
-        None
-    };
+    // Drop the child handle without waiting. Many editors (e.g. VS Code on
+    // Windows) use a launcher process that exits immediately while the real
+    // editor keeps running.  Waiting on the child would prematurely cancel
+    // the watcher and delete the temp file while the user is still editing.
+    // The watcher runs until the user explicitly calls stop_edit_file.
+    drop(child);
 
     // Main watcher loop with debounce
     let mut debounce: Option<std::pin::Pin<Box<tokio::time::Sleep>>> = None;
@@ -403,21 +398,7 @@ async fn run_watcher(
                 }
             }
             _ = tokio::time::sleep(Duration::from_millis(200)) => {
-                // Periodic check for cancel flag (child exit sets it)
-            }
-        }
-    }
-
-    // Wait for child wait task with a short timeout.
-    // If the editor exited normally, the task completes immediately.
-    // If the editor is still running (force-cancel), timeout and move on
-    // — the spawn_blocking task continues harmlessly in the background.
-    let mut editor_exited_normally = true;
-    if let Some(task) = child_wait_task {
-        match tokio::time::timeout(Duration::from_millis(500), task).await {
-            Ok(_) => {}
-            Err(_) => {
-                editor_exited_normally = false;
+                // Periodic check for cancel flag (stop_edit_file sets it)
             }
         }
     }
@@ -432,9 +413,9 @@ async fn run_watcher(
         };
     }
 
-    // Final upload only if the editor exited normally and was not force-stopped.
-    // When force-cancelled/stopped, we discard unsaved changes — the temp file is deleted below.
-    if editor_exited_normally && !force_stopped.load(Ordering::Relaxed) && temp_path.exists() {
+    // Final upload only if not force-stopped (user explicitly stopped).
+    // When force-stopped, we discard unsaved changes — the temp file is deleted below.
+    if !force_stopped.load(Ordering::Relaxed) && temp_path.exists() {
         perform_upload(&app, edit_id, session_id, &remote_path, &temp_path, &label).await;
     }
 

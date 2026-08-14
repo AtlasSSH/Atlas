@@ -70,8 +70,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
         set({ settings: merged });
         try {
             const { updateSettings: update } = await import('@/lib/ipc');
-            const updated = await update(merged);
-            set({ settings: updated });
+            await update(merged);
         } catch (e) {
             console.error('Failed to persist settings:', e);
         }

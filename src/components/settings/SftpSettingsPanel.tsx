@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
     Card,
     CardContent,
@@ -18,12 +18,22 @@ import { extractErrorMessage } from '@/lib/errors';
 export function SftpSettingsPanel() {
     const sftp = useSettingsStore((s) => s.settings.sftp);
     const updateSettings = useSettingsStore((s) => s.updateSettings);
+    const [localPath, setLocalPath] = useState(sftp.externalEditorPath);
+    const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        setLocalPath(sftp.externalEditorPath);
+    }, [sftp.externalEditorPath]);
 
     const handleEditorPathChange = useCallback(
         (value: string) => {
-            void updateSettings({
-                sftp: { ...sftp, externalEditorPath: value },
-            });
+            setLocalPath(value);
+            if (debounceRef.current) clearTimeout(debounceRef.current);
+            debounceRef.current = setTimeout(() => {
+                void updateSettings({
+                    sftp: { ...sftp, externalEditorPath: value },
+                });
+            }, 500);
         },
         [sftp, updateSettings],
     );
@@ -35,7 +45,10 @@ export function SftpSettingsPanel() {
                 handleEditorPathChange(path);
             }
         } catch (e) {
-            console.error('Failed to pick editor file:', extractErrorMessage(e));
+            console.error(
+                'Failed to pick editor file:',
+                extractErrorMessage(e),
+            );
         }
     }, [handleEditorPathChange]);
 
@@ -64,7 +77,7 @@ export function SftpSettingsPanel() {
                                 id='external-editor-path'
                                 className='font-mono text-xs'
                                 placeholder='System default'
-                                value={sftp.externalEditorPath}
+                                value={localPath}
                                 onChange={(e) =>
                                     handleEditorPathChange(e.target.value)
                                 }
