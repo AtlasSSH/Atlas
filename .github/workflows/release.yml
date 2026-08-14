@@ -82,7 +82,7 @@ jobs:
                   $tauriConf | ConvertTo-Json -Depth 10 | Set-Content src-tauri/tauri.conf.json
                   # Update Cargo.toml
                   $cargoToml = Get-Content src-tauri/Cargo.toml -Raw
-                  $cargoToml = $cargoToml -replace '(?m)^version = "[^"]*"', "version = "$VERSION""
+                  $cargoToml = $cargoToml -replace '(?m)^version = "[^"]*"', "version = `"$VERSION`""
                   Set-Content src-tauri/Cargo.toml $cargoToml
                   # Update package.json
                   $pkgJson = Get-Content package.json -Raw | ConvertFrom-Json
