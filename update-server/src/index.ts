@@ -403,7 +403,7 @@ body{
 .alt-btn svg{width:16px;height:16px;flex-shrink:0;opacity:.6;transition:opacity .2s}
 .alt-btn:hover svg{opacity:.9}
 .error-msg{color:var(--muted);font-size:.95rem;padding:24px;text-align:center;max-width:400px}
-.hidden{display:none}
+.hidden{display:none!important}
 footer{padding:28px 0 36px;font-size:.78rem;color:var(--muted);text-align:center;width:100%}
 footer a{color:var(--muted-light);text-decoration:none;transition:color .2s}
 footer a:hover{color:var(--text)}
