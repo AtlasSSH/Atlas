@@ -11,6 +11,7 @@ import { useTransferStore } from '@/stores/transferStore';
 export function useTransferEvents() {
     const updateProgress = useTransferStore((s) => s.updateProgress);
     const addTransfer = useTransferStore((s) => s.addTransfer);
+    const removeTransfer = useTransferStore((s) => s.removeTransfer);
 
     useEffect(() => {
         const unlisteners: Promise<() => void>[] = [];
@@ -37,6 +38,17 @@ export function useTransferEvents() {
                     updateProgress(e.payload.transferId, {
                         status: 'completed',
                     });
+                    setTimeout(() => {
+                        const transfers = useTransferStore.getState().transfers;
+                        const t = transfers[e.payload.transferId];
+                        if (
+                            t &&
+                            (t.status === 'completed' ||
+                                t.status === 'cancelled')
+                        ) {
+                            removeTransfer(e.payload.transferId);
+                        }
+                    }, 5000);
                 },
             ),
         );
@@ -53,5 +65,5 @@ export function useTransferEvents() {
         return () => {
             unlisteners.forEach((p) => p.then((un) => un()));
         };
-    }, [addTransfer, updateProgress]);
+    }, [addTransfer, updateProgress, removeTransfer]);
 }

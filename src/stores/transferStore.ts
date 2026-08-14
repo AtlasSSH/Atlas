@@ -29,6 +29,13 @@ export const useTransferStore = create<TransferStore>((set) => ({
             }
             return { transfers };
         });
+        setTimeout(() => {
+            const transfers = useTransferStore.getState().transfers;
+            const t = transfers[id];
+            if (t && (t.status === 'completed' || t.status === 'cancelled')) {
+                useTransferStore.getState().removeTransfer(id);
+            }
+        }, 5000);
     },
 
     retryTransfer: async (id) => {

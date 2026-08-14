@@ -92,6 +92,8 @@ pub fn run() {
             // Edit
             commands::edit::edit_remote_file,
             commands::edit::stop_edit_file,
+            commands::edit::list_edit_sessions,
+            commands::edit::reopen_edit_file,
             // Files
             commands::files::pick_local_file,
             commands::files::pick_local_folder,

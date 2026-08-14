@@ -103,6 +103,13 @@ export interface EditTransferStartedEvent {
     label: string;
 }
 
+export interface EditSessionStartedEvent {
+    editId: string;
+    sessionId: string;
+    remotePath: string;
+    tempPath: string;
+}
+
 export const EVENT_NAMES = {
     TERMINAL_DATA: 'terminal:data',
     TERMINAL_EXIT: 'terminal:exit',
@@ -120,6 +127,7 @@ export const EVENT_NAMES = {
     EDIT_ERROR: 'edit:error',
     EDIT_STOPPED: 'edit:stopped',
     EDIT_TRANSFER_STARTED: 'edit:transfer_started',
+    EDIT_SESSION_STARTED: 'edit:session_started',
 } as const;
 
 export type EventName = (typeof EVENT_NAMES)[keyof typeof EVENT_NAMES];

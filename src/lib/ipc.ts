@@ -16,6 +16,7 @@ import type {
     CreateFolderInput,
     AppSettings,
     EditResult,
+    EditSessionInfo,
 } from '@/types/ipc';
 import type { TerminalSearchResult } from '@/types/terminal';
 
@@ -187,6 +188,14 @@ export const editRemoteFile = (
 
 export const stopEditFile = (editId: string): Promise<void> =>
     invoke<void>('stop_edit_file', { editId });
+
+export const listEditSessions = (
+    sessionId: string,
+): Promise<EditSessionInfo[]> =>
+    invoke<EditSessionInfo[]>('list_edit_sessions', { sessionId });
+
+export const reopenEditFile = (editId: string): Promise<void> =>
+    invoke<void>('reopen_edit_file', { editId });
 
 // --- Transfer commands ---
 
