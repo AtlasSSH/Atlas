@@ -63,11 +63,11 @@ jobs:
             - name: Setup sccache
               uses: mozilla-actions/sccache-action@v0.0.9
 
-            - name: Build Rust (release)
+            - name: Build Rust (ci profile)
               working-directory: src-tauri
               env:
                   RUSTC_WRAPPER: sccache
-              run: cargo build --release --target ${{ matrix.target }}
+              run: cargo build --profile ci --target ${{ matrix.target }}
 
             - name: Show sccache stats
               run: sccache --show-stats
