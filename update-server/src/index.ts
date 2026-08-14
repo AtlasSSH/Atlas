@@ -526,6 +526,15 @@ async function init() {
 
     document.getElementById('loading').classList.add('hidden');
 
+    if (platforms.length === 0) {
+      const heroLeft = document.querySelector('.hero-left');
+      const msg = document.createElement('div');
+      msg.className = 'error-msg';
+      msg.textContent = 'No downloads available yet. Please check back soon.';
+      heroLeft.appendChild(msg);
+      return;
+    }
+
     const detected = detectPlatform();
     const primary = detected && manifest.platforms[detected] ? detected : platforms[0];
 
