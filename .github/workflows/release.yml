@@ -77,7 +77,6 @@ jobs:
             matrix:
                 target:
                     - aarch64-apple-darwin
-                    - x86_64-apple-darwin
         steps:
             - name: Checkout
               uses: actions/checkout@v4
@@ -197,7 +196,6 @@ jobs:
                   # Read signature files
                   WIN_SIG=$(cat release-files/Klyra_${GITHUB_REF_NAME}_x64-setup.exe.sig 2>/dev/null || echo "")
                   MAC_ARM_SIG=$(cat release-files/Klyra_${GITHUB_REF_NAME}_aarch64.dmg.sig 2>/dev/null || echo "")
-                  MAC_X86_SIG=$(cat release-files/Klyra_${GITHUB_REF_NAME}_x86_64.dmg.sig 2>/dev/null || echo "")
 
                   # Build platform entries
                   PLATFORMS=""
@@ -207,10 +205,6 @@ jobs:
                   if [ -n "$MAC_ARM_SIG" ]; then
                     [ -n "$PLATFORMS" ] && PLATFORMS="${PLATFORMS},"
                     PLATFORMS="${PLATFORMS}\"darwin-aarch64\":{\"signature\":\"${MAC_ARM_SIG}\",\"url\":\"${BASE}/Klyra_${GITHUB_REF_NAME}_aarch64.dmg\"}"
-                  fi
-                  if [ -n "$MAC_X86_SIG" ]; then
-                    [ -n "$PLATFORMS" ] && PLATFORMS="${PLATFORMS},"
-                    PLATFORMS="${PLATFORMS}\"darwin-x86_64\":{\"signature\":\"${MAC_X86_SIG}\",\"url\":\"${BASE}/Klyra_${GITHUB_REF_NAME}_x86_64.dmg\"}"
                   fi
 
                   cat > latest.json << EOF

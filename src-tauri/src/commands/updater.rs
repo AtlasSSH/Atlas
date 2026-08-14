@@ -24,7 +24,7 @@ pub async fn check_for_updates(app: tauri::AppHandle) -> Result<Option<UpdateInf
         Some(update) => Ok(Some(UpdateInfo {
             version: update.version.clone(),
             notes: update.body.clone(),
-            pub_date: Some(update.date.to_rfc3339()),
+            pub_date: update.date.map(|d| d.to_string()),
         })),
         None => Ok(None),
     }
@@ -56,7 +56,7 @@ pub async fn download_and_install_update(app: tauri::AppHandle) -> Result<(), St
         .await
         .map_err(|e| e.to_string())?;
 
-    app.restart().map_err(|e| e.to_string())?;
+    app.restart();
 
     Ok(())
 }
