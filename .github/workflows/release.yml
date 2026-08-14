@@ -179,7 +179,7 @@ jobs:
             - name: Prepare release files
               run: |
                   mkdir -p release-files
-                  find artifacts -name "*.exe" -o -name "*.exe.sig" -o -name "*.dmg" -o -name "*.dmg.sig" | while read f; do
+                  find artifacts \( -name "*.exe" -o -name "*.exe.sig" -o -name "*.dmg" -o -name "*.dmg.sig" \) | while read f; do
                     cp "$f" release-files/
                   done
                   ls -la release-files/
