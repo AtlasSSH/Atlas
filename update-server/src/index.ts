@@ -567,11 +567,11 @@ async function init() {
     if (loading) loading.remove();
     const existing = document.querySelector('.error-msg');
     if (existing) existing.remove();
-    const hero = document.querySelector('.hero');
+    const heroLeft = document.querySelector('.hero-left');
     const msg = document.createElement('div');
     msg.className = 'error-msg';
     msg.textContent = 'Downloads temporarily unavailable. Please try again later.';
-    hero.appendChild(msg);
+    heroLeft.appendChild(msg);
   }
 }
 
@@ -587,13 +587,13 @@ init();
     { t: 'output', text: '\u25cf nginx.service - high performance web server' },
     { t: 'success', text: '   Active: active (running) since Mon 2025-08-14' },
     { t: 'dim', text: '   Main PID: 12345 (nginx)' },
-    { t: 'prompt', text: '\nroot@prod-web-01:~$ ' },
+    { t: 'prompt', text: '\\nroot@prod-web-01:~$ ' },
     { t: 'cmd', text: 'docker ps --format "table {{.Names}}\\t{{.Status}}"' },
     { t: 'output', text: 'NAMES               STATUS' },
     { t: 'success', text: 'api-gateway         Up 3 days' },
     { t: 'success', text: 'auth-service        Up 3 days' },
     { t: 'warn', text: 'redis-cache         Restarting (1)' },
-    { t: 'prompt', text: '\nroot@prod-web-01:~$ ' },
+    { t: 'prompt', text: '\\nroot@prod-web-01:~$ ' },
     { t: 'cmd', text: 'tail -f /var/log/app.log' },
     { t: 'info', text: '[INFO]  Request: GET /api/users 200 12ms' },
     { t: 'info', text: '[INFO]  Request: POST /api/auth 200 45ms' },
@@ -601,7 +601,7 @@ init();
     { t: 'info', text: '[INFO]  Request: GET /api/health 200 3ms' },
     { t: 'err', text: '[ERROR] Connection timeout: db-secondary' },
     { t: 'info', text: '[INFO]  Request: GET /api/metrics 200 8ms' },
-    { t: 'prompt', text: '\nroot@prod-web-01:~$ ' },
+    { t: 'prompt', text: '\\nroot@prod-web-01:~$ ' },
     { t: 'cmd', text: '', cursor: true }
   ];
 
@@ -611,11 +611,6 @@ init();
 
   function nextLine() {
     if (lineIdx >= lines.length) {
-      lineIdx = 0;
-      term.innerHTML = '';
-      charIdx = 0;
-      currentLine = null;
-      setTimeout(nextLine, 2000);
       return;
     }
     var data = lines[lineIdx];
