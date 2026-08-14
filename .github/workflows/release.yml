@@ -57,16 +57,16 @@ jobs:
                   SCCACHE_DIR: ${{ runner.temp }}/sccache
               shell: pwsh
               run: |
-                  $ErrorActionPreference = 'Continue'
                   $endpoint = "https://$env:CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com"
                   aws s3 cp "s3://${{ env.R2_BUCKET }}/sccache/windows-x86_64.tar.gz" sccache.tar.gz --endpoint-url $endpoint 2>$null
-                  if (Test-Path sccache.tar.gz) {
+                  if ($LASTEXITCODE -eq 0 -and (Test-Path sccache.tar.gz)) {
                     tar -xzf sccache.tar.gz -C ${{ runner.temp }}
                     Remove-Item sccache.tar.gz
                     Write-Host "sccache cache restored from R2"
                   } else {
                     Write-Host "No sccache cache in R2 — starting cold"
                   }
+                  exit 0
 
             - name: Install frontend dependencies
               run: bun install --frozen-lockfile
@@ -98,10 +98,15 @@ jobs:
                     tar -czf sccache.tar.gz -C ${{ runner.temp }} sccache
                     $endpoint = "https://$env:CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com"
                     aws s3 cp sccache.tar.gz "s3://${{ env.R2_BUCKET }}/sccache/windows-x86_64.tar.gz" --endpoint-url $endpoint
-                    Write-Host "sccache cache uploaded to R2"
+                    if ($LASTEXITCODE -eq 0) {
+                      Write-Host "sccache cache uploaded to R2"
+                    } else {
+                      Write-Host "Failed to upload sccache cache — non-fatal"
+                    }
                   } else {
                     Write-Host "No sccache directory to upload"
                   }
+                  exit 0
 
             - name: Find installer artifacts
               id: find-artifacts
