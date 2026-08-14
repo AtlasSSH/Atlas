@@ -193,7 +193,7 @@ jobs:
                   for f in *.exe *.dmg *.sig; do
                     [ -f "$f" ] || continue
                     echo "Uploading $f to R2..."
-                    wrangler r2 object put "${{ env.R2_BUCKET }}/$f" --file="$f"
+                    wrangler r2 object put "${{ env.R2_BUCKET }}/$f" --file="$f" --remote
                   done
 
             - name: Generate and upload latest.json
@@ -233,7 +233,7 @@ jobs:
                   echo "Generated latest.json:"
                   cat latest.json
 
-                  wrangler r2 object put "${{ env.R2_BUCKET }}/latest.json" --file=latest.json
+                  wrangler r2 object put "${{ env.R2_BUCKET }}/latest.json" --file=latest.json --remote
 
             - name: Create GitHub Release
               uses: softprops/action-gh-release@v2
