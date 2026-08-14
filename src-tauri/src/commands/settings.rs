@@ -162,6 +162,7 @@ pub async fn update_settings(app: AppHandle, settings: serde_json::Value) -> Res
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AppSettings {
     #[serde(default)]
     pub terminal: TerminalSettings,
@@ -188,6 +189,7 @@ impl Default for AppSettings {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct TerminalSettings {
     pub font_family: String,
     pub font_size: u16,
@@ -200,6 +202,7 @@ pub struct TerminalSettings {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct SshSettings {
     pub connection_timeout_secs: u32,
     pub keepalive_enabled: bool,
@@ -215,6 +218,7 @@ pub struct SshSettings {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct SftpSettings {
     pub show_hidden_files: bool,
     pub default_download_dir: String,
@@ -225,12 +229,14 @@ pub struct SftpSettings {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct AppearanceSettings {
     pub theme: String,
     pub terminal_theme: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ShortcutsSettings {
     pub reconnect_key: String,
     pub close_tab_key: String,
