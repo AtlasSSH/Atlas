@@ -40,7 +40,7 @@
             "endpoints": [
                 "https://atlas.snakestudios.net/update/{{target}}/{{current_version}}"
             ],
-            "pubkey": "PLACEHOLDER_GENERATE_VIA_CARGO_TAURI_SIGNER",
+            "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFDRjgyOTgwMDU4OUQwRTIKUldUaTBJa0ZnQ240ckJocTVTWGxLRE5wOXNUVFovR0I2OWxwS3NRMi9Bb0huT29Rd3Z1dnJPeUYK",
             "dialog": false
         }
     }
