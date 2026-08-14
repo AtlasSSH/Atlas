@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -13,10 +13,14 @@ import {
     ChevronDownIcon,
     UploadIcon,
     DownloadIcon,
+    FileEditIcon,
+    FolderOpenIcon,
 } from 'lucide-react';
 import { useTransferStore } from '@/stores/transferStore';
+import { useEditSessionStore } from '@/stores/editSessionStore';
 import { cn } from '@/lib/utils';
 import type { TransferMeta } from '@/types/domain';
+import type { EditSessionInfo } from '@/types/ipc';
 
 interface TransferItemProps {
     transfer: TransferMeta;
@@ -154,6 +158,57 @@ const TransferItem = memo(function TransferItem({
     );
 });
 
+interface EditSessionItemProps {
+    session: EditSessionInfo;
+    onCancel: (editId: string) => void;
+    onReopen: (editId: string) => void;
+}
+
+const EditSessionItem = memo(function EditSessionItem({
+    session,
+    onCancel,
+    onReopen,
+}: EditSessionItemProps) {
+    const name = session.remotePath.split('/').pop() || session.remotePath;
+
+    return (
+        <div className='flex items-center gap-2 px-2 py-1.5'>
+            <FileEditIcon
+                className={cn('size-3.5 shrink-0', {
+                    'text-muted-foreground': !session.editorRunning,
+                })}
+            />
+            <span className='max-w-40 min-w-0 shrink truncate text-xs font-medium'>
+                {name}
+            </span>
+            <Badge
+                variant={session.editorRunning ? 'default' : 'outline'}
+                className='h-5 px-1 text-[10px]'
+            >
+                {session.editorRunning ? 'Running' : 'Stopped'}
+            </Badge>
+            <div className='flex shrink-0 items-center gap-1'>
+                <Button
+                    variant='ghost'
+                    size='icon'
+                    className='size-5'
+                    onClick={() => onReopen(session.editId)}
+                >
+                    <FolderOpenIcon className='size-3' />
+                </Button>
+                <Button
+                    variant='ghost'
+                    size='icon'
+                    className='size-5'
+                    onClick={() => onCancel(session.editId)}
+                >
+                    <XIcon className='size-3' />
+                </Button>
+            </div>
+        </div>
+    );
+});
+
 interface TransferPanelProps {
     sessionId: string;
 }
@@ -163,6 +218,8 @@ export function TransferPanel({ sessionId }: TransferPanelProps) {
     const cancelTransfer = useTransferStore((s) => s.cancelTransfer);
     const retryTransfer = useTransferStore((s) => s.retryTransfer);
     const clearCompleted = useTransferStore((s) => s.clearCompleted);
+    const editSessions = useEditSessionStore((s) => s.sessions);
+    const removeEditSession = useEditSessionStore((s) => s.removeSession);
 
     const sessionTransfers = useMemo(() => {
         return Object.values(transfers).filter(
@@ -170,47 +227,103 @@ export function TransferPanel({ sessionId }: TransferPanelProps) {
         );
     }, [transfers, sessionId]);
 
+    const sessionEditSessions = useMemo(() => {
+        return Object.values(editSessions).filter(
+            (s) => s.sessionId === sessionId,
+        );
+    }, [editSessions, sessionId]);
+
     const activeCount = sessionTransfers.filter(
         (t) => t.status === 'running' || t.status === 'queued',
     ).length;
 
-    if (sessionTransfers.length === 0) return null;
+    const handleCancelEdit = useCallback(
+        async (editId: string) => {
+            const { stopEditFile } = await import('@/lib/ipc');
+            await stopEditFile(editId);
+            removeEditSession(editId);
+        },
+        [removeEditSession],
+    );
+
+    const handleReopenEdit = useCallback(async (editId: string) => {
+        const { reopenEditFile } = await import('@/lib/ipc');
+        await reopenEditFile(editId);
+    }, []);
+
+    if (sessionTransfers.length === 0 && sessionEditSessions.length === 0)
+        return null;
 
     return (
-        <Collapsible
-            defaultOpen
-            className='bg-muted/30 max-h-48 overflow-y-auto'
-        >
-            <div className='flex items-center gap-2 px-2 py-1'>
-                <CollapsibleTrigger asChild>
-                    <Button variant='ghost' size='icon' className='size-6'>
-                        <ChevronDownIcon data-icon className='size-3' />
-                    </Button>
-                </CollapsibleTrigger>
-                <span className='text-xs font-medium'>
-                    Transfers ({activeCount} active)
-                </span>
-                <Button
-                    variant='ghost'
-                    size='sm'
-                    className='ml-auto h-6 text-xs'
-                    onClick={() => clearCompleted()}
-                >
-                    Clear done
-                </Button>
-            </div>
-            <CollapsibleContent>
-                {sessionTransfers.map((transfer, i) => (
-                    <div key={transfer.id}>
-                        {i > 0 && <Separator />}
-                        <TransferItem
-                            transfer={transfer}
-                            onCancel={cancelTransfer}
-                            onRetry={retryTransfer}
-                        />
+        <div className='bg-muted/30 max-h-48 overflow-y-auto'>
+            {sessionTransfers.length > 0 && (
+                <Collapsible defaultOpen>
+                    <div className='flex items-center gap-2 px-2 py-1'>
+                        <CollapsibleTrigger asChild>
+                            <Button
+                                variant='ghost'
+                                size='icon'
+                                className='size-6'
+                            >
+                                <ChevronDownIcon data-icon className='size-3' />
+                            </Button>
+                        </CollapsibleTrigger>
+                        <span className='text-xs font-medium'>
+                            Transfers ({activeCount} active)
+                        </span>
+                        <Button
+                            variant='ghost'
+                            size='sm'
+                            className='ml-auto h-6 text-xs'
+                            onClick={() => clearCompleted()}
+                        >
+                            Clear done
+                        </Button>
                     </div>
-                ))}
-            </CollapsibleContent>
-        </Collapsible>
+                    <CollapsibleContent>
+                        {sessionTransfers.map((transfer, i) => (
+                            <div key={transfer.id}>
+                                {i > 0 && <Separator />}
+                                <TransferItem
+                                    transfer={transfer}
+                                    onCancel={cancelTransfer}
+                                    onRetry={retryTransfer}
+                                />
+                            </div>
+                        ))}
+                    </CollapsibleContent>
+                </Collapsible>
+            )}
+            {sessionEditSessions.length > 0 && (
+                <Collapsible defaultOpen>
+                    <div className='flex items-center gap-2 px-2 py-1'>
+                        <CollapsibleTrigger asChild>
+                            <Button
+                                variant='ghost'
+                                size='icon'
+                                className='size-6'
+                            >
+                                <ChevronDownIcon data-icon className='size-3' />
+                            </Button>
+                        </CollapsibleTrigger>
+                        <span className='text-xs font-medium'>
+                            Edit Sessions ({sessionEditSessions.length})
+                        </span>
+                    </div>
+                    <CollapsibleContent>
+                        {sessionEditSessions.map((session, i) => (
+                            <div key={session.editId}>
+                                {i > 0 && <Separator />}
+                                <EditSessionItem
+                                    session={session}
+                                    onCancel={handleCancelEdit}
+                                    onReopen={handleReopenEdit}
+                                />
+                            </div>
+                        ))}
+                    </CollapsibleContent>
+                </Collapsible>
+            )}
+        </div>
     );
 }

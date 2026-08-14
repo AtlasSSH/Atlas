@@ -51,6 +51,14 @@ export interface EditResult {
     downloadTransferId: string;
 }
 
+export interface EditSessionInfo {
+    editId: string;
+    sessionId: string;
+    remotePath: string;
+    tempPath: string;
+    editorRunning: boolean;
+}
+
 export interface AppSettings {
     terminal: TerminalSettings;
     ssh: SshSettings;

@@ -10,5 +10,6 @@ pub struct EditSession {
     pub remote_path: String,
     pub temp_path: PathBuf,
     pub cancel: Arc<AtomicBool>,
+    pub force_stopped: Arc<AtomicBool>,
     pub current_upload_transfer_id: Mutex<Option<Uuid>>,
 }

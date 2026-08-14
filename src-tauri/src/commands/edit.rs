@@ -104,8 +104,12 @@ pub async fn edit_remote_file(
     let sid = Uuid::parse_str(&session_id)
         .map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?;
 
-    // Duplicate check: return existing edit_id if same file is already being edited
-    // If the existing session's cancel flag is true (editor has exited), remove it and proceed
+    // Duplicate check: if same file is already being edited, force-cancel the old session
+    // and proceed with a fresh edit. This handles both cases:
+    //   - Editor still open (cancel == false): force-cancel, no unsaved upload
+    //   - Editor exited but session not cleaned up (cancel == true): stale, remove it
+    let mut upload_tid_to_cancel = None;
+    let mut old_temp_path = None;
     {
         let state = app.state::<std::sync::Mutex<AppState>>();
         let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
@@ -113,22 +117,37 @@ pub async fn edit_remote_file(
             .edit_sessions
             .lock()
             .map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
-        let mut stale_key = None;
+        let mut to_remove = None;
         for (key, existing) in sessions.iter() {
             if existing.session_id == sid && existing.remote_path == remote_path {
-                if existing.cancel.load(Ordering::Relaxed) {
-                    stale_key = Some(*key);
-                    break;
-                } else {
-                    return Ok(EditResult {
-                        edit_id: existing.edit_id.to_string(),
-                        download_transfer_id: String::new(),
-                    });
+                // Force-cancel the old session
+                existing.cancel.store(true, Ordering::Relaxed);
+                existing.force_stopped.store(true, Ordering::Relaxed);
+                // Extract any ongoing upload transfer ID for cancellation outside the lock
+                if let Ok(mut tid) = existing.current_upload_transfer_id.lock() {
+                    upload_tid_to_cancel = tid.take();
                 }
+                old_temp_path = Some(existing.temp_path.clone());
+                to_remove = Some(*key);
+                break;
             }
         }
-        if let Some(key) = stale_key {
+        if let Some(key) = to_remove {
             sessions.remove(&key);
+        }
+    }
+
+    // Cancel any ongoing upload transfer (outside the lock to avoid non-Send issues)
+    if let Some(upload_tid) = upload_tid_to_cancel {
+        if let Ok(tm) = get_transfer_manager(&app) {
+            let _ = tm.cancel_transfer(upload_tid).await;
+        }
+    }
+
+    // Delete old temp file to prevent stale watcher from uploading it
+    if let Some(old_path) = old_temp_path {
+        if old_path.exists() {
+            let _ = std::fs::remove_file(&old_path);
         }
     }
 
@@ -241,12 +260,14 @@ pub async fn edit_remote_file(
 
         // Register edit session
         let cancel = Arc::new(AtomicBool::new(false));
+        let force_stopped = Arc::new(AtomicBool::new(false));
         let session = EditSession {
             edit_id,
             session_id: sid,
             remote_path: remote_path_clone.clone(),
             temp_path: temp_path_clone.clone(),
             cancel: cancel.clone(),
+            force_stopped: force_stopped.clone(),
             current_upload_transfer_id: std::sync::Mutex::new(None),
         };
 
@@ -259,6 +280,15 @@ pub async fn edit_remote_file(
             };
         }
 
+        // Notify frontend that a new edit session is active
+        events::emit_edit_session_started(
+            &app_handle,
+            edit_id,
+            sid,
+            &remote_path_clone,
+            &temp_path_clone.to_string_lossy(),
+        );
+
         // Start watcher
         run_watcher(
             app_handle,
@@ -267,6 +297,7 @@ pub async fn edit_remote_file(
             remote_path_clone,
             temp_path_clone,
             cancel,
+            force_stopped,
             child,
             label_clone,
         )
@@ -286,6 +317,7 @@ async fn run_watcher(
     remote_path: String,
     temp_path: std::path::PathBuf,
     cancel: Arc<AtomicBool>,
+    force_stopped: Arc<AtomicBool>,
     child: Option<std::process::Child>,
     label: String,
 ) {
@@ -364,9 +396,11 @@ async fn run_watcher(
                     std::future::pending::<()>().await;
                 }
             } => {
-                // Debounce elapsed — perform upload
+                // Debounce elapsed — perform upload (unless cancelled)
                 debounce = None;
-                perform_upload(&app, edit_id, session_id, &remote_path, &temp_path, &label).await;
+                if !cancel.load(Ordering::Relaxed) {
+                    perform_upload(&app, edit_id, session_id, &remote_path, &temp_path, &label).await;
+                }
             }
             _ = tokio::time::sleep(Duration::from_millis(200)) => {
                 // Periodic check for cancel flag (child exit sets it)
@@ -374,9 +408,18 @@ async fn run_watcher(
         }
     }
 
-    // Wait for child wait task to complete if present
+    // Wait for child wait task with a short timeout.
+    // If the editor exited normally, the task completes immediately.
+    // If the editor is still running (force-cancel), timeout and move on
+    // — the spawn_blocking task continues harmlessly in the background.
+    let mut editor_exited_normally = true;
     if let Some(task) = child_wait_task {
-        let _ = task.await;
+        match tokio::time::timeout(Duration::from_millis(500), task).await {
+            Ok(_) => {}
+            Err(_) => {
+                editor_exited_normally = false;
+            }
+        }
     }
 
     // Remove session from state BEFORE final upload to avoid stale session blocking re-editing
@@ -389,8 +432,9 @@ async fn run_watcher(
         };
     }
 
-    // Final upload (can still complete in background — session is already removed)
-    if temp_path.exists() {
+    // Final upload only if the editor exited normally and was not force-stopped.
+    // When force-cancelled/stopped, we discard unsaved changes — the temp file is deleted below.
+    if editor_exited_normally && !force_stopped.load(Ordering::Relaxed) && temp_path.exists() {
         perform_upload(&app, edit_id, session_id, &remote_path, &temp_path, &label).await;
     }
 
@@ -415,6 +459,11 @@ async fn perform_upload(
     temp_path: &std::path::Path,
     label: &str,
 ) {
+    if !temp_path.exists() {
+        tracing::info!("Temp file no longer exists, skipping upload");
+        return;
+    }
+
     let tm = match get_transfer_manager(app) {
         Ok(tm) => tm,
         Err(e) => {
@@ -524,6 +573,7 @@ pub async fn stop_edit_file(
 
         if let Some(session) = sessions.get(&eid) {
             session.cancel.store(true, Ordering::Relaxed);
+            session.force_stopped.store(true, Ordering::Relaxed);
             session
                 .current_upload_transfer_id
                 .lock()
@@ -539,6 +589,88 @@ pub async fn stop_edit_file(
         if let Ok(tm) = get_transfer_manager(&app) {
             let _ = tm.cancel_transfer(tid).await;
         }
+    }
+
+    Ok(())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditSessionInfo {
+    pub edit_id: String,
+    pub session_id: String,
+    pub remote_path: String,
+    pub temp_path: String,
+    pub editor_running: bool,
+}
+
+#[tauri::command]
+pub async fn list_edit_sessions(
+    app: AppHandle,
+    session_id: String,
+) -> Result<Vec<EditSessionInfo>, IpcError> {
+    let sid = Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?;
+
+    let state = app.state::<std::sync::Mutex<AppState>>();
+    let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+    let sessions = s
+        .edit_sessions
+        .lock()
+        .map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+
+    let result = sessions
+        .iter()
+        .filter(|(_, session)| session.session_id == sid)
+        .map(|(_, session)| EditSessionInfo {
+            edit_id: session.edit_id.to_string(),
+            session_id: session.session_id.to_string(),
+            remote_path: session.remote_path.clone(),
+            temp_path: session.temp_path.to_string_lossy().to_string(),
+            editor_running: !session.cancel.load(Ordering::Relaxed),
+        })
+        .collect();
+
+    Ok(result)
+}
+
+#[tauri::command]
+pub async fn reopen_edit_file(
+    app: AppHandle,
+    edit_id: String,
+) -> Result<(), IpcError> {
+    let eid = Uuid::parse_str(&edit_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?;
+
+    let temp_path = {
+        let state = app.state::<std::sync::Mutex<AppState>>();
+        let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+        let sessions = s
+            .edit_sessions
+            .lock()
+            .map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+        sessions
+            .get(&eid)
+            .map(|session| session.temp_path.clone())
+            .ok_or_else(|| IpcError::new("NOT_FOUND", "Edit session not found"))?
+    };
+
+    let pool = get_pool(&app)?;
+    let editor_path = settings_repo::get_setting(&pool, "sftp_external_editor_path")
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+
+    if !editor_path.is_empty() {
+        StdCommand::new(&editor_path)
+            .arg(&temp_path)
+            .spawn()
+            .map_err(|e| IpcError::new("EDITOR_LAUNCH_FAILED", format!("Failed to launch editor '{}': {}", editor_path, e)))?;
+    } else {
+        app.opener()
+            .open_path(temp_path.to_string_lossy().as_ref(), None::<&str>)
+            .map_err(|e| IpcError::new("EDITOR_LAUNCH_FAILED", format!("Failed to open system editor: {}", e)))?;
     }
 
     Ok(())

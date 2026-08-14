@@ -17,6 +17,7 @@ pub const EDIT_UPLOADED: &str = "edit:uploaded";
 pub const EDIT_ERROR: &str = "edit:error";
 pub const EDIT_STOPPED: &str = "edit:stopped";
 pub const EDIT_TRANSFER_STARTED: &str = "edit:transfer_started";
+pub const EDIT_SESSION_STARTED: &str = "edit:session_started";
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -349,4 +350,29 @@ pub fn emit_edit_transfer_started(
         label: label.to_string(),
     };
     let _ = app.emit(EDIT_TRANSFER_STARTED, payload);
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditSessionStartedPayload {
+    pub edit_id: String,
+    pub session_id: String,
+    pub remote_path: String,
+    pub temp_path: String,
+}
+
+pub fn emit_edit_session_started(
+    app: &AppHandle,
+    edit_id: Uuid,
+    session_id: Uuid,
+    remote_path: &str,
+    temp_path: &str,
+) {
+    let payload = EditSessionStartedPayload {
+        edit_id: edit_id.to_string(),
+        session_id: session_id.to_string(),
+        remote_path: remote_path.to_string(),
+        temp_path: temp_path.to_string(),
+    };
+    let _ = app.emit(EDIT_SESSION_STARTED, payload);
 }

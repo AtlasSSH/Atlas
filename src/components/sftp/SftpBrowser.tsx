@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { useColumnResize } from '@/hooks/useColumnResize';
 import { useRubberBandSelect } from '@/hooks/useRubberBandSelect';
+import { useEditSessionEvents } from '@/hooks/useEditSessionEvents';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -322,6 +323,8 @@ export function SftpBrowser({
     const profileRef = useRef<ServerProfile | null>(null);
     const [columnWidths, setColumnWidths] = useState<ColumnWidths | null>(null);
     const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEditSessionEvents(sessionId);
 
     useEffect(() => {
         if (!profileId) {

@@ -16,4 +16,5 @@ export type {
     EditErrorEvent,
     EditStoppedEvent,
     EditTransferStartedEvent,
+    EditSessionStartedEvent,
 } from '@/types/events';
