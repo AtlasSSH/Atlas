@@ -90,11 +90,6 @@ export default {
                 return handleLandingPage();
             }
 
-            // GET /latest.json (direct manifest access, useful for debugging)
-            if (path === '/latest.json') {
-                return handleManifestDirect(env);
-            }
-
             return new Response('Not found', {
                 status: 404,
                 headers: CORS_HEADERS,
@@ -178,29 +173,20 @@ async function handleReleaseDownload(
     }
 
     const headers = new Headers(CORS_HEADERS);
-    headers.set('Content-Type', getContentType(filename));
-    headers.set('Content-Disposition', `attachment; filename="${filename}"`);
-    headers.set('Cache-Control', 'public, max-age=3600');
 
-    return new Response(object.body, { headers });
-}
-
-async function handleManifestDirect(env: Env): Promise<Response> {
-    const manifestObj = await env.R2.get('releases/latest.json');
-    if (!manifestObj) {
-        return new Response('Manifest not found', {
-            status: 404,
-            headers: CORS_HEADERS,
-        });
+    if (filename === 'latest.json') {
+        headers.set('Content-Type', 'application/json');
+        headers.set('Cache-Control', 'no-cache');
+    } else {
+        headers.set('Content-Type', getContentType(filename));
+        headers.set(
+            'Content-Disposition',
+            `attachment; filename="${filename}"`,
+        );
+        headers.set('Cache-Control', 'public, max-age=3600');
     }
 
-    return new Response(manifestObj.body, {
-        headers: {
-            ...CORS_HEADERS,
-            'Content-Type': 'application/json',
-            'Cache-Control': 'no-cache',
-        },
-    });
+    return new Response(object.body, { headers });
 }
 
 const ICON_MAP: Record<string, string> = {
@@ -422,7 +408,7 @@ footer a:hover{color:var(--text)}
 <div class="container">
 <div class="hero">
 <div class="hero-left">
-<div class="logo-wrap"><img src="/releases/logo.png" alt="Server Atlas" class="logo"></div>
+<div class="logo-wrap"><img src="/icon/128" alt="Server Atlas" class="logo"></div>
 <h1>Server Atlas</h1>
 <p class="subtitle">A modern SSH client with built-in terminal, SFTP, and multi-server management. Connect, manage, and monitor your servers from one app.</p>
 <a id="primary-download" class="download-btn hidden" href="#">
@@ -520,7 +506,7 @@ function formatDate(dateStr) {
 
 async function init() {
   try {
-    const res = await fetch('/latest.json');
+    const res = await fetch('/releases/latest.json');
     if (!res.ok) throw new Error('Failed to fetch manifest');
     const manifest = await res.json();
     const platforms = Object.keys(manifest.platforms || {});
