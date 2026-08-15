@@ -85,6 +85,16 @@ export default {
                 return handleIconRequest(env, iconMatch[1]);
             }
 
+            // GET /robots.txt
+            if (path === '/robots.txt') {
+                return handleRobotsTxt();
+            }
+
+            // GET /sitemap.xml
+            if (path === '/sitemap.xml') {
+                return handleSitemapXml();
+            }
+
             // GET / (landing page)
             if (path === '/') {
                 return handleLandingPage(env);
@@ -225,25 +235,138 @@ async function handleIconRequest(env: Env, size: string): Promise<Response> {
     return new Response(object.body, { headers });
 }
 
+const BASE_URL = 'https://atlas.snakestudios.net';
+
+function handleRobotsTxt(): Response {
+    const body =
+        'User-agent: *\nAllow: /\nSitemap: https://atlas.snakestudios.net/sitemap.xml\n';
+    return new Response(body, {
+        headers: {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'Cache-Control': 'public, max-age=86400',
+        },
+    });
+}
+
+function handleSitemapXml(): Response {
+    const body = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://atlas.snakestudios.net/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>`;
+    return new Response(body, {
+        headers: {
+            'Content-Type': 'application/xml; charset=utf-8',
+            'Cache-Control': 'public, max-age=86400',
+        },
+    });
+}
+
 async function handleLandingPage(env: Env): Promise<Response> {
     let manifestJson = 'null';
+    let manifest: LatestManifest | null = null;
     const manifestObj = await env.R2.get('releases/latest.json');
     if (manifestObj) {
-        const manifest = await manifestObj.json();
+        manifest = (await manifestObj.json()) as LatestManifest;
         manifestJson = JSON.stringify(manifest);
     }
+
+    const version = manifest?.version ?? '';
+    const pubDate = manifest?.pub_date ?? '';
+    const notes = manifest?.notes ?? '';
+    const platforms = manifest?.platforms ?? {};
+
+    const platformNames: Record<string, string> = {
+        'windows-x86_64': 'Windows',
+        'darwin-aarch64': 'macOS (Apple Silicon)',
+        'darwin-x86_64': 'macOS (Intel)',
+    };
+
+    const downloadUrls = Object.values(platforms).map((p) => p.url);
+    const firstDownloadUrl = downloadUrls[0] ?? `${BASE_URL}/`;
+    const operatingSystems =
+        Object.keys(platforms).length > 0
+            ? Object.keys(platforms)
+                  .map((k) => platformNames[k] ?? k)
+                  .join(', ')
+            : 'Windows, macOS';
+
+    const jsonLd = {
+        '@context': 'https://schema.org',
+        '@type': 'SoftwareApplication',
+        name: 'Server Atlas',
+        applicationCategory: 'DeveloperApplication',
+        operatingSystem: operatingSystems,
+        description:
+            'A modern SSH client with built-in terminal, SFTP, and multi-server management.',
+        url: `${BASE_URL}/`,
+        downloadUrl: firstDownloadUrl,
+        ...(version ? { softwareVersion: version } : {}),
+        offers: {
+            '@type': 'Offer',
+            price: '0',
+            priceCurrency: 'USD',
+        },
+        publisher: {
+            '@type': 'Organization',
+            name: 'Snake Studios',
+            url: 'https://snakestudios.net',
+        },
+    };
+
+    const noscriptDownloadLinks = Object.entries(platforms)
+        .map(
+            ([key, entry]) =>
+                `<a href="${entry.url}">${platformNames[key] ?? key}</a>`,
+        )
+        .join('<br>\n      ');
+
+    const noscriptVersion = version
+        ? `<p><strong>Version:</strong> v${version}${pubDate ? ` (released ${pubDate})` : ''}</p>`
+        : '';
+    const noscriptNotes = notes
+        ? `<div style="margin-top:16px;padding:16px;border:1px solid #333;border-radius:8px;background:#111"><strong>Release Notes:</strong><br>${notes}</div>`
+        : '';
 
     const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Server Atlas is a modern SSH client with built-in terminal, SFTP, and multi-server management. Connect to Linux and Unix servers from Windows or macOS.">
+<meta name="keywords" content="ssh client, sftp, terminal emulator, remote server management, connect to linux, windows ssh client, macOS ssh client, multi-server management, Server Atlas, portable ssh, remote desktop, vnc, rdp, linux, unix, remote, sftp client, ssh terminal, devops tool">
+<meta name="author" content="Snake Studios">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#070710">
+<meta name="color-scheme" content="dark">
+<meta name="application-name" content="Server Atlas">
+<link rel="canonical" href="${BASE_URL}/">
 <link rel="icon" type="image/x-icon" href="/icon/ico">
 <link rel="icon" type="image/png" sizes="32x32" href="/icon/32">
 <link rel="icon" type="image/png" sizes="128x128" href="/icon/128">
-<script>const MANIFEST = ${manifestJson};</script>
 <link rel="apple-touch-icon" sizes="128x128" href="/icon/128">
-<title>Server Atlas — Download</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Server Atlas">
+<meta property="og:title" content="Server Atlas: SSH Client with Terminal & SFTP">
+<meta property="og:description" content="A modern SSH client with built-in terminal, SFTP, and multi-server management. Connect to Linux and Unix servers from Windows or macOS.">
+<meta property="og:url" content="${BASE_URL}/">
+<meta property="og:image" content="${BASE_URL}/icon/310">
+<meta property="og:image:alt" content="Server Atlas app icon">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="310">
+<meta property="og:image:height" content="310">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Server Atlas: SSH Client with Terminal & SFTP">
+<meta name="twitter:description" content="A modern SSH client with built-in terminal, SFTP, and multi-server management.">
+<meta name="twitter:image" content="${BASE_URL}/icon/310">
+<meta name="twitter:image:alt" content="Server Atlas app icon">
+<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
+<script>const MANIFEST = ${manifestJson};</script>
+<title>Server Atlas: SSH Client with Terminal & SFTP | Download</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
@@ -441,10 +564,10 @@ footer a:hover{color:var(--text)}
 <div class="glow-1"></div>
 <div class="glow-2"></div>
 <div class="glow-3"></div>
-<div class="container">
+<main class="container">
 <div class="hero">
 <div class="hero-left">
-<div class="logo-wrap"><img src="/icon/128" alt="Server Atlas" class="logo"></div>
+<div class="logo-wrap"><img src="/icon/128" alt="Server Atlas" class="logo" width="72" height="72" loading="eager"></div>
 <h1>Server Atlas</h1>
 <p class="subtitle">A modern SSH client with built-in terminal, SFTP, and multi-server management. Connect, manage, and monitor your servers from one app.</p>
 <div class="download-wrap hidden" id="download-wrap">
@@ -510,7 +633,16 @@ footer a:hover{color:var(--text)}
 <div id="history-list" class="history-list"></div>
 </div>
 <footer>Built by <a href="https://snakestudios.net" target="_blank" rel="noopener">Snake Studios</a></footer>
+</main>
+<noscript>
+<div style="max-width:680px;margin:0 auto;padding:40px 24px;color:#ececf4;background:#070710;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<h1>Server Atlas: SSH Client with Terminal & SFTP</h1>
+<p style="margin-top:12px;font-size:1.1rem;color:#a0a0b8">A modern SSH client with built-in terminal, SFTP, and multi-server management. Connect to Linux and Unix servers from Windows or macOS.</p>
+${noscriptVersion}
+${noscriptDownloadLinks ? `<div style="margin-top:16px"><strong>Downloads:</strong><br>\n      ${noscriptDownloadLinks}</div>` : ''}
+${noscriptNotes}
 </div>
+</noscript>
 <script>
 const PLATFORM_INFO = {
   'windows-x86_64': {
@@ -703,7 +835,9 @@ init();
     return new Response(html, {
         headers: {
             'Content-Type': 'text/html; charset=utf-8',
-            'Cache-Control': 'no-cache',
+            'Cache-Control': 'public, max-age=300',
+            'X-Content-Type-Options': 'nosniff',
+            'Referrer-Policy': 'strict-origin-when-cross-origin',
         },
     });
 }
