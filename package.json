@@ -7,7 +7,7 @@
         "dev": "vite",
         "build": "tsc && vite build",
         "preview": "vite preview",
-        "tauri": "tauri",
+        "tauri": "dotenv -e .env -- tauri",
         "format": "prettier --write .",
         "format:check": "prettier --check ."
     },
@@ -50,6 +50,7 @@
         "@types/react": "^19.1.8",
         "@types/react-dom": "^19.1.6",
         "@vitejs/plugin-react": "^4.6.0",
+        "dotenv-cli": "^11.0.0",
         "jsdom": "^30.0.1",
         "prettier": "^3.9.6",
         "prettier-plugin-tailwindcss": "^0.8.1",

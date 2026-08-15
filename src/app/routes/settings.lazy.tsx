@@ -1,14 +1,6 @@
 import { createLazyFileRoute, Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
 import { ArrowLeftIcon } from 'lucide-react';
 import {
     Tooltip,
@@ -19,6 +11,10 @@ import { KeyBrowser } from '@/components/settings/KeyBrowser';
 import { ProfileManagement } from '@/components/settings/ProfileManagement';
 import { ShortcutsSettings } from '@/components/settings/ShortcutsSettings';
 import { SftpSettingsPanel } from '@/components/settings/SftpSettingsPanel';
+import { TerminalSettingsPanel } from '@/components/settings/TerminalSettingsPanel';
+import { SshSettingsPanel } from '@/components/settings/SshSettingsPanel';
+import { AppearanceSettingsPanel } from '@/components/settings/AppearanceSettingsPanel';
+import { SecuritySettingsPanel } from '@/components/settings/SecuritySettingsPanel';
 
 export const Route = createLazyFileRoute('/settings')({
     component: SettingsPage,
@@ -52,25 +48,11 @@ function SettingsPage() {
                         <TabsTrigger value='security'>Security</TabsTrigger>
                     </TabsList>
                     <TabsContent value='terminal'>
-                        <SettingsCard
-                            title='Terminal'
-                            description='Configure terminal font, cursor, and rendering preferences.'
-                        >
-                            <div className='text-muted-foreground text-sm'>
-                                Terminal settings will be available in Phase 2.
-                            </div>
-                        </SettingsCard>
+                        <TerminalSettingsPanel />
                     </TabsContent>
                     <TabsContent value='ssh'>
-                        <div className='space-y-4'>
-                            <SettingsCard
-                                title='SSH'
-                                description='Configure SSH connection defaults, keepalive, and key management.'
-                            >
-                                <div className='text-muted-foreground text-sm'>
-                                    SSH settings will be available in Phase 4.
-                                </div>
-                            </SettingsCard>
+                        <div className='flex flex-col gap-4'>
+                            <SshSettingsPanel />
                             <KeyBrowser />
                         </div>
                     </TabsContent>
@@ -78,15 +60,7 @@ function SettingsPage() {
                         <SftpSettingsPanel />
                     </TabsContent>
                     <TabsContent value='appearance'>
-                        <SettingsCard
-                            title='Appearance'
-                            description='Configure theme, terminal colors, and UI density.'
-                        >
-                            <div className='text-muted-foreground text-sm'>
-                                Appearance settings will be available in Phase
-                                3.
-                            </div>
-                        </SettingsCard>
+                        <AppearanceSettingsPanel />
                     </TabsContent>
                     <TabsContent value='profiles'>
                         <ProfileManagement />
@@ -95,40 +69,10 @@ function SettingsPage() {
                         <ShortcutsSettings />
                     </TabsContent>
                     <TabsContent value='security'>
-                        <SettingsCard
-                            title='Security'
-                            description='Manage cached credentials, host keys, and security preferences.'
-                        >
-                            <div className='text-muted-foreground text-sm'>
-                                Security settings will be available in Phase 4.
-                            </div>
-                        </SettingsCard>
+                        <SecuritySettingsPanel />
                     </TabsContent>
                 </Tabs>
             </div>
         </div>
-    );
-}
-
-function SettingsCard({
-    title,
-    description,
-    children,
-}: {
-    title: string;
-    description: string;
-    children: React.ReactNode;
-}) {
-    return (
-        <Card className='max-w-2xl'>
-            <CardHeader>
-                <CardTitle>{title}</CardTitle>
-                <CardDescription>{description}</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <Separator className='mb-4' />
-                {children}
-            </CardContent>
-        </Card>
     );
 }

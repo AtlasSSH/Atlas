@@ -24,6 +24,11 @@ dist-ssr
 *.sln
 *.sw?
 
+# Environment variables / secrets
+.env
+.env.*
+!.env.example
+
 # Cloudflare Worker generated types
 update-server/worker-configuration.d.ts
 .wrangler
