@@ -4,7 +4,7 @@ import { ThemeProvider } from '@/components/theme-provider';
 
 export function App() {
     return (
-        <ThemeProvider defaultTheme='system' storageKey='klyra-theme'>
+        <ThemeProvider defaultTheme='system' storageKey='atlas-theme'>
             <RouterProvider router={router} />
         </ThemeProvider>
     );

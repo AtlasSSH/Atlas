@@ -2,7 +2,6 @@ use tauri::{AppHandle, Emitter};
 use uuid::Uuid;
 use serde::Serialize;
 
-pub const TERMINAL_DATA: &str = "terminal:data";
 pub const TERMINAL_EXIT: &str = "terminal:exit";
 pub const CONNECTION_STATE: &str = "connection:state";
 pub const CONNECTION_ERROR: &str = "connection:error";
@@ -18,13 +17,6 @@ pub const EDIT_ERROR: &str = "edit:error";
 pub const EDIT_STOPPED: &str = "edit:stopped";
 pub const EDIT_TRANSFER_STARTED: &str = "edit:transfer_started";
 pub const EDIT_SESSION_STARTED: &str = "edit:session_started";
-
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TerminalDataPayload {
-    pub session_id: String,
-    pub data: String,
-}
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -76,14 +68,6 @@ pub struct PassphraseRequiredPayload {
     pub request_id: String,
     pub key_path: String,
     pub fingerprint: Option<String>,
-}
-
-pub fn emit_terminal_data(app: &AppHandle, session_id: Uuid, data: &[u8]) {
-    let payload = TerminalDataPayload {
-        session_id: session_id.to_string(),
-        data: String::from_utf8_lossy(data).into_owned(),
-    };
-    let _ = app.emit(TERMINAL_DATA, payload);
 }
 
 pub fn emit_terminal_exit(app: &AppHandle, session_id: Uuid, exit_code: i32, exit_reason: &str) {

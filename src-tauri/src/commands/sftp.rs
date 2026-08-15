@@ -459,7 +459,7 @@ pub async fn start_sftp_drag(
             }
         }
 
-        let promise_mode = std::env::var_os("KLYRA_DRAG_PROMISES")
+        let promise_mode = std::env::var_os("ATLAS_DRAG_PROMISES")
             .map(|v| v != "0")
             .unwrap_or(true);
 

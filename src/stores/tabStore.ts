@@ -53,7 +53,7 @@ function generateTabId(): string {
     return `tab-${Date.now()}-${tabCounter}`;
 }
 
-const STORAGE_KEY = 'klyra-tabs';
+const STORAGE_KEY = 'atlas-tabs';
 
 interface PersistedTabState {
     tabs: Tab[];

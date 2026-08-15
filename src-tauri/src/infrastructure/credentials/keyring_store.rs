@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use crate::domain::credentials::store::CredentialStore;
 use crate::error::domain::DomainError;
 
-const SERVICE_NAME: &str = "net.snakestudios.klyra";
+const SERVICE_NAME: &str = "net.snakestudios.atlas";
 
 pub struct KeyringStore;
 

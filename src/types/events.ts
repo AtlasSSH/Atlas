@@ -1,8 +1,3 @@
-export interface TerminalDataEvent {
-    sessionId: string;
-    data: string;
-}
-
 export interface TerminalExitEvent {
     sessionId: string;
     exitCode: number;
@@ -111,7 +106,6 @@ export interface EditSessionStartedEvent {
 }
 
 export const EVENT_NAMES = {
-    TERMINAL_DATA: 'terminal:data',
     TERMINAL_EXIT: 'terminal:exit',
     CONNECTION_STATE: 'connection:state',
     CONNECTION_ERROR: 'connection:error',

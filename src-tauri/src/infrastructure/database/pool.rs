@@ -1,4 +1,4 @@
-use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use std::path::Path;
 use crate::error::domain::DomainError;
 
@@ -8,11 +8,13 @@ pub async fn create_pool(db_path: &Path) -> Result<SqlitePool, DomainError> {
             .map_err(|e| DomainError::Database(e.to_string()))?;
     }
 
-    let db_url = format!("sqlite://{}?mode=rwc", db_path.display());
+    let options = SqliteConnectOptions::new()
+        .filename(db_path)
+        .create_if_missing(true);
 
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
-        .connect(&db_url)
+        .connect_with(options)
         .await
         .map_err(|e| DomainError::Database(e.to_string()))?;
 

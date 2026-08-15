@@ -1,8 +1,8 @@
-# Klyra — Development Phases
+# Atlas — Development Phases
 
 ## Overview
 
-Klyra is a Tauri-based SSH client with terminal, SFTP, and profile management capabilities.
+Atlas is a Tauri-based SSH client with terminal, SFTP, and profile management capabilities.
 The project is structured into incremental phases, each building on the previous one.
 
 ---
@@ -71,7 +71,7 @@ The project is structured into incremental phases, each building on the previous
     - `sanitize_key_filename` — Sanitize filenames for filesystem safety
     - `ensure_keys_dir` — Create managed keys directory if needed
     - `copy_key_to_managed` — Copy key files with conflict handling
-    - `default_keys_dir` — Default `~/.klyra/keys/` path
+    - `default_keys_dir` — Default `~/.atlas/keys/` path
 - `infrastructure/filesystem/key_manager.rs` — Key management:
     - `import_key_from_path` — Import a key into the managed directory
     - `list_managed_keys` — List all managed keys with metadata

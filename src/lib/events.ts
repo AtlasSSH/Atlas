@@ -1,6 +1,5 @@
 export { EVENT_NAMES, type EventName } from '@/types/events';
 export type {
-    TerminalDataEvent,
     TerminalExitEvent,
     ConnectionStateEvent,
     ConnectionErrorEvent,
