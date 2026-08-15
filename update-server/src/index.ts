@@ -233,13 +233,6 @@ async function handleLandingPage(env: Env): Promise<Response> {
         manifestJson = JSON.stringify(manifest);
     }
 
-    let releasesJson = 'null';
-    const releasesObj = await env.R2.get('releases/releases.json');
-    if (releasesObj) {
-        const releases = await releasesObj.json();
-        releasesJson = JSON.stringify(releases);
-    }
-
     const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -249,7 +242,6 @@ async function handleLandingPage(env: Env): Promise<Response> {
 <link rel="icon" type="image/png" sizes="32x32" href="/icon/32">
 <link rel="icon" type="image/png" sizes="128x128" href="/icon/128">
 <script>const MANIFEST = ${manifestJson};</script>
-<script>const RELEASES = ${releasesJson};</script>
 <link rel="apple-touch-icon" sizes="128x128" href="/icon/128">
 <title>Server Atlas — Download</title>
 <style>
@@ -584,44 +576,6 @@ function init() {
       document.getElementById('all-downloads-section').classList.remove('hidden');
     }
 
-    if (RELEASES && RELEASES.releases && RELEASES.releases.length > 1) {
-      const list = document.getElementById('history-list');
-      RELEASES.releases.slice(1).forEach(function(rel) {
-        var item = document.createElement('div');
-        item.className = 'history-item';
-        var header = document.createElement('div');
-        header.className = 'hist-header';
-        var ver = document.createElement('span');
-        ver.className = 'hist-version';
-        ver.textContent = 'v' + rel.version;
-        var date = document.createElement('span');
-        date.className = 'hist-date';
-        date.textContent = formatDate(rel.pub_date);
-        header.appendChild(ver);
-        header.appendChild(date);
-        item.appendChild(header);
-        if (rel.notes) {
-          var notes = document.createElement('div');
-          notes.className = 'hist-notes';
-          notes.textContent = rel.notes;
-          item.appendChild(notes);
-        }
-        var dls = document.createElement('div');
-        dls.className = 'hist-downloads';
-        Object.keys(rel.platforms || {}).forEach(function(key) {
-          var info = PLATFORM_INFO[key] || { name: key, icon: '' };
-          var entry = rel.platforms[key];
-          var a = document.createElement('a');
-          a.className = 'alt-btn';
-          a.href = entry.url;
-          a.innerHTML = info.icon + '<span>' + info.name + '</span>';
-          dls.appendChild(a);
-        });
-        item.appendChild(dls);
-        list.appendChild(item);
-      });
-      document.getElementById('history-section').classList.remove('hidden');
-    }
   } catch (err) {
     const loading = document.getElementById('loading');
     if (loading) loading.remove();
