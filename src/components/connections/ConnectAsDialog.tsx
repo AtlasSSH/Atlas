@@ -29,7 +29,7 @@ interface ConnectAsDialogProps {
     onConnect: (sessionId: string, username: string) => void;
 }
 
-const HISTORY_KEY = 'klyra:connect-as-history';
+const HISTORY_KEY = 'atlas:connect-as-history';
 const MAX_HISTORY = 10;
 
 function loadHistory(profileId: string): string[] {

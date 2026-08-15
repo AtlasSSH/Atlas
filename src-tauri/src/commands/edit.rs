@@ -74,9 +74,9 @@ fn temp_file_path(remote_path: &str) -> std::path::PathBuf {
         .unwrap_or("");
     let id = Uuid::new_v4().simple().to_string();
     let filename = if ext.is_empty() {
-        format!("klyra-edit-{}", id)
+        format!("atlas-edit-{}", id)
     } else {
-        format!("klyra-edit-{}.{}", id, ext)
+        format!("atlas-edit-{}.{}", id, ext)
     };
     std::env::temp_dir().join(filename)
 }

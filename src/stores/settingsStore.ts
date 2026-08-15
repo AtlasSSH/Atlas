@@ -35,7 +35,7 @@ const DEFAULT_SETTINGS: AppSettings = {
     },
     appearance: {
         theme: 'system',
-        terminalTheme: 'klyra-dark',
+        terminalTheme: 'atlas-dark',
     },
     shortcuts: {
         reconnectKey: 'r',

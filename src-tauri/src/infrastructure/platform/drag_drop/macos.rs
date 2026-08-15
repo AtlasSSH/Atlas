@@ -471,7 +471,7 @@ define_class!(
                     }
                     let ns_error = unsafe {
                         NSError::errorWithDomain_code_userInfo(
-                            &NSString::from_str("KlyraSFTP"),
+                            &NSString::from_str("AtlasSFTP"),
                             1,
                             None,
                         )

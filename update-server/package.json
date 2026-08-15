@@ -1,5 +1,5 @@
 {
-    "name": "klyra-update-server",
+    "name": "atlas-update-server",
     "version": "0.1.0",
     "private": true,
     "type": "module",

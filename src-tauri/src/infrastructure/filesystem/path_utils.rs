@@ -32,8 +32,8 @@ pub fn sanitize_key_filename(filename: &str) -> Result<String, String> {
 
 pub fn default_keys_dir() -> PathBuf {
     dirs::home_dir()
-        .map(|h| h.join(".klyra").join("keys"))
-        .unwrap_or_else(|| PathBuf::from(".klyra/keys"))
+        .map(|h| h.join(".atlas").join("keys"))
+        .unwrap_or_else(|| PathBuf::from(".atlas/keys"))
 }
 
 pub fn ensure_keys_dir(keys_dir: &Path) -> Result<(), String> {

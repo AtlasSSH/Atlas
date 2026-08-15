@@ -35,7 +35,7 @@ use std::sync::Mutex;
 use super::DragFileInfo;
 
 #[cfg(target_os = "macos")]
-const STAGING_PREFIX: &str = "klyra-drag-";
+const STAGING_PREFIX: &str = "atlas-drag-";
 
 /// Removes all drag staging directories. Only safe when no drag or
 /// destination-side copy can be in flight (app startup).
@@ -250,8 +250,11 @@ async fn stage_all(
     Ok(drag_paths)
 }
 
+#[cfg(target_os = "macos")]
 const GROUP_ACTIVE: u8 = 0;
+#[cfg(target_os = "macos")]
 const GROUP_COMPLETE: u8 = 1;
+#[cfg(target_os = "macos")]
 const GROUP_FAILED: u8 = 2;
 
 /// Staging state for one file being prefetched in the background.
@@ -314,7 +317,7 @@ pub fn create_prefetch(
     app: &AppHandle,
     session_id: Uuid,
 ) -> Result<Arc<DragPrefetch>, String> {
-    let temp_dir = std::env::temp_dir().join(format!("klyra-drag-{}", Uuid::new_v4()));
+    let temp_dir = std::env::temp_dir().join(format!("atlas-drag-{}", Uuid::new_v4()));
     std::fs::create_dir_all(&temp_dir)
         .map_err(|e| format!("Failed to create drag temp dir: {e}"))?;
 
@@ -513,7 +516,7 @@ pub async fn download_files_to_temp(
     app: &AppHandle,
     session_id: Uuid,
 ) -> Result<DragTempOutcome, String> {
-    let temp_dir = std::env::temp_dir().join(format!("klyra-drag-{}", Uuid::new_v4()));
+    let temp_dir = std::env::temp_dir().join(format!("atlas-drag-{}", Uuid::new_v4()));
     tokio::fs::create_dir_all(&temp_dir)
         .await
         .map_err(|e| format!("Failed to create drag temp dir: {e}"))?;

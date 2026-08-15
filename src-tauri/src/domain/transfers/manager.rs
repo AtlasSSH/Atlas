@@ -197,13 +197,6 @@ impl TransferManager {
         }
     }
 
-    pub async fn get_transfer(&self, transfer_id: Uuid) -> Option<Transfer> {
-        let transfers = self.transfers.lock().await;
-        let state = transfers.get(&transfer_id)?;
-        let t = state.transfer.lock().await;
-        Some(t.clone())
-    }
-
     pub async fn retry_transfer(&self, transfer_id: Uuid) -> Result<(), DomainError> {
         let (session_id, direction, local_path, remote_path) = {
             let mut transfers = self.transfers.lock().await;

@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 
-const STORAGE_KEY = 'klyra:expanded-folders:v1';
+const STORAGE_KEY = 'atlas:expanded-folders:v1';
 
 function loadExpanded(): Set<string> | null {
     try {

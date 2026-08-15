@@ -58,6 +58,4 @@ pub async fn download_and_install_update(app: tauri::AppHandle) -> Result<(), St
         .map_err(|e| e.to_string())?;
 
     app.restart();
-
-    Ok(())
 }

@@ -115,13 +115,13 @@ export function UpdateDialog() {
                     <DialogTitle>
                         {downloaded
                             ? 'Update ready'
-                            : `Klyra ${updateInfo?.version} is available`}
+                            : `Atlas ${updateInfo?.version} is available`}
                     </DialogTitle>
                     <DialogDescription>
                         {downloaded
                             ? 'The update has been downloaded. The app will restart automatically.'
                             : (updateInfo?.notes ??
-                              'A new version of Klyra is available.')}
+                              'A new version of Atlas is available.')}
                     </DialogDescription>
                 </DialogHeader>
 

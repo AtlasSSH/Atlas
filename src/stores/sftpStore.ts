@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { FileEntry } from '@/types/domain';
 
-const STORAGE_KEY = 'klyra-sftp-paths';
+const STORAGE_KEY = 'atlas-sftp-paths';
 const MAX_HISTORY = 10;
 
 interface PersistedState {

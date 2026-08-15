@@ -9,7 +9,7 @@ permissions:
     contents: write
 
 env:
-    R2_BUCKET: klyra-releases
+    R2_BUCKET: atlas-releases
     RELEASES_BASE_URL: https://atlas.snakestudios.net/releases
     CARGO_INCREMENTAL: 0
     CARGO_NET_RETRY: 8
@@ -44,7 +44,7 @@ jobs:
               uses: Swatinem/rust-cache@v2
               with:
                   workspaces: src-tauri
-                  shared-key: klyra
+                  shared-key: atlas
 
             - name: Setup sccache
               uses: mozilla-actions/sccache-action@v0.0.9
@@ -156,19 +156,19 @@ jobs:
                   $sig = Get-ChildItem "$nsisDir/*.sig" | Select-Object -First 1
                   if (-not $exe) { throw "No .exe found in $nsisDir" }
                   if (-not $sig) { throw "No .sig file found in $nsisDir — build did not sign the installer. Check TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD secrets." }
-                  Copy-Item $exe.FullName "Klyra_${{ github.ref_name }}_x64-setup.exe"
-                  Copy-Item $sig.FullName "Klyra_${{ github.ref_name }}_x64-setup.exe.sig"
-                  Write-Host "Copied: Klyra_${{ github.ref_name }}_x64-setup.exe"
-                  Write-Host "Copied: Klyra_${{ github.ref_name }}_x64-setup.exe.sig"
-                  Add-Content -Path $env:GITHUB_OUTPUT -Value "installer=Klyra_${{ github.ref_name }}_x64-setup.exe"
+                  Copy-Item $exe.FullName "Atlas_${{ github.ref_name }}_x64-setup.exe"
+                  Copy-Item $sig.FullName "Atlas_${{ github.ref_name }}_x64-setup.exe.sig"
+                  Write-Host "Copied: Atlas_${{ github.ref_name }}_x64-setup.exe"
+                  Write-Host "Copied: Atlas_${{ github.ref_name }}_x64-setup.exe.sig"
+                  Add-Content -Path $env:GITHUB_OUTPUT -Value "installer=Atlas_${{ github.ref_name }}_x64-setup.exe"
 
             - name: Upload artifacts
               uses: actions/upload-artifact@v4
               with:
                   name: windows-artifacts
                   path: |
-                      Klyra_${{ github.ref_name }}_x64-setup.exe
-                      Klyra_${{ github.ref_name }}_x64-setup.exe.sig
+                      Atlas_${{ github.ref_name }}_x64-setup.exe
+                      Atlas_${{ github.ref_name }}_x64-setup.exe.sig
 
     build-macos:
         runs-on: macos-latest
@@ -204,7 +204,7 @@ jobs:
               uses: Swatinem/rust-cache@v2
               with:
                   workspaces: src-tauri
-                  shared-key: klyra
+                  shared-key: atlas
                   key: ${{ matrix.target }}
 
             - name: Setup sccache
@@ -308,12 +308,12 @@ jobs:
                   if [ -z "$DMG" ]; then echo "No .dmg found in $DMG_DIR"; exit 1; fi
                   if [ -z "$TARGZ" ]; then echo "No .app.tar.gz found in $MACOS_DIR — updater artifact not generated. Check createUpdaterArtifacts in tauri.conf.json."; exit 1; fi
                   if [ -z "$SIG" ]; then echo "No .app.tar.gz.sig found in $MACOS_DIR — build did not sign the updater artifact. Check TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD secrets."; exit 1; fi
-                  cp "$DMG" "Klyra_${{ github.ref_name }}_${ARCH}.dmg"
-                  cp "$TARGZ" "Klyra_${{ github.ref_name }}_${ARCH}.app.tar.gz"
-                  cp "$SIG" "Klyra_${{ github.ref_name }}_${ARCH}.app.tar.gz.sig"
-                  echo "Copied: Klyra_${{ github.ref_name }}_${ARCH}.dmg"
-                  echo "Copied: Klyra_${{ github.ref_name }}_${ARCH}.app.tar.gz"
-                  echo "Copied: Klyra_${{ github.ref_name }}_${ARCH}.app.tar.gz.sig"
+                  cp "$DMG" "Atlas_${{ github.ref_name }}_${ARCH}.dmg"
+                  cp "$TARGZ" "Atlas_${{ github.ref_name }}_${ARCH}.app.tar.gz"
+                  cp "$SIG" "Atlas_${{ github.ref_name }}_${ARCH}.app.tar.gz.sig"
+                  echo "Copied: Atlas_${{ github.ref_name }}_${ARCH}.dmg"
+                  echo "Copied: Atlas_${{ github.ref_name }}_${ARCH}.app.tar.gz"
+                  echo "Copied: Atlas_${{ github.ref_name }}_${ARCH}.app.tar.gz.sig"
                   echo "arch=$ARCH" >> "$GITHUB_OUTPUT"
 
             - name: Upload artifacts
@@ -321,9 +321,9 @@ jobs:
               with:
                   name: macos-${{ steps.find-artifacts.outputs.arch }}-artifacts
                   path: |
-                      Klyra_${{ github.ref_name }}_${{ steps.find-artifacts.outputs.arch }}.dmg
-                      Klyra_${{ github.ref_name }}_${{ steps.find-artifacts.outputs.arch }}.app.tar.gz
-                      Klyra_${{ github.ref_name }}_${{ steps.find-artifacts.outputs.arch }}.app.tar.gz.sig
+                      Atlas_${{ github.ref_name }}_${{ steps.find-artifacts.outputs.arch }}.dmg
+                      Atlas_${{ github.ref_name }}_${{ steps.find-artifacts.outputs.arch }}.app.tar.gz
+                      Atlas_${{ github.ref_name }}_${{ steps.find-artifacts.outputs.arch }}.app.tar.gz.sig
 
     deploy:
         needs: [build-windows, build-macos]
@@ -388,8 +388,8 @@ jobs:
                   BASE="${{ env.RELEASES_BASE_URL }}"
 
                   # Read signature files
-                  WIN_SIG=$(cat "release-files/Klyra_${GITHUB_REF_NAME}_x64-setup.exe.sig" 2>/dev/null || echo "")
-                  MAC_ARM_SIG=$(cat "release-files/Klyra_${GITHUB_REF_NAME}_aarch64.app.tar.gz.sig" 2>/dev/null || echo "")
+                  WIN_SIG=$(cat "release-files/Atlas_${GITHUB_REF_NAME}_x64-setup.exe.sig" 2>/dev/null || echo "")
+                  MAC_ARM_SIG=$(cat "release-files/Atlas_${GITHUB_REF_NAME}_aarch64.app.tar.gz.sig" 2>/dev/null || echo "")
 
                   echo "WIN_SIG length: ${#WIN_SIG}"
                   echo "MAC_ARM_SIG length: ${#MAC_ARM_SIG}"
@@ -400,22 +400,22 @@ jobs:
                       --arg version "$VERSION" \
                       --arg notes "Release $VERSION" \
                       --arg pub_date "$PUB_DATE" \
-                      --arg win_sig "$WIN_SIG" --arg win_url "${BASE}/Klyra_${GITHUB_REF_NAME}_x64-setup.exe" \
-                      --arg mac_sig "$MAC_ARM_SIG" --arg mac_url "${BASE}/Klyra_${GITHUB_REF_NAME}_aarch64.app.tar.gz" \
+                      --arg win_sig "$WIN_SIG" --arg win_url "${BASE}/Atlas_${GITHUB_REF_NAME}_x64-setup.exe" \
+                      --arg mac_sig "$MAC_ARM_SIG" --arg mac_url "${BASE}/Atlas_${GITHUB_REF_NAME}_aarch64.app.tar.gz" \
                       '{version: $version, notes: $notes, pub_date: $pub_date, platforms: {"windows-x86_64": {signature: $win_sig, url: $win_url}, "darwin-aarch64": {signature: $mac_sig, url: $mac_url}}}' > latest.json
                   elif [ -n "$WIN_SIG" ]; then
                     jq -n \
                       --arg version "$VERSION" \
                       --arg notes "Release $VERSION" \
                       --arg pub_date "$PUB_DATE" \
-                      --arg win_sig "$WIN_SIG" --arg win_url "${BASE}/Klyra_${GITHUB_REF_NAME}_x64-setup.exe" \
+                      --arg win_sig "$WIN_SIG" --arg win_url "${BASE}/Atlas_${GITHUB_REF_NAME}_x64-setup.exe" \
                       '{version: $version, notes: $notes, pub_date: $pub_date, platforms: {"windows-x86_64": {signature: $win_sig, url: $win_url}}}' > latest.json
                   elif [ -n "$MAC_ARM_SIG" ]; then
                     jq -n \
                       --arg version "$VERSION" \
                       --arg notes "Release $VERSION" \
                       --arg pub_date "$PUB_DATE" \
-                      --arg mac_sig "$MAC_ARM_SIG" --arg mac_url "${BASE}/Klyra_${GITHUB_REF_NAME}_aarch64.app.tar.gz" \
+                      --arg mac_sig "$MAC_ARM_SIG" --arg mac_url "${BASE}/Atlas_${GITHUB_REF_NAME}_aarch64.app.tar.gz" \
                       '{version: $version, notes: $notes, pub_date: $pub_date, platforms: {"darwin-aarch64": {signature: $mac_sig, url: $mac_url}}}' > latest.json
                   else
                     echo "::error::No signatures found — cannot generate latest.json with empty platforms"

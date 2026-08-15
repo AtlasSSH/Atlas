@@ -1,18 +1,18 @@
-# Klyra Update Server
+# Atlas Update Server
 
 Cloudflare Worker that serves the Tauri updater manifest and proxies installer downloads from R2.
 
 ## Architecture
 
 - **Worker** (`atlas.snakestudios.net`): Serves `/update/:target/:current_version` (manifest) and `/releases/:filename` (R2 proxy)
-- **R2 bucket** (`klyra-releases`): Stores `latest.json` manifest + all installer files and signatures
+- **R2 bucket** (`atlas-releases`): Stores `latest.json` manifest + all installer files and signatures
 
 ## Setup
 
 ### 1. Create R2 bucket
 
 ```bash
-wrangler r2 bucket create klyra-releases
+wrangler r2 bucket create atlas-releases
 ```
 
 ### 2. Configure custom domain
@@ -38,14 +38,14 @@ TAURI_SIGNING_PRIVATE_KEY=*** cargo tauri build
 2. Upload installers + signatures to R2:
 
 ```bash
-npx wrangler r2 object put klyra-releases/Klyra_0.2.0_x64-setup.exe --file=../src-tauri/target/release/bundle/nsis/Klyra_0.2.0_x64-setup.exe
-npx wrangler r2 object put klyra-releases/Klyra_0.2.0_x64-setup.exe.sig --file=../src-tauri/target/release/bundle/nsis/Klyra_0.2.0_x64-setup.exe.sig
+npx wrangler r2 object put atlas-releases/Atlas_0.2.0_x64-setup.exe --file=../src-tauri/target/release/bundle/nsis/Atlas_0.2.0_x64-setup.exe
+npx wrangler r2 object put atlas-releases/Atlas_0.2.0_x64-setup.exe.sig --file=../src-tauri/target/release/bundle/nsis/Atlas_0.2.0_x64-setup.exe.sig
 ```
 
 3. Create `latest.json` and upload:
 
 ```bash
-npx wrangler r2 object put klyra-releases/latest.json --file=latest.json
+npx wrangler r2 object put atlas-releases/latest.json --file=latest.json
 ```
 
 ## CI/CD

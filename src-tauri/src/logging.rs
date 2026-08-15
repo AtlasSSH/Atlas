@@ -2,7 +2,7 @@ use tracing_subscriber::EnvFilter;
 
 pub fn init() {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-        EnvFilter::new("info,klyra_lib=debug,sqlx=warn,russh=warn,tauri=warn")
+        EnvFilter::new("info,atlas_lib=debug,sqlx=warn,russh=warn,tauri=warn")
     });
 
     tracing_subscriber::fmt()

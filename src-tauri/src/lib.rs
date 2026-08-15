@@ -29,11 +29,13 @@ pub fn run() {
             let app_data_dir = app.path().app_data_dir()?;
             if let Ok(mut s) = state.lock() {
                 let dir = app_data_dir.clone();
-                tauri::async_runtime::block_on(async {
-                    if let Err(e) = s.init(&dir).await {
-                        tracing::error!("Failed to initialize app state: {}", e);
-                    }
+                let init_result = tauri::async_runtime::block_on(async {
+                    s.init(&dir).await
                 });
+                if let Err(e) = init_result {
+                    tracing::error!("Failed to initialize app state: {}", e);
+                    return Err(format!("Failed to initialize database: {}", e).into());
+                }
             }
 
             if let Ok(mut s) = state.lock() {
@@ -49,7 +51,7 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             crate::infrastructure::platform::drag_drop::sweep_staging_dirs();
 
-            tracing::info!("Klyra application starting up");
+            tracing::info!("Atlas application starting up");
 
             #[cfg(debug_assertions)]
             {

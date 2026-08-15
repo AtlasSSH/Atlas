@@ -214,7 +214,7 @@ impl AppState {
     }
 
     pub async fn init(&mut self, app_data_dir: &std::path::Path) -> Result<(), crate::error::domain::DomainError> {
-        let db_path = app_data_dir.join("klyra.db");
+        let db_path = app_data_dir.join("atlas.db");
         let pool = crate::infrastructure::database::pool::create_pool(&db_path).await?;
         self.db = Some(pool);
         tracing::info!("Application state initialized");
