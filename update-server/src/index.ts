@@ -369,17 +369,40 @@ body{
   .mock-terminal{font-size:.65rem;padding:10px 12px}
   .mock-window{height:320px}
 }
+.download-group{display:inline-flex;align-items:stretch;gap:0;border-radius:var(--radius-sm);overflow:hidden;box-shadow:0 4px 20px var(--accent-glow)}
 .download-btn{
   display:inline-flex;align-items:center;gap:10px;
   padding:15px 36px;font-size:1.05rem;font-weight:600;
   color:#fff;background:linear-gradient(135deg,var(--accent) 0%,var(--accent-2) 50%,var(--accent-3) 100%);
-  border:none;border-radius:var(--radius-sm);
+  border:none;border-radius:var(--radius-sm) 0 0 var(--radius-sm);
   cursor:pointer;text-decoration:none;transition:all .3s ease;
-  box-shadow:0 4px 20px var(--accent-glow);
 }
-.download-btn:hover{filter:brightness(1.08);box-shadow:0 4px 20px var(--accent-glow)}
+.download-btn:hover{filter:brightness(1.08)}
 .download-btn:active{filter:brightness(1)}
 .download-btn svg{width:20px;height:20px;flex-shrink:0;vertical-align:middle}
+.download-dropdown-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:15px 14px;font-size:1.05rem;font-weight:600;
+  color:#fff;background:linear-gradient(135deg,var(--accent-3) 0%,var(--accent-2) 100%);
+  border:none;border-left:1px solid rgba(255,255,255,.15);border-radius:0 var(--radius-sm) var(--radius-sm) 0;
+  cursor:pointer;transition:all .3s ease;
+}
+.download-dropdown-btn:hover{filter:brightness(1.12)}
+.download-dropdown-btn svg{width:18px;height:18px;flex-shrink:0;transition:transform .2s ease}
+.download-dropdown-btn.open svg{transform:rotate(180deg)}
+.download-menu{
+  position:absolute;right:0;margin-top:8px;min-width:220px;
+  background:rgba(13,13,24,.95);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:6px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  box-shadow:0 12px 40px rgba(0,0,0,.5);z-index:100;
+  opacity:0;transform:translateY(-8px);pointer-events:none;transition:opacity .2s ease,transform .2s ease;
+}
+.download-menu.open{opacity:1;transform:translateY(0);pointer-events:auto}
+.download-menu a{display:flex;align-items:center;gap:10px;padding:10px 14px;font-size:.9rem;font-weight:500;color:var(--text);text-decoration:none;border-radius:8px;transition:background .15s ease}
+.download-menu a:hover{background:var(--surface-hover)}
+.download-menu a svg{width:16px;height:16px;flex-shrink:0;opacity:.6}
+.download-menu a:hover svg{opacity:.9}
+.download-wrap{position:relative;display:inline-flex;flex-direction:column}
 .version-badge{margin-top:18px;display:inline-flex;align-items:center;gap:8px;padding:5px 14px;background:var(--surface);border:1px solid var(--border);border-radius:20px;font-size:.82rem;color:var(--muted-light)}
 .version-badge .dot{width:6px;height:6px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px rgba(74,222,128,.5)}
 .version-badge .version{color:var(--text);font-weight:600}
@@ -390,7 +413,6 @@ body{
 .notes-card .notes{color:var(--muted-light);font-size:.92rem;line-height:1.65;white-space:pre-wrap}
 .notes-card .pub-date{color:var(--muted);font-size:.78rem;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);display:flex;align-items:center;gap:6px}
 .notes-card .pub-date svg{width:13px;height:13px;opacity:.5}
-.all-downloads{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 .history-list{display:flex;flex-direction:column;gap:12px}
 .history-item{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px 20px;transition:border-color .2s ease}
 .history-item:hover{border-color:var(--border-hover)}
@@ -425,10 +447,18 @@ footer a:hover{color:var(--text)}
 <div class="logo-wrap"><img src="/icon/128" alt="Server Atlas" class="logo"></div>
 <h1>Server Atlas</h1>
 <p class="subtitle">A modern SSH client with built-in terminal, SFTP, and multi-server management. Connect, manage, and monitor your servers from one app.</p>
-<a id="primary-download" class="download-btn hidden" href="#">
+<div class="download-wrap hidden" id="download-wrap">
+<div class="download-group">
+<a id="primary-download" class="download-btn" href="#">
 <span id="primary-icon"></span>
 <span id="primary-label">Download</span>
 </a>
+<button id="dropdown-toggle" class="download-dropdown-btn" aria-label="Other downloads">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+</button>
+</div>
+<div id="download-menu" class="download-menu"></div>
+</div>
 <div id="loading" class="loading-wrap">
 <div class="spinner"></div>
 <span class="loading-text">Loading latest release…</span>
@@ -474,17 +504,6 @@ footer a:hover{color:var(--text)}
 </div>
 </div>
 </div>
-</div>
-<div id="notes-section" class="section hidden">
-<h2>Release Notes</h2>
-<div class="notes-card">
-<div id="notes-text" class="notes"></div>
-<div id="pub-date" class="pub-date"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span id="pub-date-text"></span></div>
-</div>
-</div>
-<div id="all-downloads-section" class="section hidden">
-<h2>All Downloads</h2>
-<div id="all-downloads" class="all-downloads"></div>
 </div>
 <div id="history-section" class="section hidden">
 <h2>Version History</h2>
@@ -547,7 +566,7 @@ function init() {
       const entry = manifest.platforms[primary];
       const btn = document.getElementById('primary-download');
       btn.href = entry.url;
-      btn.classList.remove('hidden');
+      document.getElementById('download-wrap').classList.remove('hidden');
       document.getElementById('primary-icon').innerHTML = info.icon;
       document.getElementById('primary-label').textContent = 'Download for ' + info.name;
     }
@@ -556,25 +575,29 @@ function init() {
     document.getElementById('version-date').textContent = formatDate(manifest.pub_date);
     document.getElementById('version-badge').classList.remove('hidden');
 
-    if (manifest.notes) {
-      document.getElementById('notes-text').textContent = manifest.notes;
-      document.getElementById('pub-date-text').textContent = 'Released ' + formatDate(manifest.pub_date);
-      document.getElementById('notes-section').classList.remove('hidden');
+    const menu = document.getElementById('download-menu');
+    const toggle = document.getElementById('dropdown-toggle');
+    platforms.forEach(function(key) {
+      const info = PLATFORM_INFO[key] || { name: key, icon: '' };
+      const entry = manifest.platforms[key];
+      const a = document.createElement('a');
+      a.href = entry.url;
+      a.innerHTML = info.icon + '<span>' + info.name + '</span>';
+      menu.appendChild(a);
+    });
+    if (platforms.length <= 1) {
+      toggle.style.display = 'none';
     }
-
-    if (platforms.length > 1 || (platforms.length === 1 && detected !== platforms[0])) {
-      const container = document.getElementById('all-downloads');
-      platforms.forEach(function(key) {
-        const info = PLATFORM_INFO[key] || { name: key, icon: '' };
-        const entry = manifest.platforms[key];
-        const a = document.createElement('a');
-        a.className = 'alt-btn';
-        a.href = entry.url;
-        a.innerHTML = info.icon + '<span>' + info.name + '</span>';
-        container.appendChild(a);
-      });
-      document.getElementById('all-downloads-section').classList.remove('hidden');
-    }
+    toggle.addEventListener('click', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      menu.classList.toggle('open');
+      toggle.classList.toggle('open');
+    });
+    document.addEventListener('click', function() {
+      menu.classList.remove('open');
+      toggle.classList.remove('open');
+    });
 
   } catch (err) {
     const loading = document.getElementById('loading');
