@@ -19,6 +19,7 @@ const CORS_HEADERS: Record<string, string> = {
 const CONTENT_TYPES: Record<string, string> = {
     '.exe': 'application/vnd.microsoft.portable-executable',
     '.dmg': 'application/x-apple-diskimage',
+    '.tar.gz': 'application/gzip',
     '.deb': 'application/vnd.debian.binary-package',
     '.sig': 'text/plain',
     '.json': 'application/json',
