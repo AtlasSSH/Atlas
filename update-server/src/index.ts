@@ -87,7 +87,7 @@ export default {
 
             // GET / (landing page)
             if (path === '/') {
-                return handleLandingPage();
+                return handleLandingPage(env);
             }
 
             return new Response('Not found', {
@@ -225,7 +225,14 @@ async function handleIconRequest(env: Env, size: string): Promise<Response> {
     return new Response(object.body, { headers });
 }
 
-function handleLandingPage(): Response {
+async function handleLandingPage(env: Env): Promise<Response> {
+    let manifestJson = 'null';
+    const manifestObj = await env.R2.get('releases/latest.json');
+    if (manifestObj) {
+        const manifest = await manifestObj.json();
+        manifestJson = JSON.stringify(manifest);
+    }
+
     const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -234,6 +241,7 @@ function handleLandingPage(): Response {
 <link rel="icon" type="image/x-icon" href="/icon/ico">
 <link rel="icon" type="image/png" sizes="32x32" href="/icon/32">
 <link rel="icon" type="image/png" sizes="128x128" href="/icon/128">
+<script>const MANIFEST = ${manifestJson};</script>
 <link rel="apple-touch-icon" sizes="128x128" href="/icon/128">
 <title>Server Atlas — Download</title>
 <style>
@@ -504,11 +512,10 @@ function formatDate(dateStr) {
   return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-async function init() {
+function init() {
   try {
-    const res = await fetch('/releases/latest.json');
-    if (!res.ok) throw new Error('Failed to fetch manifest');
-    const manifest = await res.json();
+    if (!MANIFEST) throw new Error('Manifest not available');
+    const manifest = MANIFEST;
     const platforms = Object.keys(manifest.platforms || {});
 
     document.getElementById('loading').classList.add('hidden');
