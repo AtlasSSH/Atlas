@@ -26,3 +26,4 @@ dist-ssr
 
 # Cloudflare Worker generated types
 update-server/worker-configuration.d.ts
+.wrangler
