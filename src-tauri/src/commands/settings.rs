@@ -61,6 +61,12 @@ pub async fn get_settings(app: AppHandle) -> Result<AppSettings, IpcError> {
     if let Ok(Some(val)) = settings_repo::get_setting(pool, "ssh_max_reconnect_attempts").await {
         settings.ssh.max_reconnect_attempts = val.parse().unwrap_or(3);
     }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "ssh_reconnect_backoff_initial_ms").await {
+        settings.ssh.reconnect_backoff_initial_ms = val.parse().unwrap_or(1000);
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "ssh_reconnect_backoff_max_ms").await {
+        settings.ssh.reconnect_backoff_max_ms = val.parse().unwrap_or(30000);
+    }
     if let Ok(Some(val)) = settings_repo::get_setting(pool, "ssh_default_auth_method").await {
         settings.ssh.default_auth_method = val;
     }
@@ -137,6 +143,8 @@ pub async fn update_settings(app: AppHandle, settings: serde_json::Value) -> Res
         ("ssh_keepalive_timeout_secs", &settings.ssh.keepalive_timeout_secs.to_string()),
         ("ssh_auto_reconnect", if settings.ssh.auto_reconnect { "true" } else { "false" }),
         ("ssh_max_reconnect_attempts", &settings.ssh.max_reconnect_attempts.to_string()),
+        ("ssh_reconnect_backoff_initial_ms", &settings.ssh.reconnect_backoff_initial_ms.to_string()),
+        ("ssh_reconnect_backoff_max_ms", &settings.ssh.reconnect_backoff_max_ms.to_string()),
         ("ssh_default_auth_method", settings.ssh.default_auth_method.as_str()),
         ("ssh_default_username", settings.ssh.default_username.as_str()),
         ("sftp_show_hidden_files", if settings.sftp.show_hidden_files { "true" } else { "false" }),
@@ -188,7 +196,7 @@ impl Default for AppSettings {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TerminalSettings {
     pub font_family: String,
@@ -201,7 +209,22 @@ pub struct TerminalSettings {
     pub webgl_rendering: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+impl Default for TerminalSettings {
+    fn default() -> Self {
+        Self {
+            font_family: "Cascadia Code, Fira Code, monospace".to_string(),
+            font_size: 14,
+            cursor_style: "bar".to_string(),
+            cursor_blink: true,
+            scrollback: 10000,
+            copy_on_select: false,
+            bell_style: "none".to_string(),
+            webgl_rendering: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SshSettings {
     pub connection_timeout_secs: u32,
@@ -217,7 +240,25 @@ pub struct SshSettings {
     pub keys_directory: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+impl Default for SshSettings {
+    fn default() -> Self {
+        Self {
+            connection_timeout_secs: 30,
+            keepalive_enabled: true,
+            keepalive_interval_secs: 30,
+            keepalive_timeout_secs: 10,
+            auto_reconnect: false,
+            max_reconnect_attempts: 3,
+            reconnect_backoff_initial_ms: 1000,
+            reconnect_backoff_max_ms: 30000,
+            default_auth_method: "private_key".to_string(),
+            default_username: String::new(),
+            keys_directory: String::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SftpSettings {
     pub show_hidden_files: bool,
@@ -228,11 +269,33 @@ pub struct SftpSettings {
     pub external_editor_path: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+impl Default for SftpSettings {
+    fn default() -> Self {
+        Self {
+            show_hidden_files: false,
+            default_download_dir: String::new(),
+            transfer_concurrency: 4,
+            confirm_before_delete: true,
+            confirm_before_overwrite: true,
+            external_editor_path: String::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppearanceSettings {
     pub theme: String,
     pub terminal_theme: String,
+}
+
+impl Default for AppearanceSettings {
+    fn default() -> Self {
+        Self {
+            theme: "system".to_string(),
+            terminal_theme: "atlas-dark".to_string(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

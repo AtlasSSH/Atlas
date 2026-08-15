@@ -11,6 +11,7 @@ import {
 import { PassphraseDialog } from '@/components/terminal/PassphraseDialog';
 import { UpdateDialog } from '@/components/UpdateDialog';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useTheme } from '@/components/theme-provider';
 import type { AppRouterContext } from '../router';
 
 export const Route = createRootRouteWithContext<AppRouterContext>()({
@@ -21,10 +22,24 @@ function RootLayout() {
     useTerminalEvents();
     useTransferEvents();
     useSessionRestore();
+    const { setTheme } = useTheme();
 
     useEffect(() => {
-        void useSettingsStore.getState().loadSettings();
-    }, []);
+        void useSettingsStore
+            .getState()
+            .loadSettings()
+            .then(() => {
+                const { settings } = useSettingsStore.getState();
+                const theme = settings.appearance.theme;
+                if (
+                    theme === 'light' ||
+                    theme === 'dark' ||
+                    theme === 'system'
+                ) {
+                    setTheme(theme);
+                }
+            });
+    }, [setTheme]);
 
     return (
         <TooltipProvider>
