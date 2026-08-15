@@ -126,16 +126,15 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
 
         term.open(containerRef.current);
 
-        if (effectiveSettings.webglRendering) {
-            try {
-                term.loadAddon(new WebglAddon());
-            } catch {
-                // WebGL not available, fall back to canvas renderer
-            }
-        }
-
         const doInitialFit = () => {
             fit.fit();
+            if (effectiveSettings.webglRendering) {
+                try {
+                    term.loadAddon(new WebglAddon());
+                } catch {
+                    // WebGL not available, fall back to canvas renderer
+                }
+            }
             if (isActiveRef.current) term.focus();
         };
 
