@@ -440,3 +440,38 @@ jobs:
               with:
                   generate_release_notes: true
                   files: release-files/*
+
+            - name: Update manifest with release notes
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  RELEASE_BODY=$(gh release view "${GITHUB_REF_NAME}" --json body -q .body)
+                  if [ -z "$RELEASE_BODY" ]; then
+                    echo "No release body found — keeping placeholder notes"
+                    exit 0
+                  fi
+
+                  wrangler r2 object get "${{ env.R2_BUCKET }}/releases/latest.json" --file=latest.json --remote
+                  jq --arg notes "$RELEASE_BODY" '.notes = $notes' latest.json > latest-updated.json
+                  mv latest-updated.json latest.json
+                  wrangler r2 object put "${{ env.R2_BUCKET }}/releases/latest.json" --file=latest.json --remote
+                  echo "Updated latest.json with real release notes"
+
+            - name: Update releases archive
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+              run: |
+                  wrangler r2 object get "${{ env.R2_BUCKET }}/releases/releases.json" --file=releases-archive.json --remote 2>/dev/null || true
+
+                  if [ -f releases-archive.json ]; then
+                    jq --argjson new "$(cat latest.json)" '.releases = [$new] + .releases' releases-archive.json > releases-updated.json
+                  else
+                    echo "{\"releases\":[$(cat latest.json)]}" > releases-updated.json
+                  fi
+
+                  mv releases-updated.json releases.json
+                  wrangler r2 object put "${{ env.R2_BUCKET }}/releases/releases.json" --file=releases.json --remote
+                  echo "Updated releases archive"

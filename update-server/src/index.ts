@@ -174,7 +174,7 @@ async function handleReleaseDownload(
 
     const headers = new Headers(CORS_HEADERS);
 
-    if (filename === 'latest.json') {
+    if (filename === 'latest.json' || filename === 'releases.json') {
         headers.set('Content-Type', 'application/json');
         headers.set('Cache-Control', 'no-cache');
     } else {
@@ -233,6 +233,13 @@ async function handleLandingPage(env: Env): Promise<Response> {
         manifestJson = JSON.stringify(manifest);
     }
 
+    let releasesJson = 'null';
+    const releasesObj = await env.R2.get('releases/releases.json');
+    if (releasesObj) {
+        const releases = await releasesObj.json();
+        releasesJson = JSON.stringify(releases);
+    }
+
     const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -242,6 +249,7 @@ async function handleLandingPage(env: Env): Promise<Response> {
 <link rel="icon" type="image/png" sizes="32x32" href="/icon/32">
 <link rel="icon" type="image/png" sizes="128x128" href="/icon/128">
 <script>const MANIFEST = ${manifestJson};</script>
+<script>const RELEASES = ${releasesJson};</script>
 <link rel="apple-touch-icon" sizes="128x128" href="/icon/128">
 <title>Server Atlas — Download</title>
 <style>
@@ -373,15 +381,13 @@ body{
   display:inline-flex;align-items:center;gap:10px;
   padding:15px 36px;font-size:1.05rem;font-weight:600;
   color:#fff;background:linear-gradient(135deg,var(--accent) 0%,var(--accent-2) 50%,var(--accent-3) 100%);
-  background-size:200% 200%;border:none;border-radius:var(--radius-sm);
+  border:none;border-radius:var(--radius-sm);
   cursor:pointer;text-decoration:none;transition:all .3s ease;
   box-shadow:0 4px 20px var(--accent-glow);
-  animation:gradientShift 6s ease infinite;
 }
-@keyframes gradientShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
-.download-btn:hover{transform:translateY(-2px);box-shadow:0 8px 36px var(--accent-glow)}
-.download-btn:active{transform:translateY(0)}
-.download-btn svg{width:20px;height:20px;flex-shrink:0}
+.download-btn:hover{filter:brightness(1.08);box-shadow:0 4px 20px var(--accent-glow)}
+.download-btn:active{filter:brightness(1)}
+.download-btn svg{width:20px;height:20px;flex-shrink:0;vertical-align:middle}
 .version-badge{margin-top:18px;display:inline-flex;align-items:center;gap:8px;padding:5px 14px;background:var(--surface);border:1px solid var(--border);border-radius:20px;font-size:.82rem;color:var(--muted-light)}
 .version-badge .dot{width:6px;height:6px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px rgba(74,222,128,.5)}
 .version-badge .version{color:var(--text);font-weight:600}
@@ -393,9 +399,17 @@ body{
 .notes-card .pub-date{color:var(--muted);font-size:.78rem;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);display:flex;align-items:center;gap:6px}
 .notes-card .pub-date svg{width:13px;height:13px;opacity:.5}
 .all-downloads{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.history-list{display:flex;flex-direction:column;gap:12px}
+.history-item{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px 20px;transition:border-color .2s ease}
+.history-item:hover{border-color:var(--border-hover)}
+.history-item .hist-header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.history-item .hist-version{font-weight:600;color:var(--text);font-size:.95rem}
+.history-item .hist-date{color:var(--muted);font-size:.8rem}
+.history-item .hist-notes{color:var(--muted-light);font-size:.88rem;line-height:1.55;white-space:pre-wrap}
+.history-item .hist-downloads{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .alt-btn{display:inline-flex;align-items:center;gap:8px;padding:11px 22px;font-size:.88rem;font-weight:500;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;text-decoration:none;transition:all .2s ease;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.alt-btn:hover{background:var(--surface-hover);border-color:var(--border-hover);transform:translateY(-1px)}
-.alt-btn svg{width:16px;height:16px;flex-shrink:0;opacity:.6;transition:opacity .2s}
+.alt-btn:hover{background:var(--surface-hover);border-color:var(--accent)}
+.alt-btn svg{width:16px;height:16px;flex-shrink:0;opacity:.6;transition:opacity .2s;vertical-align:middle}
 .alt-btn:hover svg{opacity:.9}
 .error-msg{color:var(--muted);font-size:.95rem;padding:24px;text-align:center;max-width:400px}
 .hidden{display:none!important}
@@ -479,6 +493,10 @@ footer a:hover{color:var(--text)}
 <div id="all-downloads-section" class="section hidden">
 <h2>All Downloads</h2>
 <div id="all-downloads" class="all-downloads"></div>
+</div>
+<div id="history-section" class="section hidden">
+<h2>Version History</h2>
+<div id="history-list" class="history-list"></div>
 </div>
 <footer>Built by <a href="https://snakestudios.net" target="_blank" rel="noopener">Snake Studios</a></footer>
 </div>
@@ -564,6 +582,45 @@ function init() {
         container.appendChild(a);
       });
       document.getElementById('all-downloads-section').classList.remove('hidden');
+    }
+
+    if (RELEASES && RELEASES.releases && RELEASES.releases.length > 1) {
+      const list = document.getElementById('history-list');
+      RELEASES.releases.slice(1).forEach(function(rel) {
+        var item = document.createElement('div');
+        item.className = 'history-item';
+        var header = document.createElement('div');
+        header.className = 'hist-header';
+        var ver = document.createElement('span');
+        ver.className = 'hist-version';
+        ver.textContent = 'v' + rel.version;
+        var date = document.createElement('span');
+        date.className = 'hist-date';
+        date.textContent = formatDate(rel.pub_date);
+        header.appendChild(ver);
+        header.appendChild(date);
+        item.appendChild(header);
+        if (rel.notes) {
+          var notes = document.createElement('div');
+          notes.className = 'hist-notes';
+          notes.textContent = rel.notes;
+          item.appendChild(notes);
+        }
+        var dls = document.createElement('div');
+        dls.className = 'hist-downloads';
+        Object.keys(rel.platforms || {}).forEach(function(key) {
+          var info = PLATFORM_INFO[key] || { name: key, icon: '' };
+          var entry = rel.platforms[key];
+          var a = document.createElement('a');
+          a.className = 'alt-btn';
+          a.href = entry.url;
+          a.innerHTML = info.icon + '<span>' + info.name + '</span>';
+          dls.appendChild(a);
+        });
+        item.appendChild(dls);
+        list.appendChild(item);
+      });
+      document.getElementById('history-section').classList.remove('hidden');
     }
   } catch (err) {
     const loading = document.getElementById('loading');
