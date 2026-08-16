@@ -1,12 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -133,15 +125,9 @@ export function TerminalSettingsPanel() {
     );
 
     return (
-        <Card className='max-w-2xl'>
-            <CardHeader>
-                <CardTitle>Terminal</CardTitle>
-                <CardDescription>
-                    Configure terminal font, cursor, and rendering preferences.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <Separator className='mb-4' />
+        <div className='space-y-8'>
+            <section className='space-y-1'>
+                <h3 className='text-sm font-semibold'>Font</h3>
                 <FieldGroup>
                     <Field>
                         <FieldLabel htmlFor='terminal-font-family'>
@@ -180,7 +166,12 @@ export function TerminalSettingsPanel() {
                             Terminal font size in pixels (8–32).
                         </FieldDescription>
                     </Field>
+                </FieldGroup>
+            </section>
 
+            <section className='space-y-1'>
+                <h3 className='text-sm font-semibold'>Behavior</h3>
+                <FieldGroup>
                     <Field>
                         <FieldLabel>Cursor style</FieldLabel>
                         <Select
@@ -285,7 +276,7 @@ export function TerminalSettingsPanel() {
                         />
                     </Field>
                 </FieldGroup>
-            </CardContent>
-        </Card>
+            </section>
+        </div>
     );
 }

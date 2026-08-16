@@ -31,6 +31,7 @@ export type SettingsSectionId =
 export interface SettingsItem {
     id: SettingsSectionId;
     label: string;
+    description: string;
     icon: ComponentType<{ className?: string }>;
     component: ComponentType;
 }
@@ -47,24 +48,31 @@ export const settingsGroups: SettingsGroup[] = [
             {
                 id: 'profiles',
                 label: 'Profiles',
+                description:
+                    'Create, import, and manage server connection profiles.',
                 icon: ServerIcon,
                 component: ProfileManagement,
             },
             {
                 id: 'ssh',
                 label: 'SSH',
+                description:
+                    'Connection timeouts, keepalive, reconnection, and authentication defaults.',
                 icon: TerminalIcon,
                 component: SshSettingsPanel,
             },
             {
                 id: 'sftp',
                 label: 'SFTP',
+                description:
+                    'File transfer defaults, browser preferences, and external editor.',
                 icon: FolderTreeIcon,
                 component: SftpSettingsPanel,
             },
             {
                 id: 'keys',
                 label: 'Keys',
+                description: 'Import, browse, and delete managed SSH keys.',
                 icon: KeyRoundIcon,
                 component: KeyBrowser,
             },
@@ -76,12 +84,15 @@ export const settingsGroups: SettingsGroup[] = [
             {
                 id: 'terminal',
                 label: 'Terminal',
+                description:
+                    'Font, cursor, scrollback, and rendering preferences.',
                 icon: SquareTerminalIcon,
                 component: TerminalSettingsPanel,
             },
             {
                 id: 'shortcuts',
                 label: 'Shortcuts',
+                description: 'Keyboard shortcuts for terminal session actions.',
                 icon: KeyboardIcon,
                 component: ShortcutsSettings,
             },
@@ -93,12 +104,15 @@ export const settingsGroups: SettingsGroup[] = [
             {
                 id: 'appearance',
                 label: 'Appearance',
+                description: 'Theme and terminal color preferences.',
                 icon: PaletteIcon,
                 component: AppearanceSettingsPanel,
             },
             {
                 id: 'security',
                 label: 'Security',
+                description:
+                    'Cached credentials, host keys, and passphrase management.',
                 icon: ShieldCheckIcon,
                 component: SecuritySettingsPanel,
             },

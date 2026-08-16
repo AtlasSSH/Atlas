@@ -1,14 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
@@ -147,157 +139,133 @@ export function ProfileManagement() {
     ): content is ExportResult => 'filePath' in content;
 
     return (
-        <Card className='max-w-3xl'>
-            <CardHeader>
-                <div className='flex items-center justify-between'>
-                    <div>
-                        <CardTitle>Profile Management</CardTitle>
-                        <CardDescription>
-                            Export, import, duplicate, and delete server
-                            profiles.
-                        </CardDescription>
-                    </div>
-                    <div className='flex gap-2'>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    variant='outline'
-                                    size='icon'
-                                    onClick={refresh}
-                                    disabled={loading}
-                                >
-                                    <RefreshCwIcon className='size-4' />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent side='bottom'>
-                                Refresh
-                            </TooltipContent>
-                        </Tooltip>
+        <div className='space-y-4'>
+            <div className='flex items-center justify-end gap-2'>
+                <Tooltip>
+                    <TooltipTrigger asChild>
                         <Button
                             variant='outline'
-                            size='sm'
-                            onClick={handleImport}
+                            size='icon'
+                            onClick={refresh}
+                            disabled={loading}
                         >
-                            <UploadIcon className='mr-1 size-4' />
-                            Import
+                            <RefreshCwIcon className='size-4' />
                         </Button>
-                        <Button
-                            variant='outline'
-                            size='sm'
-                            onClick={handleExportSelected}
-                            disabled={selectedIds.size === 0}
-                        >
-                            <DownloadIcon className='mr-1 size-4' />
-                            Export ({selectedIds.size})
-                        </Button>
-                        <Button
-                            variant='outline'
-                            size='sm'
-                            onClick={handleExportAll}
-                        >
-                            <DownloadIcon className='mr-1 size-4' />
-                            Export All
-                        </Button>
-                    </div>
+                    </TooltipTrigger>
+                    <TooltipContent side='bottom'>Refresh</TooltipContent>
+                </Tooltip>
+                <Button variant='outline' size='sm' onClick={handleImport}>
+                    <UploadIcon className='mr-1 size-4' />
+                    Import
+                </Button>
+                <Button
+                    variant='outline'
+                    size='sm'
+                    onClick={handleExportSelected}
+                    disabled={selectedIds.size === 0}
+                >
+                    <DownloadIcon className='mr-1 size-4' />
+                    Export ({selectedIds.size})
+                </Button>
+                <Button variant='outline' size='sm' onClick={handleExportAll}>
+                    <DownloadIcon className='mr-1 size-4' />
+                    Export All
+                </Button>
+            </div>
+
+            {error && (
+                <div className='bg-destructive/10 text-destructive rounded-md p-3 text-sm'>
+                    {error}
                 </div>
-            </CardHeader>
-            <CardContent>
-                <Separator className='mb-4' />
-                {error && (
-                    <div className='bg-destructive/10 text-destructive mb-4 rounded-md p-3 text-sm'>
-                        {error}
+            )}
+            {loading ? (
+                <div className='text-muted-foreground text-sm'>
+                    Loading profiles...
+                </div>
+            ) : profiles.length === 0 ? (
+                <div className='text-muted-foreground py-8 text-center text-sm'>
+                    No server profiles configured.
+                </div>
+            ) : (
+                <div className='space-y-2'>
+                    <div className='flex items-center gap-2 pb-2'>
+                        <Checkbox
+                            checked={
+                                selectedIds.size === profiles.length &&
+                                profiles.length > 0
+                            }
+                            onCheckedChange={toggleSelectAll}
+                        />
+                        <span className='text-muted-foreground text-xs'>
+                            {selectedIds.size} of {profiles.length} selected
+                        </span>
                     </div>
-                )}
-                {loading ? (
-                    <div className='text-muted-foreground text-sm'>
-                        Loading profiles...
-                    </div>
-                ) : profiles.length === 0 ? (
-                    <div className='text-muted-foreground py-8 text-center text-sm'>
-                        No server profiles configured.
-                    </div>
-                ) : (
-                    <div className='space-y-2'>
-                        <div className='flex items-center gap-2 pb-2'>
+                    {profiles.map((profile) => (
+                        <div
+                            key={profile.id}
+                            className='border-border flex items-center gap-3 rounded-lg border p-3'
+                        >
                             <Checkbox
-                                checked={
-                                    selectedIds.size === profiles.length &&
-                                    profiles.length > 0
-                                }
-                                onCheckedChange={toggleSelectAll}
+                                checked={selectedIds.has(profile.id)}
+                                onCheckedChange={() => toggleSelect(profile.id)}
                             />
-                            <span className='text-muted-foreground text-xs'>
-                                {selectedIds.size} of {profiles.length} selected
-                            </span>
-                        </div>
-                        {profiles.map((profile) => (
-                            <div
-                                key={profile.id}
-                                className='border-border flex items-center gap-3 rounded-md border p-3'
-                            >
-                                <Checkbox
-                                    checked={selectedIds.has(profile.id)}
-                                    onCheckedChange={() =>
-                                        toggleSelect(profile.id)
-                                    }
-                                />
-                                <div className='min-w-0 flex-1'>
-                                    <div className='flex items-center gap-2'>
-                                        <span className='truncate text-sm font-medium'>
-                                            {profile.name}
-                                        </span>
-                                        <Badge
-                                            variant='secondary'
-                                            className='shrink-0'
-                                        >
-                                            {profile.authType}
-                                        </Badge>
-                                    </div>
-                                    <div className='text-muted-foreground truncate text-xs'>
-                                        {profile.username}@{profile.hostname}:
-                                        {profile.port}
-                                    </div>
+                            <div className='min-w-0 flex-1'>
+                                <div className='flex items-center gap-2'>
+                                    <span className='truncate text-sm font-medium'>
+                                        {profile.name}
+                                    </span>
+                                    <Badge
+                                        variant='secondary'
+                                        className='shrink-0'
+                                    >
+                                        {profile.authType}
+                                    </Badge>
                                 </div>
-                                <div className='flex shrink-0 gap-1'>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <Button
-                                                variant='ghost'
-                                                size='icon'
-                                                onClick={() =>
-                                                    handleDuplicate(profile.id)
-                                                }
-                                            >
-                                                <CopyIcon className='size-4' />
-                                            </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent side='top'>
-                                            Duplicate
-                                        </TooltipContent>
-                                    </Tooltip>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <Button
-                                                variant='ghost'
-                                                size='icon'
-                                                className='text-destructive'
-                                                onClick={() =>
-                                                    setDeleteTarget(profile)
-                                                }
-                                            >
-                                                <Trash2Icon className='size-4' />
-                                            </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent side='top'>
-                                            Delete
-                                        </TooltipContent>
-                                    </Tooltip>
+                                <div className='text-muted-foreground truncate text-xs'>
+                                    {profile.username}@{profile.hostname}:
+                                    {profile.port}
                                 </div>
                             </div>
-                        ))}
-                    </div>
-                )}
-            </CardContent>
+                            <div className='flex shrink-0 gap-1'>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button
+                                            variant='ghost'
+                                            size='icon'
+                                            onClick={() =>
+                                                handleDuplicate(profile.id)
+                                            }
+                                        >
+                                            <CopyIcon className='size-4' />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side='top'>
+                                        Duplicate
+                                    </TooltipContent>
+                                </Tooltip>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button
+                                            variant='ghost'
+                                            size='icon'
+                                            className='text-destructive'
+                                            onClick={() =>
+                                                setDeleteTarget(profile)
+                                            }
+                                        >
+                                            <Trash2Icon className='size-4' />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side='top'>
+                                        Delete
+                                    </TooltipContent>
+                                </Tooltip>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+
             <Dialog
                 open={!!deleteTarget}
                 onOpenChange={(open) => !open && setDeleteTarget(null)}
@@ -403,6 +371,6 @@ export function ProfileManagement() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
-        </Card>
+        </div>
     );
 }
