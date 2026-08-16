@@ -38,7 +38,7 @@ impl SshClient {
         let config = Arc::new(client::Config {
             inactivity_timeout: Some(Duration::from_secs(60)),
             keepalive_interval: Some(Duration::from_secs(30)),
-            maximum_packet_size: 256 * 1024,
+            maximum_packet_size: 32 * 1024,
             ..Default::default()
         });
 
