@@ -4,10 +4,9 @@ use crate::infrastructure::mcp::consent::ConsentManager;
 use crate::infrastructure::mcp::transport::{create_router, McpServerState};
 use crate::state::SessionManager;
 use tauri::AppHandle;
-use tokio::task::JoinHandle;
 
 pub struct McpServer {
-    pub handle: Option<JoinHandle<Result<(), std::io::Error>>>,
+    pub handle: Option<tauri::async_runtime::JoinHandle<Result<(), std::io::Error>>>,
 }
 
 impl McpServer {
@@ -29,7 +28,7 @@ impl McpServer {
         let addr = format!("0.0.0.0:{}", port);
         tracing::info!("Starting MCP server on {}", addr);
 
-        let handle = tokio::spawn(async move {
+        let handle = tauri::async_runtime::spawn(async move {
             let listener = tokio::net::TcpListener::bind(&addr).await?;
             axum::serve(listener, router).await
         });
