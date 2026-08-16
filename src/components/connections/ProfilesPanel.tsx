@@ -70,6 +70,8 @@ import {
     flattenVisibleTree,
     filterTree,
     getItems,
+    reassignProfileSortOrders,
+    reassignFolderSortOrders,
 } from '@/lib/tree';
 import type { DropPosition } from '@/lib/tree';
 import type { ServerProfile, Folder } from '@/types/domain';
@@ -113,6 +115,16 @@ export function ProfilesPanel() {
         | null
     >(null);
     const rafRef = useRef<number | null>(null);
+    const profilesRef = useRef(profiles);
+    const foldersRef = useRef(folders);
+
+    useEffect(() => {
+        profilesRef.current = profiles;
+    }, [profiles]);
+
+    useEffect(() => {
+        foldersRef.current = folders;
+    }, [folders]);
 
     const sensors = useSensors(
         useSensor(PointerSensor, {
@@ -273,40 +285,52 @@ export function ProfilesPanel() {
 
     const handleMoveProfile = useCallback(
         (profileId: string, folderId: string | null, sortOrder: number) => {
-            setProfiles((prev) => {
-                const snapshot = prev;
-                const updated = prev.map((p) =>
-                    p.id === profileId
-                        ? { ...p, folderId: folderId ?? null, sortOrder }
-                        : p,
-                );
-                reorderProfile(profileId, folderId, sortOrder).catch((e) => {
-                    setError(extractErrorMessage(e));
-                    setProfiles(snapshot);
+            const snapshotProfiles = profilesRef.current;
+            const snapshotFolders = foldersRef.current;
+            const { profiles: newProfiles, folders: newFolders } =
+                reassignProfileSortOrders({
+                    profiles: snapshotProfiles,
+                    folders: snapshotFolders,
+                    movedProfileId: profileId,
+                    newFolderId: folderId,
+                    newSortOrder: sortOrder,
                 });
-                return updated;
-            });
+            setProfiles(newProfiles);
+            setFolders(newFolders);
+            reorderProfile(profileId, folderId, sortOrder)
+                .then(() => refresh())
+                .catch((e) => {
+                    setError(extractErrorMessage(e));
+                    setProfiles(snapshotProfiles);
+                    setFolders(snapshotFolders);
+                });
         },
-        [],
+        [refresh],
     );
 
     const handleMoveFolder = useCallback(
         (folderId: string, parentId: string | null, sortOrder: number) => {
-            setFolders((prev) => {
-                const snapshot = prev;
-                const updated = prev.map((f) =>
-                    f.id === folderId
-                        ? { ...f, parentId: parentId ?? null, sortOrder }
-                        : f,
-                );
-                reorderFolder(folderId, parentId, sortOrder).catch((e) => {
-                    setError(extractErrorMessage(e));
-                    setFolders(snapshot);
+            const snapshotProfiles = profilesRef.current;
+            const snapshotFolders = foldersRef.current;
+            const { profiles: newProfiles, folders: newFolders } =
+                reassignFolderSortOrders({
+                    profiles: snapshotProfiles,
+                    folders: snapshotFolders,
+                    movedFolderId: folderId,
+                    newParentId: parentId,
+                    newSortOrder: sortOrder,
                 });
-                return updated;
-            });
+            setProfiles(newProfiles);
+            setFolders(newFolders);
+            reorderFolder(folderId, parentId, sortOrder)
+                .then(() => refresh())
+                .catch((e) => {
+                    setError(extractErrorMessage(e));
+                    setProfiles(snapshotProfiles);
+                    setFolders(snapshotFolders);
+                });
         },
-        [],
+        [refresh],
     );
 
     const handleDragStart = (event: DragStartEvent) => {
