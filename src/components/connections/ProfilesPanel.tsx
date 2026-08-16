@@ -16,6 +16,7 @@ import {
     FolderIcon,
     FolderPlusIcon,
     SearchIcon,
+    UploadIcon,
 } from 'lucide-react';
 import {
     Tooltip,
@@ -58,6 +59,7 @@ import {
     deleteFolder,
     reorderFolder,
     reorderProfile,
+    importProfiles,
 } from '@/lib/ipc';
 import { useConnectionStore } from '@/stores/connectionStore';
 import { useTabStore } from '@/stores/tabStore';
@@ -498,14 +500,14 @@ export function ProfilesPanel() {
         <ContextMenu>
             <ContextMenuTrigger asChild>
                 <div className='flex h-full flex-col'>
-                    <div className='flex items-center gap-1 px-2 py-1.5'>
+                    <div className='flex items-center gap-1.5 px-3 py-2'>
                         <div className='relative flex-1'>
-                            <SearchIcon className='text-muted-foreground absolute top-1/2 left-2 size-3.5 -translate-y-1/2' />
+                            <SearchIcon className='text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2' />
                             <Input
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 placeholder='Search...'
-                                className='h-7 pl-7 text-xs'
+                                className='h-9 pl-8 text-sm'
                             />
                         </div>
                         <Tooltip>
@@ -513,7 +515,7 @@ export function ProfilesPanel() {
                                 <Button
                                     variant='ghost'
                                     size='icon'
-                                    className='size-7'
+                                    className='size-8'
                                     onClick={() => setDialogOpen(true)}
                                 >
                                     <PlusIcon data-icon />
@@ -528,7 +530,7 @@ export function ProfilesPanel() {
                                 <Button
                                     variant='ghost'
                                     size='icon'
-                                    className='size-7'
+                                    className='size-8'
                                     onClick={() =>
                                         setFolderDialog({
                                             mode: 'create',
@@ -544,6 +546,11 @@ export function ProfilesPanel() {
                                 New Folder
                             </TooltipContent>
                         </Tooltip>
+                    </div>
+                    <div className='px-3 pt-1.5 pb-1'>
+                        <span className='text-muted-foreground text-xs font-medium tracking-wider uppercase'>
+                            Connections
+                        </span>
                     </div>
                     <div className='flex-1 overflow-y-auto'>
                         {loading ? (
@@ -679,7 +686,7 @@ export function ProfilesPanel() {
                                 </RootDropZone>
                                 <DragOverlay>
                                     {activeDrag?.type === 'profile' && (
-                                        <div className='bg-sidebar flex items-center gap-2 rounded-md px-2 py-1.5 shadow-md'>
+                                        <div className='bg-background flex items-center gap-2 rounded-md px-2 py-1.5 shadow-md'>
                                             <ServerIcon className='text-muted-foreground size-4 shrink-0' />
                                             <span className='truncate text-sm'>
                                                 {activeDrag.profile.name}
@@ -687,7 +694,7 @@ export function ProfilesPanel() {
                                         </div>
                                     )}
                                     {activeDrag?.type === 'folder' && (
-                                        <div className='bg-sidebar flex items-center gap-2 rounded-md px-2 py-1.5 shadow-md'>
+                                        <div className='bg-background flex items-center gap-2 rounded-md px-2 py-1.5 shadow-md'>
                                             <FolderIcon className='text-muted-foreground size-4 shrink-0' />
                                             <span className='truncate text-sm font-medium'>
                                                 {activeDrag.folder.name}
@@ -797,6 +804,17 @@ export function ProfilesPanel() {
                 <ContextMenuItem onClick={() => setDialogOpen(true)}>
                     <PlusIcon data-icon='inline-start' />
                     Add Connection
+                </ContextMenuItem>
+                <ContextMenuItem
+                    onClick={async () => {
+                        try {
+                            await importProfiles();
+                            await refresh();
+                        } catch {}
+                    }}
+                >
+                    <UploadIcon data-icon='inline-start' />
+                    Import
                 </ContextMenuItem>
             </ContextMenuContent>
         </ContextMenu>

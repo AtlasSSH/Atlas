@@ -1064,13 +1064,18 @@ export function SftpBrowser({
     return (
         <div className='flex min-h-0 flex-1 flex-col overflow-hidden'>
             {/* Toolbar */}
-            <div className='flex items-center gap-1 border-b px-2 py-1.5'>
+            <div className='px-3 pt-2 pb-1'>
+                <span className='text-muted-foreground text-xs font-medium tracking-wider uppercase'>
+                    Files
+                </span>
+            </div>
+            <div className='flex items-center gap-1.5 border-b px-3 py-2'>
                 <Tooltip>
                     <TooltipTrigger asChild>
                         <Button
                             variant='ghost'
                             size='icon'
-                            className='size-7'
+                            className='size-8'
                             onClick={handleGoUp}
                         >
                             <ArrowUpIcon data-icon />
@@ -1083,7 +1088,7 @@ export function SftpBrowser({
                     value={inputPath}
                     onChange={(e) => setInputPath(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handlePathSubmit()}
-                    className='h-7 text-xs'
+                    className='h-9 text-sm'
                 />
                 <DropdownMenu>
                     <Tooltip>
@@ -1092,7 +1097,7 @@ export function SftpBrowser({
                                 <Button
                                     variant='ghost'
                                     size='icon'
-                                    className='size-7'
+                                    className='size-8'
                                     disabled={dropdownPaths.length === 0}
                                 >
                                     <HistoryIcon data-icon />
@@ -1120,7 +1125,7 @@ export function SftpBrowser({
             </div>
 
             {/* Breadcrumbs */}
-            <div className='border-b px-2 py-1'>
+            <div className='border-b px-3 py-1.5'>
                 <Breadcrumb>
                     <BreadcrumbList className='gap-0 text-xs sm:gap-0'>
                         <BreadcrumbItem className='gap-0'>

@@ -1,4 +1,3 @@
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Tooltip,
@@ -17,15 +16,15 @@ import {
 } from '@/stores/tabStore';
 import { cn } from '@/lib/utils';
 
-const stateColors: Record<string, string> = {
-    connected: 'text-green-500',
-    connecting: 'text-yellow-500',
-    reconnecting: 'text-yellow-500',
-    disconnected: 'text-muted-foreground',
-    disconnecting: 'text-orange-500',
-    failed: 'text-red-500',
-    authenticating: 'text-yellow-500',
-    host_key_verification: 'text-yellow-500',
+const stateDotColors: Record<string, string> = {
+    connected: 'bg-green-500',
+    connecting: 'bg-yellow-500',
+    reconnecting: 'bg-yellow-500',
+    disconnected: 'bg-muted-foreground',
+    disconnecting: 'bg-orange-500',
+    failed: 'bg-red-500',
+    authenticating: 'bg-yellow-500',
+    host_key_verification: 'bg-yellow-500',
 };
 
 function findLeafById(
@@ -71,15 +70,14 @@ export function StatusBar() {
     const stateLabel = displayLabel
         ? `${displayLabel} — ${activeSession!.state}`
         : 'No connection';
-    const stateColor = activeSession
-        ? (stateColors[activeSession.state] ?? 'text-muted-foreground')
-        : 'text-muted-foreground';
+    const dotColor = activeSession
+        ? (stateDotColors[activeSession.state] ?? 'bg-muted-foreground')
+        : 'bg-muted-foreground';
 
     return (
-        <div className='border-border bg-background text-muted-foreground flex items-center gap-3 border-t px-3 py-1 text-xs'>
-            <Badge variant='secondary' className={cn('text-xs', stateColor)}>
-                {stateLabel}
-            </Badge>
+        <div className='bg-muted/30 border-border text-muted-foreground flex items-center gap-2.5 border-t px-3 py-1 text-xs transition-colors'>
+            <span className={cn('size-1.5 shrink-0 rounded-full', dotColor)} />
+            <span className='truncate'>{stateLabel}</span>
             {activeSession?.error && (
                 <span className='max-w-xs truncate text-red-500'>
                     {activeSession.error}
@@ -90,7 +88,10 @@ export function StatusBar() {
                 <Tooltip>
                     <TooltipTrigger asChild>
                         <Button variant='ghost' size='icon-sm' asChild>
-                            <Link to='/settings'>
+                            <Link
+                                to='/settings'
+                                search={{ section: 'profiles' }}
+                            >
                                 <SettingsIcon />
                             </Link>
                         </Button>

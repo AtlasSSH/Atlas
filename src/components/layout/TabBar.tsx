@@ -55,8 +55,8 @@ export function TabBar() {
 
     return (
         <Tabs value={activeTabId ?? undefined} onValueChange={switchTab}>
-            <div className='bg-muted flex items-end gap-1 pt-0'>
-                <TabsList className='h-9 bg-transparent p-0'>
+            <div className='bg-muted/30 border-border flex items-end gap-1 border-b px-1 pt-0'>
+                <TabsList className='h-9'>
                     {tabs.length === 0 ? (
                         <div className='flex items-center gap-2 px-3'>
                             <TerminalIcon className='text-muted-foreground size-4' />

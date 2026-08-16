@@ -7,6 +7,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useTheme } from '@/components/theme-provider';
+import { useSettingsStore } from '@/stores/settingsStore';
 import {
     Tooltip,
     TooltipTrigger,
@@ -15,6 +16,15 @@ import {
 
 export function ModeToggle() {
     const { setTheme } = useTheme();
+    const appearance = useSettingsStore((s) => s.settings.appearance);
+    const updateSettings = useSettingsStore((s) => s.updateSettings);
+
+    const handleThemeChange = (value: 'light' | 'dark' | 'system') => {
+        setTheme(value);
+        void updateSettings({
+            appearance: { ...appearance, theme: value },
+        });
+    };
 
     return (
         <DropdownMenu>
@@ -31,13 +41,13 @@ export function ModeToggle() {
                 <TooltipContent side='top'>Toggle Theme</TooltipContent>
             </Tooltip>
             <DropdownMenuContent align='end'>
-                <DropdownMenuItem onClick={() => setTheme('light')}>
+                <DropdownMenuItem onClick={() => handleThemeChange('light')}>
                     Light
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setTheme('dark')}>
+                <DropdownMenuItem onClick={() => handleThemeChange('dark')}>
                     Dark
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setTheme('system')}>
+                <DropdownMenuItem onClick={() => handleThemeChange('system')}>
                     System
                 </DropdownMenuItem>
             </DropdownMenuContent>

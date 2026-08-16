@@ -135,7 +135,7 @@ export interface KeyMetadata {
 export type KeyType = 'ed25519' | 'rsa' | 'ecdsa' | 'dsa' | 'unknown';
 
 export interface ExportResult {
-    folderPath: string;
+    filePath: string;
     exportedCount: number;
     skippedCount: number;
     errors: string[];
@@ -144,6 +144,7 @@ export interface ExportResult {
 export interface ImportResult {
     importedCount: number;
     skippedCount: number;
+    importedFoldersCount: number;
     errors: string[];
     importedProfiles: ServerProfile[];
 }

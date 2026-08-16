@@ -1,13 +1,12 @@
 use std::path::Path;
 use serde::{Deserialize, Serialize};
 use chrono::Utc;
-use uuid::Uuid;
 use crate::domain::connection::models::*;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportResultData {
-    pub folder_path: String,
+    pub file_path: String,
     pub exported_count: usize,
     pub skipped_count: usize,
     pub errors: Vec<String>,
@@ -18,169 +17,125 @@ pub struct ExportResultData {
 pub struct ImportResultData {
     pub imported_count: usize,
     pub skipped_count: usize,
+    pub imported_folders_count: usize,
     pub errors: Vec<String>,
     pub imported_profiles: Vec<ServerProfile>,
 }
 
-pub fn export_profiles_to_folder(
+pub fn export_connections_to_file(
     profiles: &[ServerProfile],
-    folder_names: &[(Uuid, String, Option<Uuid>)],
-    target_dir: &Path,
+    folders: &[Folder],
+    file_path: &Path,
 ) -> ExportResultData {
     let mut result = ExportResultData {
-        folder_path: target_dir.to_string_lossy().to_string(),
+        file_path: file_path.to_string_lossy().to_string(),
         exported_count: 0,
         skipped_count: 0,
         errors: Vec::new(),
     };
 
-    if let Err(e) = std::fs::create_dir_all(target_dir) {
-        result.errors.push(format!("Failed to create export directory: {}", e));
-        return result;
-    }
-
-    for profile in profiles {
-        match export_single_profile(profile, folder_names, target_dir) {
-            Ok(()) => result.exported_count += 1,
-            Err(e) => {
-                result.skipped_count += 1;
-                result.errors.push(format!("Failed to export '{}': {}", profile.name, e));
+    let exported_folders: Vec<ExportedFolder> = folders
+        .iter()
+        .map(|f| {
+            let parent_name = f
+                .parent_id
+                .and_then(|pid| folders.iter().find(|pf| pf.id == pid).map(|pf| pf.name.clone()));
+            ExportedFolder {
+                name: f.name.clone(),
+                parent_name,
+                icon_color: f.icon_color.clone(),
             }
+        })
+        .collect();
+
+    let exported_profiles: Vec<ExportedProfile> = profiles
+        .iter()
+        .map(|p| {
+            let folder_name = p
+                .folder_id
+                .and_then(|fid| folders.iter().find(|f| f.id == fid).map(|f| f.name.clone()));
+            ExportedProfile {
+                name: p.name.clone(),
+                hostname: p.hostname.clone(),
+                port: p.port,
+                username: p.username.clone(),
+                auth_type: p.auth_type.clone(),
+                private_key_path: p.private_key_path.clone(),
+                folder_name,
+                startup_command: p.startup_command.clone(),
+                icon_color: p.icon_color.clone(),
+                terminal_prefs: p.terminal_prefs.clone(),
+                sftp_prefs: p.sftp_prefs.clone(),
+                connection_prefs: p.connection_prefs.clone(),
+            }
+        })
+        .collect();
+
+    let export_file = ConnectionExportFile {
+        format_version: 2,
+        exported_at: Utc::now(),
+        folders: exported_folders,
+        profiles: exported_profiles,
+    };
+
+    match serde_json::to_string_pretty(&export_file) {
+        Ok(json) => {
+            if let Err(e) = std::fs::write(file_path, json) {
+                result.errors.push(format!("Failed to write export file: {}", e));
+                return result;
+            }
+            result.exported_count = profiles.len();
+        }
+        Err(e) => {
+            result.errors.push(format!("Failed to serialize export: {}", e));
+            result.skipped_count = profiles.len();
         }
     }
 
     result
 }
 
-fn export_single_profile(
-    profile: &ServerProfile,
-    folder_names: &[(Uuid, String, Option<Uuid>)],
-    target_dir: &Path,
-) -> Result<(), String> {
-    let folder_name = profile.folder_id
-        .and_then(|fid| folder_names.iter().find(|(id, _, _)| *id == fid).map(|(_, name, _)| name.clone()));
-
-    let export_dir = if let Some(ref fname) = folder_name {
-        let dir = target_dir.join(sanitize_folder_name(fname));
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        dir
-    } else {
-        target_dir.to_path_buf()
-    };
-
-    let slug = slugify(&profile.name);
-    let filename = format!("{}.json", slug);
-    let filepath = export_dir.join(&filename);
-
-    let export = ProfileExport {
-        format_version: 1,
-        exported_at: Utc::now(),
-        profile: ExportedProfile {
-            name: profile.name.clone(),
-            hostname: profile.hostname.clone(),
-            port: profile.port,
-            username: profile.username.clone(),
-            auth_type: profile.auth_type.clone(),
-            private_key_path: profile.private_key_path.clone(),
-            folder_name,
-            startup_command: profile.startup_command.clone(),
-            terminal_prefs: profile.terminal_prefs.clone(),
-            sftp_prefs: profile.sftp_prefs.clone(),
-connection_prefs: profile.connection_prefs.clone(),
-                icon_color: profile.icon_color.clone(),
-            },
-    };
-
-    let json = serde_json::to_string_pretty(&export).map_err(|e| e.to_string())?;
-    std::fs::write(&filepath, json).map_err(|e| e.to_string())?;
-
-    Ok(())
-}
-
-pub fn import_profiles_from_folder(
-    source_dir: &Path,
-) -> (Vec<ProfileExport>, Vec<String>) {
-    let mut imports = Vec::new();
-    let mut errors = Vec::new();
-
-    fn scan_dir(dir: &Path, imports: &mut Vec<ProfileExport>, errors: &mut Vec<String>, folder_name: Option<String>) {
-        let entries = match std::fs::read_dir(dir) {
-            Ok(e) => e,
-            Err(e) => {
-                errors.push(format!("Failed to read directory: {}", e));
-                return;
-            }
-        };
-
-        for entry in entries {
-            let entry = match entry {
-                Ok(e) => e,
-                Err(e) => {
-                    errors.push(format!("Error reading entry: {}", e));
-                    continue;
-                }
-            };
-
-            let path = entry.path();
-            if path.is_dir() {
-                let subfolder_name = path.file_name()
-                    .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_default();
-                scan_dir(&path, imports, errors, Some(subfolder_name));
-                continue;
-            }
-
-            if path.extension().and_then(|e| e.to_str()) != Some("json") {
-                continue;
-            }
-
-            match std::fs::read_to_string(&path) {
-                Ok(content) => {
-                    match serde_json::from_str::<ProfileExport>(&content) {
-                        Ok(mut export) => {
-                            if folder_name.is_some() {
-                                export.profile.folder_name = folder_name.clone();
-                            }
-                            imports.push(export);
-                        }
-                        Err(e) => {
-                            errors.push(format!("Failed to parse {}: {}", path.display(), e));
-                        }
-                    }
-                }
-                Err(e) => {
-                    errors.push(format!("Failed to read {}: {}", path.display(), e));
-                }
-            }
+pub fn import_connections_from_file(
+    file_path: &Path,
+) -> (Vec<ExportedFolder>, Vec<ExportedProfile>, Vec<String>) {
+    let content = match std::fs::read_to_string(file_path) {
+        Ok(c) => c,
+        Err(e) => {
+            return (
+                Vec::new(),
+                Vec::new(),
+                vec![format!("Failed to read file: {}", e)],
+            );
         }
+    };
+
+    let trimmed = content.trim_start();
+
+    if trimmed.starts_with('{') {
+        match serde_json::from_str::<serde_json::Value>(&content) {
+            Ok(value) => {
+                let format_version = value
+                    .get("formatVersion")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0);
+
+                match format_version {
+                    2 => match serde_json::from_value::<ConnectionExportFile>(value) {
+                        Ok(file) => (file.folders, file.profiles, Vec::new()),
+                        Err(e) => (Vec::new(), Vec::new(), vec![format!("Failed to parse v2 export: {}", e)]),
+                    },
+                    1 => match serde_json::from_value::<ProfileExport>(value) {
+                        Ok(export) => (Vec::new(), vec![export.profile], Vec::new()),
+                        Err(e) => (Vec::new(), Vec::new(), vec![format!("Failed to parse v1 export: {}", e)]),
+                    },
+                    _ => (Vec::new(), Vec::new(), vec![format!("Unknown format version: {}", format_version)]),
+                }
+            }
+            Err(e) => (Vec::new(), Vec::new(), vec![format!("Failed to parse JSON: {}", e)]),
+        }
+    } else if content.contains("[Bookmarks") {
+        crate::infrastructure::filesystem::mobaxterm::parse(&content)
+    } else {
+        (Vec::new(), Vec::new(), vec!["Unrecognized file format".to_string()])
     }
-
-    scan_dir(source_dir, &mut imports, &mut errors, None);
-    (imports, errors)
-}
-
-fn slugify(name: &str) -> String {
-    name.chars()
-        .map(|c| {
-            if c.is_alphanumeric() || c == '-' || c == '_' {
-                c.to_ascii_lowercase()
-            } else {
-                '-'
-            }
-        })
-        .collect::<String>()
-        .trim_matches('-')
-        .to_string()
-}
-
-fn sanitize_folder_name(name: &str) -> String {
-    name.chars()
-        .map(|c| {
-            if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect()
 }

@@ -38,7 +38,7 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
             style={style}
             value={tab.id}
             className={cn(
-                'group text-muted-foreground data-active:bg-background data-active:border-b-background data-active:text-foreground dark:data-active:bg-background dark:data-active:border-b-background dark:data-active:text-foreground -mb-px h-full flex-none gap-2 rounded-t-xl rounded-b-none border-0 border-b-transparent bg-transparent pr-1 after:hidden',
+                'group text-muted-foreground hover:bg-muted/50 hover:text-foreground data-active:bg-background data-active:border-t-border data-active:border-l-border data-active:border-r-border data-active:text-foreground relative -mb-px h-full flex-none gap-2 rounded-t-xl rounded-b-none border border-b-2 border-transparent pr-1 pl-3 transition-all duration-150 data-active:shadow-sm',
                 { 'opacity-30': isDragging },
             )}
             {...attributes}
@@ -90,7 +90,7 @@ export function TabTriggerContent({ tab, onClose }: TabTriggerContentProps) {
         <TabsTrigger
             value={tab.id}
             className={cn(
-                'group text-muted-foreground data-active:bg-background data-active:border-b-background data-active:text-foreground dark:data-active:bg-background dark:data-active:border-b-background dark:data-active:text-foreground -mb-px h-full flex-none gap-2 rounded-t-xl rounded-b-none border-0 border-b-transparent bg-transparent pr-1 after:hidden',
+                'group text-muted-foreground hover:bg-muted/50 hover:text-foreground data-active:bg-background data-active:border-t-border data-active:border-l-border data-active:border-r-border data-active:text-foreground relative -mb-px h-full flex-none gap-2 rounded-t-xl rounded-b-none border border-b-2 border-transparent pr-1 pl-3 transition-all duration-150 data-active:shadow-sm',
             )}
         >
             <TerminalIcon

@@ -7,6 +7,14 @@ import {
 } from '@/stores/tabStore';
 import { TerminalView } from '@/components/terminal/TerminalView';
 import { ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
+import {
+    Empty,
+    EmptyContent,
+    EmptyDescription,
+    EmptyHeader,
+    EmptyMedia,
+    EmptyTitle,
+} from '@/components/ui/empty';
 import { cn } from '@/lib/utils';
 
 function PaneLeafView({
@@ -96,18 +104,19 @@ export function PaneLayout() {
                     'bg-background flex flex-1 items-center justify-center',
                 )}
             >
-                <div className='flex flex-col items-center gap-3 text-center'>
-                    <TerminalIcon className='text-muted-foreground size-12' />
-                    <div>
-                        <p className='text-muted-foreground text-sm font-medium'>
-                            No terminal open
-                        </p>
-                        <p className='text-muted-foreground text-xs'>
+                <Empty>
+                    <EmptyHeader>
+                        <EmptyMedia variant='icon'>
+                            <TerminalIcon />
+                        </EmptyMedia>
+                        <EmptyTitle>No terminal open</EmptyTitle>
+                        <EmptyDescription>
                             Connect to a server or open a local terminal to get
                             started.
-                        </p>
-                    </div>
-                </div>
+                        </EmptyDescription>
+                    </EmptyHeader>
+                    <EmptyContent />
+                </Empty>
             </div>
         );
     }

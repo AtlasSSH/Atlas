@@ -1,7 +1,9 @@
 use std::path::PathBuf;
+use std::collections::HashMap;
 use crate::error::ipc::IpcError;
 use crate::domain::connection::models::*;
 use crate::application::profile_service::ProfileService;
+use crate::application::folder_service::FolderService;
 use crate::infrastructure::filesystem::export_import;
 use crate::state::AppState;
 use std::sync::Mutex;
@@ -76,32 +78,60 @@ pub async fn duplicate_server_profile(app: AppHandle, id: String) -> Result<Serv
 
 #[tauri::command]
 pub async fn export_profiles(app: AppHandle, profile_ids: Vec<String>) -> Result<serde_json::Value, IpcError> {
-    let folder_path = app.dialog()
+    let file_path = app.dialog()
         .file()
-        .blocking_pick_folder();
+        .add_filter("JSON", &["json"])
+        .set_file_name("klyra-export.json")
+        .blocking_save_file();
 
-    let folder_path = match folder_path {
-        Some(path) => path.to_string(),
-        None => return Err(IpcError::new("CANCELLED", "Folder selection was cancelled")),
+    let file_path = match file_path {
+        Some(path) => PathBuf::from(path.to_string()),
+        None => return Err(IpcError::new("CANCELLED", "File selection was cancelled")),
     };
 
-    let target_dir = PathBuf::from(&folder_path);
     let pool = get_pool(&app)?;
 
     let all_profiles = ProfileService::get_all_profiles(&pool).await
         .map_err(|e| IpcError::new("DB_ERROR", e.to_string()))?;
 
-    let profiles: Vec<ServerProfile> = all_profiles
+    let selected_profiles: Vec<ServerProfile> = all_profiles
         .into_iter()
         .filter(|p| profile_ids.contains(&p.id.to_string()))
         .collect();
 
-    let folder_names: Vec<(Uuid, String, Option<Uuid>)> = Vec::new();
+    let all_folders = FolderService::get_all_folders(&pool).await
+        .map_err(|e| IpcError::new("DB_ERROR", e.to_string()))?;
 
-    let result = export_import::export_profiles_to_folder(&profiles, &folder_names, &target_dir);
+    let needed_folder_ids: std::collections::HashSet<Uuid> = selected_profiles
+        .iter()
+        .filter_map(|p| p.folder_id)
+        .collect();
 
-    if let Err(e) = ProfileService::set_last_export_folder(&pool, &folder_path).await {
-        tracing::warn!("Failed to save last export folder: {}", e);
+    let mut needed_folders: Vec<Folder> = all_folders
+        .iter()
+        .filter(|f| needed_folder_ids.contains(&f.id))
+        .cloned()
+        .collect();
+
+    for folder in &all_folders {
+        let mut current_id = folder.parent_id;
+        while let Some(pid) = current_id {
+            if needed_folders.iter().any(|f| f.id == pid) {
+                break;
+            }
+            if let Some(parent) = all_folders.iter().find(|f| f.id == pid) {
+                needed_folders.push(parent.clone());
+                current_id = parent.parent_id;
+            } else {
+                break;
+            }
+        }
+    }
+
+    let result = export_import::export_connections_to_file(&selected_profiles, &needed_folders, &file_path);
+
+    if let Err(e) = ProfileService::set_last_export_folder(&pool, &file_path.to_string_lossy()).await {
+        tracing::warn!("Failed to save last export path: {}", e);
     }
 
     serde_json::to_value(result).map_err(|e| IpcError::new("SERIALIZE_ERROR", e.to_string()))
@@ -109,27 +139,29 @@ pub async fn export_profiles(app: AppHandle, profile_ids: Vec<String>) -> Result
 
 #[tauri::command]
 pub async fn export_all_profiles(app: AppHandle) -> Result<serde_json::Value, IpcError> {
-    let folder_path = app.dialog()
+    let file_path = app.dialog()
         .file()
-        .blocking_pick_folder();
+        .add_filter("JSON", &["json"])
+        .set_file_name("klyra-export.json")
+        .blocking_save_file();
 
-    let folder_path = match folder_path {
-        Some(path) => path.to_string(),
-        None => return Err(IpcError::new("CANCELLED", "Folder selection was cancelled")),
+    let file_path = match file_path {
+        Some(path) => PathBuf::from(path.to_string()),
+        None => return Err(IpcError::new("CANCELLED", "File selection was cancelled")),
     };
 
-    let target_dir = PathBuf::from(&folder_path);
     let pool = get_pool(&app)?;
 
     let profiles = ProfileService::get_all_profiles(&pool).await
         .map_err(|e| IpcError::new("DB_ERROR", e.to_string()))?;
 
-    let folder_names: Vec<(Uuid, String, Option<Uuid>)> = Vec::new();
+    let folders = FolderService::get_all_folders(&pool).await
+        .map_err(|e| IpcError::new("DB_ERROR", e.to_string()))?;
 
-    let result = export_import::export_profiles_to_folder(&profiles, &folder_names, &target_dir);
+    let result = export_import::export_connections_to_file(&profiles, &folders, &file_path);
 
-    if let Err(e) = ProfileService::set_last_export_folder(&pool, &folder_path).await {
-        tracing::warn!("Failed to save last export folder: {}", e);
+    if let Err(e) = ProfileService::set_last_export_folder(&pool, &file_path.to_string_lossy()).await {
+        tracing::warn!("Failed to save last export path: {}", e);
     }
 
     serde_json::to_value(result).map_err(|e| IpcError::new("SERIALIZE_ERROR", e.to_string()))
@@ -137,43 +169,106 @@ pub async fn export_all_profiles(app: AppHandle) -> Result<serde_json::Value, Ip
 
 #[tauri::command]
 pub async fn import_profiles(app: AppHandle) -> Result<serde_json::Value, IpcError> {
-    let folder_path = app.dialog()
+    let file_path = app.dialog()
         .file()
-        .blocking_pick_folder();
+        .add_filter("JSON", &["json"])
+        .add_filter("MobaXterm", &["mxtsessions"])
+        .blocking_pick_file();
 
-    let folder_path = match folder_path {
-        Some(path) => path.to_string(),
-        None => return Err(IpcError::new("CANCELLED", "Folder selection was cancelled")),
+    let file_path = match file_path {
+        Some(path) => PathBuf::from(path.to_string()),
+        None => return Err(IpcError::new("CANCELLED", "File selection was cancelled")),
     };
 
-    let source_dir = PathBuf::from(&folder_path);
-
-    let (exports, parse_errors) = export_import::import_profiles_from_folder(&source_dir);
+    let (imported_folders, imported_profile_data, parse_errors) =
+        export_import::import_connections_from_file(&file_path);
 
     let pool = get_pool(&app)?;
+
+    let existing_folders = FolderService::get_all_folders(&pool).await
+        .map_err(|e| IpcError::new("DB_ERROR", e.to_string()))?;
+
+    let mut folder_map: HashMap<String, Uuid> = HashMap::new();
+    for f in &existing_folders {
+        let key = match f.parent_id {
+            Some(pid) => {
+                let parent_name = existing_folders.iter().find(|pf| pf.id == pid).map(|pf| pf.name.as_str()).unwrap_or("");
+                format!("{}\\{}", parent_name, f.name)
+            }
+            None => f.name.clone(),
+        };
+        folder_map.insert(key, f.id);
+    }
+
+    let mut sorted_folders = imported_folders.clone();
+    sorted_folders.sort_by_key(|f| f.parent_name.is_some());
+
+    let mut imported_folders_count = 0usize;
+    let mut errors = parse_errors;
+
+    for ef in &sorted_folders {
+        let parent_uuid = ef.parent_name.as_ref().and_then(|pn| {
+            folder_map.get(pn).copied()
+        });
+
+        let full_path = match &ef.parent_name {
+            Some(pn) => format!("{}\\{}", pn, ef.name),
+            None => ef.name.clone(),
+        };
+
+        if folder_map.contains_key(&full_path) {
+            continue;
+        }
+
+        match FolderService::create_folder(&pool, &ef.name, parent_uuid, ef.icon_color.as_deref()).await {
+            Ok(folder) => {
+                folder_map.insert(full_path, folder.id);
+                imported_folders_count += 1;
+            }
+            Err(e) => {
+                errors.push(format!("Failed to create folder '{}': {}", ef.name, e));
+            }
+        }
+    }
 
     let mut imported_profiles = Vec::new();
     let mut imported_count = 0;
     let mut skipped_count = 0;
-    let mut errors = parse_errors;
 
-    for export in exports {
+    for ep in &imported_profile_data {
+        let folder_id = ep.folder_name.as_ref().and_then(|fn_name| {
+            sorted_folders.iter().find_map(|ef| {
+                if ef.name == *fn_name {
+                    let full_path = match &ef.parent_name {
+                        Some(pn) => format!("{}\\{}", pn, ef.name),
+                        None => ef.name.clone(),
+                    };
+                    folder_map.get(&full_path).copied()
+                } else {
+                    None
+                }
+            }).or_else(|| {
+                let root_key = fn_name.clone();
+                folder_map.get(&root_key).copied()
+            })
+        });
+
         let profile = ServerProfile {
             id: Uuid::new_v4(),
-            name: export.profile.name,
-            hostname: export.profile.hostname,
-            port: export.profile.port,
-            username: export.profile.username,
-            auth_type: export.profile.auth_type,
+            name: ep.name.clone(),
+            hostname: ep.hostname.clone(),
+            port: ep.port,
+            username: ep.username.clone(),
+            auth_type: ep.auth_type.clone(),
             credential_id: None,
-            private_key_path: export.profile.private_key_path,
-            folder_id: None,
+            private_key_path: ep.private_key_path.clone(),
+            folder_id,
             sort_order: 0,
-            startup_command: export.profile.startup_command,
-            terminal_prefs: export.profile.terminal_prefs,
-            sftp_prefs: export.profile.sftp_prefs,
-            connection_prefs: export.profile.connection_prefs,
-            icon_color: export.profile.icon_color,
+            startup_command: ep.startup_command.clone(),
+            terminal_prefs: ep.terminal_prefs.clone(),
+            sftp_prefs: ep.sftp_prefs.clone(),
+            connection_prefs: ep.connection_prefs.clone(),
+            icon_color: ep.icon_color.clone(),
             created_at: Utc::now(),
             updated_at: Utc::now(),
         };
@@ -190,13 +285,14 @@ pub async fn import_profiles(app: AppHandle) -> Result<serde_json::Value, IpcErr
         }
     }
 
-    if let Err(e) = ProfileService::set_last_import_folder(&pool, &folder_path).await {
-        tracing::warn!("Failed to save last import folder: {}", e);
+    if let Err(e) = ProfileService::set_last_import_folder(&pool, &file_path.to_string_lossy()).await {
+        tracing::warn!("Failed to save last import path: {}", e);
     }
 
     let result = export_import::ImportResultData {
         imported_count,
         skipped_count,
+        imported_folders_count,
         errors,
         imported_profiles,
     };
