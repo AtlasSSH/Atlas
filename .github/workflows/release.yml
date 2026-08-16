@@ -265,6 +265,7 @@ jobs:
               env:
                   TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
                   TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+                  APPLE_SIGNING_IDENTITY: '-'
                   RUSTC_WRAPPER: sccache
                   SCCACHE_DIR: ${{ runner.temp }}/sccache
                   SCCACHE_CACHE_SIZE: 1G
@@ -292,6 +293,18 @@ jobs:
                     echo "No sccache directory to upload"
                   fi
 
+            - name: Ad-hoc sign macOS app bundle
+              run: |
+                  APP_PATH=$(find "src-tauri/target/${{ matrix.target }}/release/bundle/macos" -name "*.app" | head -1)
+                  if [ -z "$APP_PATH" ]; then
+                    echo "No .app found to sign"
+                    exit 1
+                  fi
+                  echo "Ad-hoc signing: $APP_PATH"
+                  codesign --force --deep --sign - --options runtime --entitlements src-tauri/Entitlements.plist "$APP_PATH"
+                  codesign --verify --verbose=2 "$APP_PATH"
+                  echo "Ad-hoc signing complete"
+
             - name: Find and rename artifacts
               id: find-artifacts
               run: |
@@ -311,6 +324,9 @@ jobs:
                   cp "$DMG" "Atlas_${{ github.ref_name }}_${ARCH}.dmg"
                   cp "$TARGZ" "Atlas_${{ github.ref_name }}_${ARCH}.app.tar.gz"
                   cp "$SIG" "Atlas_${{ github.ref_name }}_${ARCH}.app.tar.gz.sig"
+                  echo "Ad-hoc signing DMG: Atlas_${{ github.ref_name }}_${ARCH}.dmg"
+                  codesign --force --sign - "Atlas_${{ github.ref_name }}_${ARCH}.dmg"
+                  codesign --verify --verbose=2 "Atlas_${{ github.ref_name }}_${ARCH}.dmg"
                   echo "Copied: Atlas_${{ github.ref_name }}_${ARCH}.dmg"
                   echo "Copied: Atlas_${{ github.ref_name }}_${ARCH}.app.tar.gz"
                   echo "Copied: Atlas_${{ github.ref_name }}_${ARCH}.app.tar.gz.sig"
