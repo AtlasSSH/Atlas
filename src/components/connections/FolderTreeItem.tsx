@@ -94,7 +94,7 @@ function FolderTreeItem({
     };
 
     const style = {
-        paddingLeft: depth * 4,
+        paddingLeft: depth * 12,
     };
 
     return (
@@ -189,11 +189,11 @@ function FolderTreeItem({
                     </ContextMenuContent>
                 </ContextMenu>
             </div>
-            <CollapsibleContent className='border-sidebar-border relative ml-4 border-l'>
+            <CollapsibleContent className='relative ml-3'>
                 <div className='flex flex-col gap-0.5 py-0.5'>
                     {items.length === 0 ? (
                         <div
-                            style={{ paddingLeft: (depth + 1) * 12 }}
+                            style={{ paddingLeft: (depth + 1) * 12 + 8 }}
                             className='text-muted-foreground py-1.5 text-xs italic'
                         >
                             Empty folder

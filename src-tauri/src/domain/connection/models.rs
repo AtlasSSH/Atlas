@@ -107,6 +107,23 @@ pub struct ExportedProfile {
     pub connection_prefs: ConnectionPrefs,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectionExportFile {
+    pub format_version: u32,
+    pub exported_at: DateTime<Utc>,
+    pub folders: Vec<ExportedFolder>,
+    pub profiles: Vec<ExportedProfile>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportedFolder {
+    pub name: String,
+    pub parent_name: Option<String>,
+    pub icon_color: Option<String>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateProfileInput {

@@ -72,7 +72,7 @@ function ConnectionTreeItem({
     };
 
     const style = {
-        paddingLeft: depth * 4,
+        paddingLeft: depth * 12,
     };
 
     return (

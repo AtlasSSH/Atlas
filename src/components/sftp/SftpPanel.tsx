@@ -63,7 +63,12 @@ export function SftpPanel() {
     }
 
     return (
-        <div className='bg-sidebar text-sidebar-foreground flex min-h-0 flex-1 flex-col'>
+        <div className='bg-background text-sidebar-foreground flex min-h-0 flex-1 flex-col'>
+            <div className='px-3 pt-2 pb-1'>
+                <span className='text-muted-foreground text-xs font-medium tracking-wider uppercase'>
+                    Files
+                </span>
+            </div>
             <div className='flex-1 overflow-y-auto p-2'>
                 <Empty>
                     <EmptyHeader>

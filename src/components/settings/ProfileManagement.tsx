@@ -144,7 +144,7 @@ export function ProfileManagement() {
 
     const isExportResult = (
         content: ExportResult | ImportResult,
-    ): content is ExportResult => 'folderPath' in content;
+    ): content is ExportResult => 'filePath' in content;
 
     return (
         <Card className='max-w-3xl'>
@@ -344,7 +344,7 @@ export function ProfileManagement() {
                                         profile(s) to:
                                     </p>
                                     <p className='bg-muted rounded p-2 font-mono text-xs'>
-                                        {resultDialog.content.folderPath}
+                                        {resultDialog.content.filePath}
                                     </p>
                                     {resultDialog.content.skippedCount > 0 && (
                                         <p className='text-muted-foreground'>
@@ -360,7 +360,22 @@ export function ProfileManagement() {
                                         <strong>
                                             {resultDialog.content.importedCount}
                                         </strong>{' '}
-                                        profile(s).
+                                        profile(s)
+                                        {resultDialog.content
+                                            .importedFoldersCount > 0 && (
+                                            <>
+                                                {' '}
+                                                and{' '}
+                                                <strong>
+                                                    {
+                                                        resultDialog.content
+                                                            .importedFoldersCount
+                                                    }
+                                                </strong>{' '}
+                                                folder(s)
+                                            </>
+                                        )}
+                                        .
                                     </p>
                                     {resultDialog.content.skippedCount > 0 && (
                                         <p className='text-muted-foreground'>

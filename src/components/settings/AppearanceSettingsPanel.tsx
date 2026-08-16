@@ -51,10 +51,7 @@ export function AppearanceSettingsPanel() {
                 <FieldGroup>
                     <Field>
                         <FieldLabel>Theme</FieldLabel>
-                        <Select
-                            value={theme}
-                            onValueChange={handleThemeChange}
-                        >
+                        <Select value={theme} onValueChange={handleThemeChange}>
                             <SelectTrigger className='w-32'>
                                 <SelectValue />
                             </SelectTrigger>
