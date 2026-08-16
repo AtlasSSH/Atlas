@@ -99,7 +99,7 @@ export function KeyPicker({
                                     size='sm'
                                     onClick={handleImport}
                                 >
-                                    <PlusIcon className='mr-1 size-4' />
+                                    <PlusIcon data-icon='inline-start' />
                                     Import a key
                                 </Button>
                             </div>
@@ -147,7 +147,7 @@ export function KeyPicker({
                     </ScrollArea>
                     <DialogFooter>
                         <Button variant='outline' onClick={handleImport}>
-                            <PlusIcon className='mr-1 size-4' />
+                            <PlusIcon data-icon='inline-start' />
                             Import Key
                         </Button>
                         <Button

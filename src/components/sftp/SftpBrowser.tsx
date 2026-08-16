@@ -1074,8 +1074,7 @@ export function SftpBrowser({
                     <TooltipTrigger asChild>
                         <Button
                             variant='ghost'
-                            size='icon'
-                            className='size-8'
+                            size='icon-sm'
                             onClick={handleGoUp}
                         >
                             <ArrowUpIcon data-icon />
@@ -1096,8 +1095,7 @@ export function SftpBrowser({
                             <DropdownMenuTrigger asChild>
                                 <Button
                                     variant='ghost'
-                                    size='icon'
-                                    className='size-8'
+                                    size='icon-sm'
                                     disabled={dropdownPaths.length === 0}
                                 >
                                     <HistoryIcon data-icon />

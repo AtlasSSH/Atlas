@@ -79,7 +79,10 @@ function SessionExitOverlayImpl({
                                 variant='default'
                                 onClick={onReconnect}
                             >
-                                <RotateCw className='size-3.5' />
+                                <RotateCw
+                                    data-icon='inline-start'
+                                    className='size-3.5'
+                                />
                                 Retry
                             </Button>
                             <Button
@@ -87,7 +90,10 @@ function SessionExitOverlayImpl({
                                 variant='outline'
                                 onClick={onCloseTab}
                             >
-                                <X className='size-3.5' />
+                                <X
+                                    data-icon='inline-start'
+                                    className='size-3.5'
+                                />
                                 Close Tab
                             </Button>
                         </div>
@@ -114,7 +120,10 @@ function SessionExitOverlayImpl({
                                     variant='default'
                                     onClick={onReconnect}
                                 >
-                                    <RotateCw className='size-3.5' />
+                                    <RotateCw
+                                        data-icon='inline-start'
+                                        className='size-3.5'
+                                    />
                                     Reconnect
                                     <kbd
                                         data-slot='kbd'
@@ -129,7 +138,10 @@ function SessionExitOverlayImpl({
                                 variant='outline'
                                 onClick={onCloseTab}
                             >
-                                <X className='size-3.5' />
+                                <X
+                                    data-icon='inline-start'
+                                    className='size-3.5'
+                                />
                                 Close Tab
                                 <kbd
                                     data-slot='kbd'

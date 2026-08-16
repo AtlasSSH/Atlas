@@ -127,7 +127,7 @@ export function KeyBrowser() {
                     <TooltipTrigger asChild>
                         <Button
                             variant='outline'
-                            size='icon'
+                            size='icon-sm'
                             onClick={refresh}
                             disabled={loading}
                         >
@@ -137,7 +137,7 @@ export function KeyBrowser() {
                     <TooltipContent side='bottom'>Refresh</TooltipContent>
                 </Tooltip>
                 <Button size='sm' onClick={handleImport}>
-                    <PlusIcon className='mr-1 size-4' />
+                    <PlusIcon data-icon='inline-start' />
                     Import Key
                 </Button>
             </div>
@@ -164,7 +164,7 @@ export function KeyBrowser() {
                     <KeyIcon className='size-8 opacity-50' />
                     <p className='text-sm'>No managed SSH keys yet.</p>
                     <Button variant='outline' size='sm' onClick={handleImport}>
-                        <PlusIcon className='mr-1 size-4' />
+                        <PlusIcon data-icon='inline-start' />
                         Import your first key
                     </Button>
                 </div>
@@ -214,7 +214,7 @@ export function KeyBrowser() {
                                 <TooltipTrigger asChild>
                                     <Button
                                         variant='ghost'
-                                        size='icon'
+                                        size='icon-sm'
                                         className='text-destructive shrink-0'
                                         onClick={() => setDeleteTarget(key)}
                                     >
