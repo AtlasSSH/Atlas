@@ -25,7 +25,7 @@ function SettingsPage() {
             <div className='border-border flex items-center gap-3 border-b px-4 py-3'>
                 <Tooltip>
                     <TooltipTrigger asChild>
-                        <Button variant='ghost' size='icon' asChild>
+                        <Button variant='ghost' size='icon-sm' asChild>
                             <Link to='/'>
                                 <ArrowLeftIcon className='size-4' />
                             </Link>

@@ -4,6 +4,8 @@ import { SearchIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Kbd } from '@/components/ui/kbd';
+import { isMacOS } from '@/lib/platform';
 import {
     settingsGroups,
     allSettingsItems,
@@ -97,9 +99,9 @@ export function SettingsSidebar() {
                         className='h-9 pl-9'
                     />
                     {!query && (
-                        <kbd className='bg-muted text-muted-foreground pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded px-1.5 py-0.5 text-[10px] font-medium'>
-                            ⌘K
-                        </kbd>
+                        <Kbd className='pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2'>
+                            {isMacOS() ? '⌘ K' : 'Ctrl K'}
+                        </Kbd>
                     )}
                 </div>
             </div>

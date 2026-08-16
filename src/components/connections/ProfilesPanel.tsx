@@ -538,8 +538,7 @@ export function ProfilesPanel() {
                             <TooltipTrigger asChild>
                                 <Button
                                     variant='ghost'
-                                    size='icon'
-                                    className='size-8'
+                                    size='icon-sm'
                                     onClick={() => setDialogOpen(true)}
                                 >
                                     <PlusIcon data-icon />
@@ -553,8 +552,7 @@ export function ProfilesPanel() {
                             <TooltipTrigger asChild>
                                 <Button
                                     variant='ghost'
-                                    size='icon'
-                                    className='size-8'
+                                    size='icon-sm'
                                     onClick={() =>
                                         setFolderDialog({
                                             mode: 'create',

@@ -160,7 +160,7 @@ export function UpdateDialog() {
                                 Later
                             </Button>
                             <Button onClick={handleUpdate}>
-                                <DownloadIcon className='size-4' />
+                                <DownloadIcon data-icon='inline-start' />
                                 Update now
                             </Button>
                         </>

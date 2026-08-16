@@ -145,7 +145,7 @@ export function ProfileManagement() {
                     <TooltipTrigger asChild>
                         <Button
                             variant='outline'
-                            size='icon'
+                            size='icon-sm'
                             onClick={refresh}
                             disabled={loading}
                         >
@@ -155,7 +155,7 @@ export function ProfileManagement() {
                     <TooltipContent side='bottom'>Refresh</TooltipContent>
                 </Tooltip>
                 <Button variant='outline' size='sm' onClick={handleImport}>
-                    <UploadIcon className='mr-1 size-4' />
+                    <UploadIcon data-icon='inline-start' />
                     Import
                 </Button>
                 <Button
@@ -164,11 +164,11 @@ export function ProfileManagement() {
                     onClick={handleExportSelected}
                     disabled={selectedIds.size === 0}
                 >
-                    <DownloadIcon className='mr-1 size-4' />
+                    <DownloadIcon data-icon='inline-start' />
                     Export ({selectedIds.size})
                 </Button>
                 <Button variant='outline' size='sm' onClick={handleExportAll}>
-                    <DownloadIcon className='mr-1 size-4' />
+                    <DownloadIcon data-icon='inline-start' />
                     Export All
                 </Button>
             </div>
@@ -231,7 +231,7 @@ export function ProfileManagement() {
                                     <TooltipTrigger asChild>
                                         <Button
                                             variant='ghost'
-                                            size='icon'
+                                            size='icon-sm'
                                             onClick={() =>
                                                 handleDuplicate(profile.id)
                                             }
@@ -247,7 +247,7 @@ export function ProfileManagement() {
                                     <TooltipTrigger asChild>
                                         <Button
                                             variant='ghost'
-                                            size='icon'
+                                            size='icon-sm'
                                             className='text-destructive'
                                             onClick={() =>
                                                 setDeleteTarget(profile)

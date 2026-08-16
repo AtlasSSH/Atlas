@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { Input } from '@/components/ui/input';
+import { Kbd } from '@/components/ui/kbd';
 import {
     Field,
     FieldContent,
@@ -9,6 +10,7 @@ import {
     FieldTitle,
 } from '@/components/ui/field';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { modKey } from '@/lib/platform';
 
 export function ShortcutsSettings() {
     const shortcuts = useSettingsStore((s) => s.settings.shortcuts);
@@ -32,7 +34,12 @@ export function ShortcutsSettings() {
                 <FieldContent>
                     <FieldTitle>Reconnect key</FieldTitle>
                     <FieldDescription>
-                        Press this key to reconnect an exited SSH session.
+                        Press{' '}
+                        <Kbd>
+                            {modKey}{' '}
+                            {shortcuts.reconnectKey.toUpperCase() || 'R'}
+                        </Kbd>{' '}
+                        to reconnect an exited SSH session.
                     </FieldDescription>
                 </FieldContent>
                 <Input
@@ -51,8 +58,12 @@ export function ShortcutsSettings() {
                 <FieldContent>
                     <FieldTitle>Close tab key</FieldTitle>
                     <FieldDescription>
-                        Press this key to close the current tab when a session
-                        has ended.
+                        Press{' '}
+                        <Kbd>
+                            {modKey}{' '}
+                            {shortcuts.closeTabKey.toUpperCase() || 'X'}
+                        </Kbd>{' '}
+                        to close the current tab when a session has ended.
                     </FieldDescription>
                 </FieldContent>
                 <Input
@@ -71,7 +82,12 @@ export function ShortcutsSettings() {
                 <FieldContent>
                     <FieldTitle>Search key</FieldTitle>
                     <FieldDescription>
-                        Press Ctrl+Shift+this key to search in the terminal.
+                        Press{' '}
+                        <Kbd>
+                            {modKey} Shift{' '}
+                            {shortcuts.searchKey.toUpperCase() || 'F'}
+                        </Kbd>{' '}
+                        to search in the terminal.
                     </FieldDescription>
                 </FieldContent>
                 <Input
