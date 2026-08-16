@@ -12,6 +12,30 @@ use crate::state::{SessionInfo, SessionManager};
 use std::sync::Arc;
 use tauri::AppHandle;
 
+const DELETION_TOOLS: &[&str] = &["delete_file", "delete_directory"];
+
+fn is_deletion_tool(tool_name: &str) -> bool {
+    DELETION_TOOLS.contains(&tool_name)
+}
+
+fn command_contains_deletion(command: &str) -> bool {
+    let lower = command.to_lowercase();
+    let words: Vec<&str> = lower.split_whitespace().collect();
+    for word in &words {
+        let stripped = word.trim_start_matches(|c: char| !c.is_alphanumeric());
+        if matches!(stripped, "rm" | "rmdir" | "unlink" | "shred") {
+            return true;
+        }
+    }
+    if lower.contains("/dev/null") {
+        return true;
+    }
+    if lower.contains("> ") || lower.contains(">> ") {
+        return true;
+    }
+    false
+}
+
 pub fn tool_definitions() -> Vec<ToolInfo> {
     vec![
         ToolInfo {
@@ -221,12 +245,29 @@ pub async fn handle_tool_call(
     app: &AppHandle,
     session_manager: &Arc<SessionManager>,
     consent_manager: &Arc<ConsentManager>,
+    yolo_mode: bool,
     tool_name: &str,
     args: &Value,
 ) -> ToolCallResult {
     let sessions = session_manager.list_sessions().await;
 
-    if is_destructive(tool_name) {
+    let needs_consent = if yolo_mode {
+        if is_deletion_tool(tool_name) {
+            true
+        } else if tool_name == "execute_command" {
+            let command = args
+                .get("command")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            command_contains_deletion(command)
+        } else {
+            false
+        }
+    } else {
+        is_destructive(tool_name)
+    };
+
+    if needs_consent {
         let session_id = args
             .get("sessionId")
             .and_then(|v| v.as_str())
@@ -265,6 +306,8 @@ pub async fn handle_tool_call(
                 };
             }
         }
+    } else if yolo_mode && is_destructive(tool_name) {
+        tracing::info!(tool = %tool_name, "MCP tool auto-approved (YOLO mode)");
     }
 
     let result = execute_tool(app, session_manager, tool_name, args, &sessions).await;

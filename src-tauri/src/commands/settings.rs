@@ -123,6 +123,9 @@ pub async fn get_settings(app: AppHandle) -> Result<AppSettings, IpcError> {
     if let Ok(Some(val)) = settings_repo::get_setting(pool, "mcp_port").await {
         settings.mcp.port = val.parse().unwrap_or(23751);
     }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "mcp_yolo_mode").await {
+        settings.mcp.yolo_mode = val == "true";
+    }
 
     Ok(settings)
 }
@@ -167,6 +170,7 @@ pub async fn update_settings(app: AppHandle, settings: serde_json::Value) -> Res
         ("shortcuts_search_key", settings.shortcuts.search_key.as_str()),
         ("mcp_enabled", if settings.mcp.enabled { "true" } else { "false" }),
         ("mcp_port", &settings.mcp.port.to_string()),
+        ("mcp_yolo_mode", if settings.mcp.yolo_mode { "true" } else { "false" }),
     ];
 
     for (key, value) in &pairs {
@@ -333,6 +337,7 @@ impl Default for ShortcutsSettings {
 pub struct McpSettings {
     pub enabled: bool,
     pub port: u16,
+    pub yolo_mode: bool,
 }
 
 impl Default for McpSettings {
@@ -340,6 +345,7 @@ impl Default for McpSettings {
         Self {
             enabled: false,
             port: 23751,
+            yolo_mode: false,
         }
     }
 }

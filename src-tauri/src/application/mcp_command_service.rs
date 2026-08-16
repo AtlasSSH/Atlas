@@ -29,10 +29,11 @@ impl McpCommandService {
             .register(session_id, marker, pty_generation);
 
         let wrapped = format!(
-            "echo \"MCP_START_{}\"; {}; echo \"MCP_END_{}_$?\"\n",
+            "printf '\\x1eMCP_START_{}\\x1e\\n'; {}; printf '\\x1eMCP_END_{}_{}\\x1e\\n'\n",
             marker.simple(),
             command,
-            marker.simple()
+            marker.simple(),
+            "$?"
         );
 
         pty.write(wrapped.as_bytes()).await?;
@@ -61,6 +62,7 @@ impl McpCommandService {
                 ))
             }
             Err(_) => {
+                let _ = pty.write(b"\x03").await;
                 session_manager
                     .cancel_command_capture(session_id, "timeout")
                     .await;

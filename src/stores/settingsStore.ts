@@ -45,6 +45,7 @@ const DEFAULT_SETTINGS: AppSettings = {
     mcp: {
         enabled: false,
         port: 23751,
+        yoloMode: false,
     },
 };
 

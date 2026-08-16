@@ -116,6 +116,7 @@ export interface ShortcutsSettings {
 export interface McpSettings {
     enabled: boolean;
     port: number;
+    yoloMode: boolean;
 }
 
 export interface McpStatus {
