@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -32,6 +33,7 @@ pub struct McpServerState {
     pub session_manager: Arc<SessionManager>,
     pub consent_manager: Arc<ConsentManager>,
     pub sessions: Mutex<HashMap<String, mpsc::Sender<String>>>,
+    pub yolo_mode: Arc<AtomicBool>,
 }
 
 #[derive(Deserialize)]
@@ -198,6 +200,7 @@ async fn handle_request(
                 &state.app,
                 &state.session_manager,
                 &state.consent_manager,
+                state.yolo_mode.load(Ordering::Relaxed),
                 tool_name,
                 &args,
             )

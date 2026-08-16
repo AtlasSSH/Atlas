@@ -416,3 +416,6 @@ export const respondToConsent = (
     requestId: string,
     approved: boolean,
 ): Promise<void> => invoke<void>('respond_to_consent', { requestId, approved });
+
+export const setMcpYoloMode = (enabled: boolean): Promise<void> =>
+    invoke<void>('set_mcp_yolo_mode', { enabled });

@@ -37,11 +37,11 @@ impl ActiveCapture {
     }
 
     fn start_marker(&self) -> String {
-        format!("MCP_START_{}", self.marker.simple())
+        format!("\x1eMCP_START_{}\x1e", self.marker.simple())
     }
 
     fn end_marker_prefix(&self) -> String {
-        format!("MCP_END_{}", self.marker.simple())
+        format!("\x1eMCP_END_{}", self.marker.simple())
     }
 
     fn feed(&mut self, data: &[u8]) {
@@ -92,10 +92,6 @@ impl ActiveCapture {
         } else {
             self.buffer.extend_from_slice(data);
             keep_partial(&mut self.partial, data, end_prefix.as_bytes());
-            let excess = self.buffer.len().saturating_sub(self.partial.len());
-            if excess > 0 {
-                self.buffer.drain(..excess);
-            }
         }
     }
 

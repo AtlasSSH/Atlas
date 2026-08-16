@@ -10,8 +10,29 @@ import {
     FieldTitle,
 } from '@/components/ui/field';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { BotIcon, CopyIcon, CheckIcon, LoaderIcon } from 'lucide-react';
-import { getMcpStatus, startMcpServer, stopMcpServer } from '@/lib/ipc';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+    BotIcon,
+    CopyIcon,
+    CheckIcon,
+    LoaderIcon,
+    ZapIcon,
+} from 'lucide-react';
+import {
+    getMcpStatus,
+    startMcpServer,
+    stopMcpServer,
+    setMcpYoloMode,
+} from '@/lib/ipc';
 import { useSettingsStore } from '@/stores/settingsStore';
 import type { McpStatus } from '@/types/ipc';
 import { extractErrorMessage } from '@/lib/errors';
@@ -22,6 +43,7 @@ export function McpSettingsPanel() {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
+    const [showYoloConfirm, setShowYoloConfirm] = useState(false);
 
     const refreshStatus = useCallback(async () => {
         try {
@@ -64,6 +86,42 @@ export function McpSettingsPanel() {
         [settings.mcp, updateSettings],
     );
 
+    const handleYoloToggle = useCallback(
+        async (enabled: boolean) => {
+            if (enabled) {
+                setShowYoloConfirm(true);
+                return;
+            }
+            setBusy(true);
+            setError(null);
+            try {
+                await updateSettings({
+                    mcp: { ...settings.mcp, yoloMode: false },
+                });
+                await setMcpYoloMode(false);
+            } catch (e) {
+                setError(extractErrorMessage(e));
+            } finally {
+                setBusy(false);
+            }
+        },
+        [settings.mcp, updateSettings],
+    );
+
+    const handleYoloConfirm = useCallback(async () => {
+        setShowYoloConfirm(false);
+        setBusy(true);
+        setError(null);
+        try {
+            await updateSettings({ mcp: { ...settings.mcp, yoloMode: true } });
+            await setMcpYoloMode(true);
+        } catch (e) {
+            setError(extractErrorMessage(e));
+        } finally {
+            setBusy(false);
+        }
+    }, [settings.mcp, updateSettings]);
+
     const handleRestart = useCallback(async () => {
         setBusy(true);
         setError(null);
@@ -97,8 +155,8 @@ export function McpSettingsPanel() {
                         <FieldTitle>Enable MCP Server</FieldTitle>
                         <FieldDescription>
                             Allow AI clients to connect to Klyra and interact
-                            with connected SSH sessions. Commands are visible
-                            in the terminal. Destructive operations require
+                            with connected SSH sessions. Commands are visible in
+                            the terminal. Destructive operations require
                             approval.
                         </FieldDescription>
                     </FieldContent>
@@ -133,6 +191,22 @@ export function McpSettingsPanel() {
 
                 <Field orientation='horizontal'>
                     <FieldContent>
+                        <FieldTitle>YOLO Mode</FieldTitle>
+                        <FieldDescription>
+                            Auto-approve all non-deletion operations. Deletion
+                            commands (rm, rmdir, delete, etc.) still require
+                            explicit approval.
+                        </FieldDescription>
+                    </FieldContent>
+                    <Switch
+                        checked={settings.mcp.yoloMode}
+                        onCheckedChange={handleYoloToggle}
+                        disabled={busy}
+                    />
+                </Field>
+
+                <Field orientation='horizontal'>
+                    <FieldContent>
                         <FieldTitle>Server Status</FieldTitle>
                         <FieldDescription>
                             {running ? (
@@ -142,7 +216,7 @@ export function McpSettingsPanel() {
                                 </span>
                             ) : (
                                 <span className='flex items-center gap-1.5'>
-                                    <span className='inline-block size-2 rounded-full bg-muted-foreground' />
+                                    <span className='bg-muted-foreground inline-block size-2 rounded-full' />
                                     Stopped
                                 </span>
                             )}
@@ -174,7 +248,7 @@ export function McpSettingsPanel() {
                             </FieldDescription>
                         </FieldContent>
                         <div className='flex items-center gap-2'>
-                            <code className='rounded-md bg-muted px-2 py-1 text-xs'>
+                            <code className='bg-muted rounded-md px-2 py-1 text-xs'>
                                 {url}
                             </code>
                             <Button
@@ -200,6 +274,56 @@ export function McpSettingsPanel() {
                     <AlertDescription>{error}</AlertDescription>
                 </Alert>
             )}
+
+            <AlertDialog
+                open={showYoloConfirm}
+                onOpenChange={(open) => {
+                    if (!open) setShowYoloConfirm(false);
+                }}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className='flex items-center gap-2'>
+                            <ZapIcon className='size-5 text-yellow-500' />
+                            Enable YOLO Mode?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription asChild>
+                            <div className='space-y-2'>
+                                <p>
+                                    YOLO mode will auto-approve all non-deletion
+                                    operations from AI clients without asking
+                                    for your confirmation.
+                                </p>
+                                <p className='font-medium'>
+                                    Deletion commands will still require
+                                    approval:
+                                </p>
+                                <ul className='list-disc pl-4 text-sm'>
+                                    <li>rm, rmdir, unlink, shred</li>
+                                    <li>
+                                        File truncation ({'>'} file, {'>>'}{' '}
+                                        file)
+                                    </li>
+                                    <li>Redirects to /dev/null</li>
+                                    <li>
+                                        delete_file and delete_directory tools
+                                    </li>
+                                </ul>
+                                <p className='text-muted-foreground text-xs'>
+                                    This is a security-relevant setting. Only
+                                    enable if you trust the AI client.
+                                </p>
+                            </div>
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleYoloConfirm}>
+                            Enable YOLO Mode
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 }

@@ -79,7 +79,17 @@ pub fn run() {
                                         .unwrap_or(23751)
                                 });
 
-                                Some((s.session_manager.clone(), s.consent_manager.clone(), port))
+                                let pool3 = pool.clone();
+                                let yolo_mode = tauri::async_runtime::block_on(async {
+                                    crate::infrastructure::database::settings_repo::get_setting(&pool3, "mcp_yolo_mode")
+                                        .await
+                                        .ok()
+                                        .flatten()
+                                        .map(|v| v == "true")
+                                        .unwrap_or(false)
+                                });
+
+                                Some((s.session_manager.clone(), s.consent_manager.clone(), port, yolo_mode))
                             } else {
                                 None
                             }
@@ -91,7 +101,7 @@ pub fn run() {
                     }
                 };
 
-                if let Some((session_manager, consent_manager, port)) = mcp_start_info {
+                if let Some((session_manager, consent_manager, port, yolo_mode)) = mcp_start_info {
                     if let Some(cm) = consent_manager {
                         let app_handle = app.handle().clone();
                         let server = crate::infrastructure::mcp::server::McpServer::start(
@@ -99,6 +109,7 @@ pub fn run() {
                             session_manager,
                             cm,
                             port,
+                            yolo_mode,
                         );
                         if let Ok(s) = state_ref.lock() {
                             if let Ok(mut mcp) = s.mcp_server.lock() {
@@ -200,6 +211,7 @@ pub fn run() {
             commands::mcp::start_mcp_server,
             commands::mcp::stop_mcp_server,
             commands::mcp::respond_to_consent,
+            commands::mcp::set_mcp_yolo_mode,
             // Transfers
             commands::transfers::cancel_transfer,
             commands::transfers::retry_transfer,
