@@ -148,7 +148,13 @@ async function handleUpdateCheck(
         return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
 
-    const platformEntry = manifest.platforms[target];
+    let platformEntry: PlatformEntry | undefined = manifest.platforms[target];
+    if (!platformEntry) {
+        const matchKey = Object.keys(manifest.platforms).find((k) =>
+            k.startsWith(target + '-'),
+        );
+        platformEntry = matchKey ? manifest.platforms[matchKey] : undefined;
+    }
     if (!platformEntry) {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
     }

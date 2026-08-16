@@ -23,6 +23,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(app_state)
         .setup(|app| {
             let state = app.state::<Mutex<AppState>>();
@@ -219,6 +220,10 @@ pub fn run() {
             commands::transfers::list_transfers,
             // WSL
             commands::wsl::list_wsl_distributions,
+            // Storage
+            commands::storage::get_db_info,
+            commands::storage::migrate_database,
+            commands::storage::open_db_folder,
             // Updater
             commands::updater::check_for_updates,
             commands::updater::download_and_install_update,

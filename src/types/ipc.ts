@@ -142,6 +142,16 @@ export interface McpActivityEvent {
     message: string;
 }
 
+export interface DbInfo {
+    path: string;
+    sizeBytes: number;
+}
+
+export interface MigrationResult {
+    success: boolean;
+    message: string;
+}
+
 export type {
     ServerProfile,
     Folder,

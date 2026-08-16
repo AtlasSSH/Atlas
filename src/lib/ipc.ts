@@ -18,6 +18,8 @@ import type {
     EditResult,
     EditSessionInfo,
     McpStatus,
+    DbInfo,
+    MigrationResult,
 } from '@/types/ipc';
 export type { McpConsentRequest, McpActivityEvent } from '@/types/ipc';
 import type { TerminalSearchResult } from '@/types/terminal';
@@ -419,3 +421,12 @@ export const respondToConsent = (
 
 export const setMcpYoloMode = (enabled: boolean): Promise<void> =>
     invoke<void>('set_mcp_yolo_mode', { enabled });
+
+// --- Storage commands ---
+
+export const getDbInfo = (): Promise<DbInfo> => invoke<DbInfo>('get_db_info');
+
+export const migrateDatabase = (newPath: string): Promise<MigrationResult> =>
+    invoke<MigrationResult>('migrate_database', { newPath });
+
+export const openDbFolder = (): Promise<void> => invoke<void>('open_db_folder');
