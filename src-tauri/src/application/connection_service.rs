@@ -98,6 +98,8 @@ impl ConnectionService {
         let pty = Arc::new(SshPtySession::new(channel));
         session_manager.insert_pty(session_id, pty.clone()).await;
 
+        let pty_generation = session_manager.get_pty_generation(session_id).await;
+
         if let Some(cmd) = startup_command {
             let cmd_bytes = format!("{}\n", cmd);
             if let Err(e) = pty.write(cmd_bytes.as_bytes()).await {
@@ -122,6 +124,10 @@ impl ConnectionService {
                         }
                     }
                     Err(_) => {
+                        if sm.get_pty_generation(sid).await > pty_generation {
+                            break;
+                        }
+
                         let exit_code = pty.exit_status().await;
                         let (code, reason) = match exit_code {
                             Some(code) => (code as i32, "exit"),
@@ -220,6 +226,10 @@ impl ConnectionService {
                                                         }
                                                     }
                                                     Err(_) => {
+                                                        if sm2.get_pty_generation(sid).await > pty_generation {
+                                                            break;
+                                                        }
+
                                                         let ec = new_pty.exit_status().await;
                                                         let (c, r) = match ec {
                                                             Some(c) => (c as i32, "exit"),
@@ -233,6 +243,7 @@ impl ConnectionService {
                                                         if let Some(client) = sm2.remove_client(sid).await {
                                                             let _ = client.disconnect().await;
                                                         }
+                                                        sm2.remove_pty_generation(sid).await;
                                                         sm2.set_session_exited(sid).await;
                                                         tracing::info!("Session {} ended: {} (exit code {})", sid, r, c);
                                                         break;
@@ -260,6 +271,7 @@ impl ConnectionService {
                                 if let Some(client) = sm.remove_client(sid).await {
                                     let _ = client.disconnect().await;
                                 }
+                                sm.remove_pty_generation(sid).await;
                                 sm.set_session_exited(sid).await;
                                 tracing::info!("Session {} auto-reconnect exhausted", sid);
                                 break;
@@ -275,6 +287,7 @@ impl ConnectionService {
                             if let Some(client) = sm.remove_client(sid).await {
                                 let _ = client.disconnect().await;
                             }
+                            sm.remove_pty_generation(sid).await;
                             sm.set_session_exited(sid).await;
 
                             tracing::info!(
@@ -311,6 +324,7 @@ impl ConnectionService {
         session_manager.remove_session_info(session_id).await;
         session_manager.remove_scrollback(session_id).await;
         session_manager.remove_terminal_channel(session_id).await;
+        session_manager.remove_pty_generation(session_id).await;
 
         events::emit_connection_state(app, session_id, "disconnected");
         tracing::info!("Session {} disconnected", session_id);
@@ -327,6 +341,8 @@ impl ConnectionService {
         password: Option<&str>,
     ) -> Result<(), DomainError> {
         events::emit_connection_state(app, session_id, "reconnecting");
+
+        session_manager.bump_pty_generation(session_id).await;
 
         if let Some(pty) = session_manager.remove_pty(session_id).await {
             let _ = pty.close().await;
