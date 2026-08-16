@@ -1,12 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -30,9 +22,7 @@ export function SshSettingsPanel() {
     const ssh = useSettingsStore((s) => s.settings.ssh);
     const updateSettings = useSettingsStore((s) => s.updateSettings);
 
-    const [defaultUsername, setDefaultUsername] = useState(
-        ssh.defaultUsername,
-    );
+    const [defaultUsername, setDefaultUsername] = useState(ssh.defaultUsername);
     const [connTimeout, setConnTimeout] = useState(
         String(ssh.connectionTimeoutSecs),
     );
@@ -155,16 +145,9 @@ export function SshSettingsPanel() {
     );
 
     return (
-        <Card className='max-w-2xl'>
-            <CardHeader>
-                <CardTitle>SSH</CardTitle>
-                <CardDescription>
-                    Configure SSH connection defaults, keepalive, and
-                    reconnection behavior.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <Separator className='mb-4' />
+        <div className='space-y-8'>
+            <section className='space-y-1'>
+                <h3 className='text-sm font-semibold'>Connection</h3>
                 <FieldGroup>
                     <Field>
                         <FieldLabel htmlFor='ssh-conn-timeout'>
@@ -182,17 +165,65 @@ export function SshSettingsPanel() {
                             }
                         />
                         <FieldDescription>
-                            Seconds to wait before aborting a connection
-                            attempt (1–300).
+                            Seconds to wait before aborting a connection attempt
+                            (1–300).
                         </FieldDescription>
                     </Field>
 
+                    <Field>
+                        <FieldLabel>Default auth method</FieldLabel>
+                        <Select
+                            value={ssh.defaultAuthMethod}
+                            onValueChange={handleAuthMethodChange}
+                        >
+                            <SelectTrigger className='w-40'>
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value='private_key'>
+                                    Private key
+                                </SelectItem>
+                                <SelectItem value='password'>
+                                    Password
+                                </SelectItem>
+                                <SelectItem value='agent'>SSH agent</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <FieldDescription>
+                            Default authentication method for new connections.
+                        </FieldDescription>
+                    </Field>
+
+                    <Field>
+                        <FieldLabel htmlFor='ssh-default-username'>
+                            Default username
+                        </FieldLabel>
+                        <Input
+                            id='ssh-default-username'
+                            className='w-48'
+                            value={defaultUsername}
+                            onChange={(e) =>
+                                handleUsernameChange(e.target.value)
+                            }
+                        />
+                        <FieldDescription>
+                            Pre-fill this username when creating new profiles.
+                        </FieldDescription>
+                    </Field>
+                </FieldGroup>
+            </section>
+
+            <section className='space-y-1'>
+                <h3 className='text-sm font-semibold'>
+                    Keepalive &amp; Reconnection
+                </h3>
+                <FieldGroup>
                     <Field orientation='horizontal'>
                         <FieldContent>
                             <FieldTitle>Keepalive enabled</FieldTitle>
                             <FieldDescription>
-                                Send periodic keepalive packets to maintain
-                                the connection.
+                                Send periodic keepalive packets to maintain the
+                                connection.
                             </FieldDescription>
                         </FieldContent>
                         <Switch
@@ -277,51 +308,8 @@ export function SshSettingsPanel() {
                             giving up (0–20).
                         </FieldDescription>
                     </Field>
-
-                    <Field>
-                        <FieldLabel>Default auth method</FieldLabel>
-                        <Select
-                            value={ssh.defaultAuthMethod}
-                            onValueChange={handleAuthMethodChange}
-                        >
-                            <SelectTrigger className='w-40'>
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value='private_key'>
-                                    Private key
-                                </SelectItem>
-                                <SelectItem value='password'>
-                                    Password
-                                </SelectItem>
-                                <SelectItem value='agent'>
-                                    SSH agent
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <FieldDescription>
-                            Default authentication method for new connections.
-                        </FieldDescription>
-                    </Field>
-
-                    <Field>
-                        <FieldLabel htmlFor='ssh-default-username'>
-                            Default username
-                        </FieldLabel>
-                        <Input
-                            id='ssh-default-username'
-                            className='w-48'
-                            value={defaultUsername}
-                            onChange={(e) =>
-                                handleUsernameChange(e.target.value)
-                            }
-                        />
-                        <FieldDescription>
-                            Pre-fill this username when creating new profiles.
-                        </FieldDescription>
-                    </Field>
                 </FieldGroup>
-            </CardContent>
-        </Card>
+            </section>
+        </div>
     );
 }

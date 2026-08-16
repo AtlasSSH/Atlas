@@ -1,12 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
@@ -138,16 +130,9 @@ export function SftpSettingsPanel() {
     );
 
     return (
-        <Card className='max-w-2xl'>
-            <CardHeader>
-                <CardTitle>SFTP</CardTitle>
-                <CardDescription>
-                    Configure file transfer defaults and SFTP browser
-                    preferences.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <Separator className='mb-4' />
+        <div className='space-y-8'>
+            <section className='space-y-1'>
+                <h3 className='text-sm font-semibold'>File Browser</h3>
                 <FieldGroup>
                     <Field orientation='horizontal'>
                         <FieldContent>
@@ -163,6 +148,39 @@ export function SftpSettingsPanel() {
                         />
                     </Field>
 
+                    <Field orientation='horizontal'>
+                        <FieldContent>
+                            <FieldTitle>Confirm before delete</FieldTitle>
+                            <FieldDescription>
+                                Show a confirmation dialog before deleting
+                                remote files or directories.
+                            </FieldDescription>
+                        </FieldContent>
+                        <Switch
+                            checked={sftp.confirmBeforeDelete}
+                            onCheckedChange={handleConfirmDeleteChange}
+                        />
+                    </Field>
+
+                    <Field orientation='horizontal'>
+                        <FieldContent>
+                            <FieldTitle>Confirm before overwrite</FieldTitle>
+                            <FieldDescription>
+                                Show a confirmation dialog before overwriting
+                                existing files during upload or download.
+                            </FieldDescription>
+                        </FieldContent>
+                        <Switch
+                            checked={sftp.confirmBeforeOverwrite}
+                            onCheckedChange={handleConfirmOverwriteChange}
+                        />
+                    </Field>
+                </FieldGroup>
+            </section>
+
+            <section className='space-y-1'>
+                <h3 className='text-sm font-semibold'>Transfers</h3>
+                <FieldGroup>
                     <Field>
                         <FieldLabel htmlFor='sftp-download-dir'>
                             Default download directory
@@ -212,34 +230,6 @@ export function SftpSettingsPanel() {
                         </FieldDescription>
                     </Field>
 
-                    <Field orientation='horizontal'>
-                        <FieldContent>
-                            <FieldTitle>Confirm before delete</FieldTitle>
-                            <FieldDescription>
-                                Show a confirmation dialog before deleting
-                                remote files or directories.
-                            </FieldDescription>
-                        </FieldContent>
-                        <Switch
-                            checked={sftp.confirmBeforeDelete}
-                            onCheckedChange={handleConfirmDeleteChange}
-                        />
-                    </Field>
-
-                    <Field orientation='horizontal'>
-                        <FieldContent>
-                            <FieldTitle>Confirm before overwrite</FieldTitle>
-                            <FieldDescription>
-                                Show a confirmation dialog before overwriting
-                                existing files during upload or download.
-                            </FieldDescription>
-                        </FieldContent>
-                        <Switch
-                            checked={sftp.confirmBeforeOverwrite}
-                            onCheckedChange={handleConfirmOverwriteChange}
-                        />
-                    </Field>
-
                     <Field>
                         <FieldLabel htmlFor='external-editor-path'>
                             External editor
@@ -269,7 +259,7 @@ export function SftpSettingsPanel() {
                         </div>
                     </Field>
                 </FieldGroup>
-            </CardContent>
-        </Card>
+            </section>
+        </div>
     );
 }

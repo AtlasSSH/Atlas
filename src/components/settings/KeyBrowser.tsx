@@ -2,14 +2,6 @@ import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
-import {
     Dialog,
     DialogContent,
     DialogDescription,
@@ -129,139 +121,115 @@ export function KeyBrowser() {
     };
 
     return (
-        <Card className='max-w-3xl'>
-            <CardHeader>
-                <div className='flex items-center justify-between'>
-                    <div>
-                        <CardTitle>SSH Key Management</CardTitle>
-                        <CardDescription>
-                            Import, browse, and delete managed SSH keys.
-                        </CardDescription>
-                    </div>
-                    <div className='flex gap-2'>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    variant='outline'
-                                    size='icon'
-                                    onClick={refresh}
-                                    disabled={loading}
-                                >
-                                    <RefreshCwIcon className='size-4' />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent side='bottom'>
-                                Refresh
-                            </TooltipContent>
-                        </Tooltip>
-                        <Button size='sm' onClick={handleImport}>
-                            <PlusIcon className='mr-1 size-4' />
-                            Import Key
-                        </Button>
-                    </div>
-                </div>
-            </CardHeader>
-            <CardContent>
-                <Separator className='mb-4' />
-                <div className='text-muted-foreground mb-4 flex items-center gap-2 text-sm'>
-                    <FolderIcon className='size-4' />
-                    <span className='font-mono text-xs'>
-                        {keysDir || '...'}
-                    </span>
-                    <Button
-                        variant='ghost'
-                        size='sm'
-                        onClick={handleSetDirectory}
-                    >
-                        Change
-                    </Button>
-                </div>
-                {error && (
-                    <div className='bg-destructive/10 text-destructive mb-4 rounded-md p-3 text-sm'>
-                        {error}
-                    </div>
-                )}
-                {loading ? (
-                    <div className='text-muted-foreground text-sm'>
-                        Loading keys...
-                    </div>
-                ) : keys.length === 0 ? (
-                    <div className='text-muted-foreground flex flex-col items-center gap-2 py-8'>
-                        <KeyIcon className='size-8 opacity-50' />
-                        <p className='text-sm'>No managed SSH keys yet.</p>
+        <div className='space-y-4'>
+            <div className='flex items-center justify-end gap-2'>
+                <Tooltip>
+                    <TooltipTrigger asChild>
                         <Button
                             variant='outline'
-                            size='sm'
-                            onClick={handleImport}
+                            size='icon'
+                            onClick={refresh}
+                            disabled={loading}
                         >
-                            <PlusIcon className='mr-1 size-4' />
-                            Import your first key
+                            <RefreshCwIcon className='size-4' />
                         </Button>
-                    </div>
-                ) : (
-                    <div className='space-y-2'>
-                        {keys.map((key) => (
-                            <div
-                                key={key.managedPath}
-                                className='border-border flex items-center justify-between rounded-md border p-3'
-                            >
-                                <div className='flex min-w-0 items-center gap-3'>
-                                    <KeyIcon className='text-muted-foreground size-4 shrink-0' />
-                                    <div className='min-w-0'>
-                                        <div className='flex items-center gap-2'>
-                                            <span className='truncate text-sm font-medium'>
-                                                {key.filename}
-                                            </span>
+                    </TooltipTrigger>
+                    <TooltipContent side='bottom'>Refresh</TooltipContent>
+                </Tooltip>
+                <Button size='sm' onClick={handleImport}>
+                    <PlusIcon className='mr-1 size-4' />
+                    Import Key
+                </Button>
+            </div>
+
+            <div className='text-muted-foreground flex items-center gap-2 text-sm'>
+                <FolderIcon className='size-4' />
+                <span className='font-mono text-xs'>{keysDir || '...'}</span>
+                <Button variant='ghost' size='sm' onClick={handleSetDirectory}>
+                    Change
+                </Button>
+            </div>
+
+            {error && (
+                <div className='bg-destructive/10 text-destructive rounded-md p-3 text-sm'>
+                    {error}
+                </div>
+            )}
+            {loading ? (
+                <div className='text-muted-foreground text-sm'>
+                    Loading keys...
+                </div>
+            ) : keys.length === 0 ? (
+                <div className='text-muted-foreground flex flex-col items-center gap-2 py-8'>
+                    <KeyIcon className='size-8 opacity-50' />
+                    <p className='text-sm'>No managed SSH keys yet.</p>
+                    <Button variant='outline' size='sm' onClick={handleImport}>
+                        <PlusIcon className='mr-1 size-4' />
+                        Import your first key
+                    </Button>
+                </div>
+            ) : (
+                <div className='space-y-2'>
+                    {keys.map((key) => (
+                        <div
+                            key={key.managedPath}
+                            className='border-border flex items-center justify-between rounded-lg border p-3'
+                        >
+                            <div className='flex min-w-0 items-center gap-3'>
+                                <KeyIcon className='text-muted-foreground size-4 shrink-0' />
+                                <div className='min-w-0'>
+                                    <div className='flex items-center gap-2'>
+                                        <span className='truncate text-sm font-medium'>
+                                            {key.filename}
+                                        </span>
+                                        <Badge
+                                            variant={keyTypeColor(key.keyType)}
+                                            className='shrink-0'
+                                        >
+                                            {key.keyType}
+                                        </Badge>
+                                        {key.hasPassphrase && (
                                             <Badge
-                                                variant={keyTypeColor(
-                                                    key.keyType,
-                                                )}
+                                                variant='outline'
                                                 className='shrink-0'
                                             >
-                                                {key.keyType}
+                                                encrypted
                                             </Badge>
-                                            {key.hasPassphrase && (
-                                                <Badge
-                                                    variant='outline'
-                                                    className='shrink-0'
-                                                >
-                                                    encrypted
-                                                </Badge>
-                                            )}
-                                        </div>
-                                        <div className='text-muted-foreground truncate font-mono text-xs'>
-                                            {key.bitSize
-                                                ? `${key.bitSize} bits · `
-                                                : ''}
-                                            {key.fingerprint}
-                                        </div>
-                                        {key.publicKeyComment && (
-                                            <div className='text-muted-foreground truncate text-xs'>
-                                                {key.publicKeyComment}
-                                            </div>
                                         )}
                                     </div>
+                                    <div className='text-muted-foreground truncate font-mono text-xs'>
+                                        {key.bitSize
+                                            ? `${key.bitSize} bits · `
+                                            : ''}
+                                        {key.fingerprint}
+                                    </div>
+                                    {key.publicKeyComment && (
+                                        <div className='text-muted-foreground truncate text-xs'>
+                                            {key.publicKeyComment}
+                                        </div>
+                                    )}
                                 </div>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <Button
-                                            variant='ghost'
-                                            size='icon'
-                                            className='text-destructive shrink-0'
-                                            onClick={() => setDeleteTarget(key)}
-                                        >
-                                            <Trash2Icon className='size-4' />
-                                        </Button>
-                                    </TooltipTrigger>
-                                    <TooltipContent side='top'>
-                                        Delete Key
-                                    </TooltipContent>
-                                </Tooltip>
                             </div>
-                        ))}
-                    </div>
-                )}
-            </CardContent>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        variant='ghost'
+                                        size='icon'
+                                        className='text-destructive shrink-0'
+                                        onClick={() => setDeleteTarget(key)}
+                                    >
+                                        <Trash2Icon className='size-4' />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side='top'>
+                                    Delete Key
+                                </TooltipContent>
+                            </Tooltip>
+                        </div>
+                    ))}
+                </div>
+            )}
+
             <Dialog
                 open={!!deleteTarget}
                 onOpenChange={(open) => !open && setDeleteTarget(null)}
@@ -296,6 +264,6 @@ export function KeyBrowser() {
                 keyPath={passphraseKeyPath}
                 onSuccess={refresh}
             />
-        </Card>
+        </div>
     );
 }

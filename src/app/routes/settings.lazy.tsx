@@ -8,6 +8,7 @@ import {
     TooltipContent,
 } from '@/components/ui/tooltip';
 import { SettingsSidebar } from '@/components/settings/SettingsSidebar';
+import { SettingsContentHeader } from '@/components/settings/SettingsContentHeader';
 import { allSettingsItems } from '@/components/settings/settingsConfig';
 
 export const Route = createLazyFileRoute('/settings')({
@@ -32,13 +33,22 @@ function SettingsPage() {
                     </TooltipTrigger>
                     <TooltipContent side='bottom'>Back</TooltipContent>
                 </Tooltip>
-                <h1 className='text-lg font-semibold'>Settings</h1>
+                <h1 className='text-base font-semibold'>Settings</h1>
             </div>
             <div className='flex flex-1 overflow-hidden'>
                 <SettingsSidebar />
                 <ScrollArea className='flex-1'>
-                    <div className='p-6'>
-                        {ActiveComponent && <ActiveComponent />}
+                    <div className='mx-auto max-w-3xl p-8'>
+                        {activeItem && (
+                            <SettingsContentHeader
+                                icon={activeItem.icon}
+                                label={activeItem.label}
+                                description={activeItem.description}
+                            />
+                        )}
+                        <div className='mt-2'>
+                            {ActiveComponent && <ActiveComponent />}
+                        </div>
                     </div>
                 </ScrollArea>
             </div>
