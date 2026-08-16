@@ -1,0 +1,129 @@
+use crate::error::ipc::IpcError;
+use crate::infrastructure::mcp::consent::ConsentManager;
+use crate::infrastructure::mcp::server::McpServer;
+use crate::infrastructure::database::settings_repo;
+use crate::state::AppState;
+use std::sync::{Arc, Mutex};
+use tauri::{AppHandle, Manager};
+
+fn get_pool(app: &AppHandle) -> Result<sqlx::SqlitePool, IpcError> {
+    let state = app.state::<Mutex<AppState>>();
+    let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+    s.db_clone()
+}
+
+fn get_consent_manager(app: &AppHandle) -> Result<Arc<ConsentManager>, IpcError> {
+    let state = app.state::<Mutex<AppState>>();
+    let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+    s.consent_manager
+        .clone()
+        .ok_or_else(|| IpcError::new("NOT_INITIALIZED", "MCP consent manager not initialized"))
+}
+
+#[tauri::command]
+pub async fn get_mcp_status(app: AppHandle) -> Result<McpStatus, IpcError> {
+    let pool = get_pool(&app)?;
+
+    let enabled = settings_repo::get_setting(&pool, "mcp_enabled")
+        .await
+        .ok()
+        .flatten()
+        .map(|v| v == "true")
+        .unwrap_or(false);
+
+    let port = settings_repo::get_setting(&pool, "mcp_port")
+        .await
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse::<u16>().ok())
+        .unwrap_or(23751);
+
+    let running = {
+        let state = app.state::<Mutex<AppState>>();
+        let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+        let mcp_guard = s.mcp_server.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+        mcp_guard.is_some()
+    };
+
+    Ok(McpStatus {
+        enabled,
+        running,
+        port,
+        url: format!("http://localhost:{}/sse", port),
+    })
+}
+
+#[tauri::command]
+pub async fn start_mcp_server(app: AppHandle) -> Result<(), IpcError> {
+    let pool = get_pool(&app)?;
+
+    let port = settings_repo::get_setting(&pool, "mcp_port")
+        .await
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse::<u16>().ok())
+        .unwrap_or(23751);
+
+    let state = app.state::<Mutex<AppState>>();
+    let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+
+    let session_manager = s.session_manager.clone();
+    let consent_manager = s.consent_manager.clone().ok_or_else(|| {
+        IpcError::new("NOT_INITIALIZED", "MCP consent manager not initialized")
+    })?;
+
+    let mut mcp_guard = s
+        .mcp_server
+        .lock()
+        .map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+
+    if mcp_guard.is_some() {
+        return Err(IpcError::new("ALREADY_RUNNING", "MCP server is already running"));
+    }
+
+    let server = McpServer::start(app.clone(), session_manager, consent_manager, port);
+    *mcp_guard = Some(server);
+
+    tracing::info!("MCP server started on port {}", port);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn stop_mcp_server(app: AppHandle) -> Result<(), IpcError> {
+    let state = app.state::<Mutex<AppState>>();
+    let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+
+    let mut mcp_guard = s
+        .mcp_server
+        .lock()
+        .map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+
+    if let Some(mut server) = mcp_guard.take() {
+        server.stop();
+        tracing::info!("MCP server stopped");
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn respond_to_consent(
+    app: AppHandle,
+    request_id: String,
+    approved: bool,
+) -> Result<(), IpcError> {
+    let consent_manager = get_consent_manager(&app)?;
+    consent_manager
+        .respond(&request_id, approved)
+        .await
+        .map_err(|e| IpcError::new("CONSENT_ERROR", e))
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpStatus {
+    pub enabled: bool,
+    pub running: bool,
+    pub port: u16,
+    pub url: String,
+}

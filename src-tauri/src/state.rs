@@ -15,6 +15,9 @@ use crate::error::domain::DomainError;
 use crate::infrastructure::ssh::auth::{PassphraseResolver, PassphraseResolverHandle};
 use crate::infrastructure::ssh::host_keys::{HostKeyResolver, HostKeyResolverHandle};
 use crate::infrastructure::ssh::client::SshClient;
+use crate::domain::mcp::command_capture::CommandCaptureRegistry;
+use crate::infrastructure::mcp::consent::ConsentManager;
+use crate::infrastructure::mcp::server::McpServer;
 use crate::infrastructure::ssh::pty::SshPtySession;
 
 #[derive(Clone, serde::Serialize)]
@@ -40,6 +43,7 @@ pub struct SessionManager {
     pub scrollback: Mutex<HashMap<Uuid, Vec<u8>>>,
     pub terminal_channels: Mutex<HashMap<Uuid, Channel<String>>>,
     pub pty_generations: Mutex<HashMap<Uuid, u64>>,
+    pub command_captures: Mutex<CommandCaptureRegistry>,
     pub host_key_resolver: HostKeyResolver,
     pub passphrase_resolver: PassphraseResolver,
     pub credential_cache: SessionCredentialCache,
@@ -56,6 +60,7 @@ impl SessionManager {
             scrollback: Mutex::new(HashMap::new()),
             terminal_channels: Mutex::new(HashMap::new()),
             pty_generations: Mutex::new(HashMap::new()),
+            command_captures: Mutex::new(CommandCaptureRegistry::new()),
             host_key_resolver: HostKeyResolver::new(),
             passphrase_resolver: PassphraseResolver::new(),
             credential_cache: SessionCredentialCache::new(),
@@ -209,6 +214,15 @@ impl SessionManager {
     pub async fn get_pty_generation(&self, session_id: Uuid) -> u64 {
         *self.pty_generations.lock().await.get(&session_id).unwrap_or(&0)
     }
+
+    pub async fn feed_command_capture(&self, session_id: Uuid, data: &[u8]) {
+        let gen = self.get_pty_generation(session_id).await;
+        self.command_captures.lock().await.feed_data(session_id, data, gen);
+    }
+
+    pub async fn cancel_command_capture(&self, session_id: Uuid, reason: &str) {
+        self.command_captures.lock().await.cancel(session_id, reason);
+    }
 }
 
 pub struct AppState {
@@ -217,6 +231,8 @@ pub struct AppState {
     pub session_manager: Arc<SessionManager>,
     pub transfer_manager: std::sync::Mutex<Option<Arc<TransferManager>>>,
     pub edit_sessions: std::sync::Mutex<HashMap<Uuid, EditSession>>,
+    pub consent_manager: Option<Arc<ConsentManager>>,
+    pub mcp_server: std::sync::Mutex<Option<McpServer>>,
 }
 
 impl AppState {
@@ -227,6 +243,8 @@ impl AppState {
             session_manager: Arc::new(SessionManager::new()),
             transfer_manager: std::sync::Mutex::new(None),
             edit_sessions: std::sync::Mutex::new(HashMap::new()),
+            consent_manager: Some(Arc::new(ConsentManager::new())),
+            mcp_server: std::sync::Mutex::new(None),
         }
     }
 

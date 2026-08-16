@@ -51,6 +51,65 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             crate::infrastructure::platform::drag_drop::sweep_staging_dirs();
 
+            // Start MCP server if enabled
+            {
+                let state_ref = app.state::<Mutex<AppState>>();
+                let mcp_start_info = {
+                    let s = state_ref.lock();
+                    if let Ok(s) = s {
+                        if let Some(pool) = &s.db {
+                            let pool = pool.clone();
+                            let mcp_enabled = tauri::async_runtime::block_on(async {
+                                crate::infrastructure::database::settings_repo::get_setting(&pool, "mcp_enabled")
+                                    .await
+                                    .ok()
+                                    .flatten()
+                                    .map(|v| v == "true")
+                                    .unwrap_or(false)
+                            });
+
+                            if mcp_enabled {
+                                let pool2 = pool.clone();
+                                let port = tauri::async_runtime::block_on(async {
+                                    crate::infrastructure::database::settings_repo::get_setting(&pool2, "mcp_port")
+                                        .await
+                                        .ok()
+                                        .flatten()
+                                        .and_then(|v| v.parse::<u16>().ok())
+                                        .unwrap_or(23751)
+                                });
+
+                                Some((s.session_manager.clone(), s.consent_manager.clone(), port))
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                };
+
+                if let Some((session_manager, consent_manager, port)) = mcp_start_info {
+                    if let Some(cm) = consent_manager {
+                        let app_handle = app.handle().clone();
+                        let server = crate::infrastructure::mcp::server::McpServer::start(
+                            app_handle,
+                            session_manager,
+                            cm,
+                            port,
+                        );
+                        if let Ok(s) = state_ref.lock() {
+                            if let Ok(mut mcp) = s.mcp_server.lock() {
+                                *mcp = Some(server);
+                            }
+                        }
+                        tracing::info!("MCP server auto-started on port {}", port);
+                    }
+                }
+            }
+
             tracing::info!("Atlas application starting up");
 
             Ok(())
@@ -136,6 +195,11 @@ pub fn run() {
             // Settings
             commands::settings::get_settings,
             commands::settings::update_settings,
+            // MCP
+            commands::mcp::get_mcp_status,
+            commands::mcp::start_mcp_server,
+            commands::mcp::stop_mcp_server,
+            commands::mcp::respond_to_consent,
             // Transfers
             commands::transfers::cancel_transfer,
             commands::transfers::retry_transfer,

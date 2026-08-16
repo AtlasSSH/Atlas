@@ -118,6 +118,7 @@ impl ConnectionService {
             loop {
                 match pty.read().await {
                     Ok(data) => {
+                        sm.feed_command_capture(sid, &data).await;
                         sm.append_scrollback(sid, &data).await;
                         if let Some(ch) = sm.get_terminal_channel(sid).await {
                             let _ = ch.send(String::from_utf8_lossy(&data).into_owned());
@@ -220,6 +221,7 @@ impl ConnectionService {
                                             loop {
                                                 match new_pty.read().await {
                                                     Ok(data) => {
+                                                        sm2.feed_command_capture(sid, &data).await;
                                                         sm2.append_scrollback(sid, &data).await;
                                                         if let Some(ch) = sm2.get_terminal_channel(sid).await {
                                                             let _ = ch.send(String::from_utf8_lossy(&data).into_owned());
@@ -237,6 +239,7 @@ impl ConnectionService {
                                                         };
                                                         events::emit_connection_state(&ah2, sid, "disconnected");
                                                         events::emit_terminal_exit(&ah2, sid, c, r);
+                                                        sm2.cancel_command_capture(sid, "session disconnected").await;
                                                         sm2.remove_pty(sid).await;
                                                         sm2.remove_sftp_session(sid).await;
                                                         sm2.remove_home_dir(sid).await;
@@ -265,6 +268,7 @@ impl ConnectionService {
                             if !reconnected {
                                 events::emit_connection_state(&app_handle, sid, "failed");
                                 events::emit_terminal_exit(&app_handle, sid, code, reason);
+                                sm.cancel_command_capture(sid, "session disconnected").await;
                                 sm.remove_pty(sid).await;
                                 sm.remove_sftp_session(sid).await;
                                 sm.remove_home_dir(sid).await;
@@ -281,6 +285,7 @@ impl ConnectionService {
                             events::emit_connection_state(&app_handle, sid, "disconnected");
                             events::emit_terminal_exit(&app_handle, sid, code, reason);
 
+                            sm.cancel_command_capture(sid, "session disconnected").await;
                             sm.remove_pty(sid).await;
                             sm.remove_sftp_session(sid).await;
                             sm.remove_home_dir(sid).await;
@@ -325,6 +330,7 @@ impl ConnectionService {
         session_manager.remove_scrollback(session_id).await;
         session_manager.remove_terminal_channel(session_id).await;
         session_manager.remove_pty_generation(session_id).await;
+        session_manager.cancel_command_capture(session_id, "session disconnected").await;
 
         events::emit_connection_state(app, session_id, "disconnected");
         tracing::info!("Session {} disconnected", session_id);

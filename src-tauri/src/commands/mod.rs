@@ -5,6 +5,7 @@ pub mod files;
 pub mod folders;
 pub mod host_keys;
 pub mod keys;
+pub mod mcp;
 pub mod profiles;
 pub mod settings;
 pub mod sftp;

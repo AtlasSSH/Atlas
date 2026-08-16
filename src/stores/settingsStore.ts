@@ -42,6 +42,10 @@ const DEFAULT_SETTINGS: AppSettings = {
         closeTabKey: 'x',
         searchKey: 'f',
     },
+    mcp: {
+        enabled: false,
+        port: 23751,
+    },
 };
 
 interface SettingsStore {
