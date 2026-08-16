@@ -222,8 +222,6 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         };
     }, [
         sessionId,
-        handleReconnect,
-        handleCloseTab,
         effectiveSettings.fontFamily,
         effectiveSettings.fontSize,
         effectiveSettings.cursorStyle,

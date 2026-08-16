@@ -39,6 +39,7 @@ pub struct SessionManager {
     pub home_dirs: Mutex<HashMap<Uuid, String>>,
     pub scrollback: Mutex<HashMap<Uuid, Vec<u8>>>,
     pub terminal_channels: Mutex<HashMap<Uuid, Channel<String>>>,
+    pub pty_generations: Mutex<HashMap<Uuid, u64>>,
     pub host_key_resolver: HostKeyResolver,
     pub passphrase_resolver: PassphraseResolver,
     pub credential_cache: SessionCredentialCache,
@@ -54,6 +55,7 @@ impl SessionManager {
             home_dirs: Mutex::new(HashMap::new()),
             scrollback: Mutex::new(HashMap::new()),
             terminal_channels: Mutex::new(HashMap::new()),
+            pty_generations: Mutex::new(HashMap::new()),
             host_key_resolver: HostKeyResolver::new(),
             passphrase_resolver: PassphraseResolver::new(),
             credential_cache: SessionCredentialCache::new(),
@@ -191,6 +193,21 @@ impl SessionManager {
 
     pub async fn remove_terminal_channel(&self, session_id: Uuid) {
         self.terminal_channels.lock().await.remove(&session_id);
+    }
+
+    pub async fn remove_pty_generation(&self, session_id: Uuid) {
+        self.pty_generations.lock().await.remove(&session_id);
+    }
+
+    pub async fn bump_pty_generation(&self, session_id: Uuid) -> u64 {
+        let mut gens = self.pty_generations.lock().await;
+        let gen = *gens.entry(session_id).or_insert(0) + 1;
+        *gens.get_mut(&session_id).unwrap() = gen;
+        gen
+    }
+
+    pub async fn get_pty_generation(&self, session_id: Uuid) -> u64 {
+        *self.pty_generations.lock().await.get(&session_id).unwrap_or(&0)
     }
 }
 
