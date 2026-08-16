@@ -117,6 +117,13 @@ pub async fn get_settings(app: AppHandle) -> Result<AppSettings, IpcError> {
         settings.shortcuts.search_key = val;
     }
 
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "mcp_enabled").await {
+        settings.mcp.enabled = val == "true";
+    }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "mcp_port").await {
+        settings.mcp.port = val.parse().unwrap_or(23751);
+    }
+
     Ok(settings)
 }
 
@@ -158,6 +165,8 @@ pub async fn update_settings(app: AppHandle, settings: serde_json::Value) -> Res
         ("shortcuts_reconnect_key", settings.shortcuts.reconnect_key.as_str()),
         ("shortcuts_close_tab_key", settings.shortcuts.close_tab_key.as_str()),
         ("shortcuts_search_key", settings.shortcuts.search_key.as_str()),
+        ("mcp_enabled", if settings.mcp.enabled { "true" } else { "false" }),
+        ("mcp_port", &settings.mcp.port.to_string()),
     ];
 
     for (key, value) in &pairs {
@@ -182,6 +191,8 @@ pub struct AppSettings {
     pub appearance: AppearanceSettings,
     #[serde(default)]
     pub shortcuts: ShortcutsSettings,
+    #[serde(default)]
+    pub mcp: McpSettings,
 }
 
 impl Default for AppSettings {
@@ -192,6 +203,7 @@ impl Default for AppSettings {
             sftp: SftpSettings::default(),
             appearance: AppearanceSettings::default(),
             shortcuts: ShortcutsSettings::default(),
+            mcp: McpSettings::default(),
         }
     }
 }
@@ -312,6 +324,22 @@ impl Default for ShortcutsSettings {
             reconnect_key: "r".to_string(),
             close_tab_key: "x".to_string(),
             search_key: "f".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpSettings {
+    pub enabled: bool,
+    pub port: u16,
+}
+
+impl Default for McpSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            port: 23751,
         }
     }
 }

@@ -65,6 +65,7 @@ export interface AppSettings {
     sftp: SftpSettings;
     appearance: AppearanceSettings;
     shortcuts: ShortcutsSettings;
+    mcp: McpSettings;
 }
 
 export interface TerminalSettings {
@@ -110,6 +111,34 @@ export interface ShortcutsSettings {
     reconnectKey: string;
     closeTabKey: string;
     searchKey: string;
+}
+
+export interface McpSettings {
+    enabled: boolean;
+    port: number;
+}
+
+export interface McpStatus {
+    enabled: boolean;
+    running: boolean;
+    port: number;
+    url: string;
+}
+
+export interface McpConsentRequest {
+    requestId: string;
+    toolName: string;
+    sessionId: string;
+    sessionName: string;
+    params: Record<string, unknown>;
+}
+
+export interface McpActivityEvent {
+    toolName: string;
+    sessionId: string;
+    sessionName: string;
+    success: boolean;
+    message: string;
 }
 
 export type {

@@ -17,7 +17,9 @@ import type {
     AppSettings,
     EditResult,
     EditSessionInfo,
+    McpStatus,
 } from '@/types/ipc';
+export type { McpConsentRequest, McpActivityEvent } from '@/types/ipc';
 import type { TerminalSearchResult } from '@/types/terminal';
 
 // --- Connection commands ---
@@ -398,3 +400,19 @@ export const checkForUpdates = (): Promise<UpdateInfo | null> =>
 
 export const downloadAndInstallUpdate = (): Promise<void> =>
     invoke<void>('download_and_install_update');
+
+// --- MCP commands ---
+
+export const getMcpStatus = (): Promise<McpStatus> =>
+    invoke<McpStatus>('get_mcp_status');
+
+export const startMcpServer = (): Promise<void> =>
+    invoke<void>('start_mcp_server');
+
+export const stopMcpServer = (): Promise<void> =>
+    invoke<void>('stop_mcp_server');
+
+export const respondToConsent = (
+    requestId: string,
+    approved: boolean,
+): Promise<void> => invoke<void>('respond_to_consent', { requestId, approved });

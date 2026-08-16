@@ -8,6 +8,7 @@ import {
     KeyboardIcon,
     PaletteIcon,
     ShieldCheckIcon,
+    BotIcon,
 } from 'lucide-react';
 import { ProfileManagement } from '@/components/settings/ProfileManagement';
 import { SshSettingsPanel } from '@/components/settings/SshSettingsPanel';
@@ -17,6 +18,7 @@ import { TerminalSettingsPanel } from '@/components/settings/TerminalSettingsPan
 import { ShortcutsSettings } from '@/components/settings/ShortcutsSettings';
 import { AppearanceSettingsPanel } from '@/components/settings/AppearanceSettingsPanel';
 import { SecuritySettingsPanel } from '@/components/settings/SecuritySettingsPanel';
+import { McpSettingsPanel } from '@/components/settings/McpSettingsPanel';
 
 export type SettingsSectionId =
     | 'profiles'
@@ -26,7 +28,8 @@ export type SettingsSectionId =
     | 'terminal'
     | 'shortcuts'
     | 'appearance'
-    | 'security';
+    | 'security'
+    | 'mcp';
 
 export interface SettingsItem {
     id: SettingsSectionId;
@@ -115,6 +118,14 @@ export const settingsGroups: SettingsGroup[] = [
                     'Cached credentials, host keys, and passphrase management.',
                 icon: ShieldCheckIcon,
                 component: SecuritySettingsPanel,
+            },
+            {
+                id: 'mcp',
+                label: 'MCP Server',
+                description:
+                    'AI integration via Model Context Protocol. Control access and approval settings.',
+                icon: BotIcon,
+                component: McpSettingsPanel,
             },
         ],
     },
