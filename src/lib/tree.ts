@@ -181,6 +181,240 @@ export function flattenVisibleTree(
     return result;
 }
 
+interface SortableItem {
+    id: string;
+    sortOrder: number;
+    kind: 'folder' | 'profile';
+}
+
+function getContainerItems(
+    profiles: ServerProfile[],
+    folders: Folder[],
+    containerId: string | null,
+): SortableItem[] {
+    const items: SortableItem[] = [];
+    for (const f of folders) {
+        const matches =
+            containerId === null ? !f.parentId : f.parentId === containerId;
+        if (matches) {
+            items.push({ id: f.id, sortOrder: f.sortOrder, kind: 'folder' });
+        }
+    }
+    for (const p of profiles) {
+        const matches =
+            containerId === null ? !p.folderId : p.folderId === containerId;
+        if (matches) {
+            items.push({ id: p.id, sortOrder: p.sortOrder, kind: 'profile' });
+        }
+    }
+    items.sort((a, b) => a.sortOrder - b.sortOrder);
+    return items;
+}
+
+export interface ReassignProfileArgs {
+    profiles: ServerProfile[];
+    folders: Folder[];
+    movedProfileId: string;
+    newFolderId: string | null;
+    newSortOrder: number;
+}
+
+export function reassignProfileSortOrders(args: ReassignProfileArgs): {
+    profiles: ServerProfile[];
+    folders: Folder[];
+} {
+    const { profiles, folders, movedProfileId, newFolderId, newSortOrder } =
+        args;
+
+    const movedProfile = profiles.find((p) => p.id === movedProfileId);
+    if (!movedProfile) return { profiles, folders };
+
+    const oldContainerId = movedProfile.folderId;
+
+    const newProfiles = profiles.map((p) => ({ ...p }));
+    const newFolders = folders.map((f) => ({ ...f }));
+
+    if (oldContainerId !== newFolderId) {
+        const oldItems = getContainerItems(
+            newProfiles,
+            newFolders,
+            oldContainerId,
+        ).filter((item) => item.id !== movedProfileId);
+        oldItems.forEach((item, idx) => {
+            if (item.kind === 'folder') {
+                const f = newFolders.find((x) => x.id === item.id);
+                if (f) f.sortOrder = idx;
+            } else {
+                const p = newProfiles.find((x) => x.id === item.id);
+                if (p) p.sortOrder = idx;
+            }
+        });
+
+        const newItems = getContainerItems(
+            newProfiles,
+            newFolders,
+            newFolderId,
+        ).filter((item) => item.id !== movedProfileId);
+        const insertIdx = newItems.findIndex(
+            (item) => item.sortOrder >= newSortOrder,
+        );
+        const movedEntry: SortableItem = {
+            id: movedProfileId,
+            sortOrder: newSortOrder,
+            kind: 'profile',
+        };
+        if (insertIdx === -1) {
+            newItems.push(movedEntry);
+        } else {
+            newItems.splice(insertIdx, 0, movedEntry);
+        }
+        newItems.forEach((item, idx) => {
+            if (item.kind === 'folder') {
+                const f = newFolders.find((x) => x.id === item.id);
+                if (f) f.sortOrder = idx;
+            } else {
+                const p = newProfiles.find((x) => x.id === item.id);
+                if (p) {
+                    p.sortOrder = idx;
+                    p.folderId = newFolderId;
+                }
+            }
+        });
+    } else {
+        const items = getContainerItems(
+            newProfiles,
+            newFolders,
+            newFolderId,
+        ).filter((item) => item.id !== movedProfileId);
+        const insertIdx = items.findIndex(
+            (item) => item.sortOrder >= newSortOrder,
+        );
+        const movedEntry: SortableItem = {
+            id: movedProfileId,
+            sortOrder: newSortOrder,
+            kind: 'profile',
+        };
+        if (insertIdx === -1) {
+            items.push(movedEntry);
+        } else {
+            items.splice(insertIdx, 0, movedEntry);
+        }
+        items.forEach((item, idx) => {
+            if (item.kind === 'folder') {
+                const f = newFolders.find((x) => x.id === item.id);
+                if (f) f.sortOrder = idx;
+            } else {
+                const p = newProfiles.find((x) => x.id === item.id);
+                if (p) p.sortOrder = idx;
+            }
+        });
+    }
+
+    return { profiles: newProfiles, folders: newFolders };
+}
+
+export interface ReassignFolderArgs {
+    profiles: ServerProfile[];
+    folders: Folder[];
+    movedFolderId: string;
+    newParentId: string | null;
+    newSortOrder: number;
+}
+
+export function reassignFolderSortOrders(args: ReassignFolderArgs): {
+    profiles: ServerProfile[];
+    folders: Folder[];
+} {
+    const { profiles, folders, movedFolderId, newParentId, newSortOrder } =
+        args;
+
+    const movedFolder = folders.find((f) => f.id === movedFolderId);
+    if (!movedFolder) return { profiles, folders };
+
+    const oldContainerId = movedFolder.parentId;
+
+    const newProfiles = profiles.map((p) => ({ ...p }));
+    const newFolders = folders.map((f) => ({ ...f }));
+
+    if (oldContainerId !== newParentId) {
+        const oldItems = getContainerItems(
+            newProfiles,
+            newFolders,
+            oldContainerId,
+        ).filter((item) => item.id !== movedFolderId);
+        oldItems.forEach((item, idx) => {
+            if (item.kind === 'folder') {
+                const f = newFolders.find((x) => x.id === item.id);
+                if (f) f.sortOrder = idx;
+            } else {
+                const p = newProfiles.find((x) => x.id === item.id);
+                if (p) p.sortOrder = idx;
+            }
+        });
+
+        const newItems = getContainerItems(
+            newProfiles,
+            newFolders,
+            newParentId,
+        ).filter((item) => item.id !== movedFolderId);
+        const insertIdx = newItems.findIndex(
+            (item) => item.sortOrder >= newSortOrder,
+        );
+        const movedEntry: SortableItem = {
+            id: movedFolderId,
+            sortOrder: newSortOrder,
+            kind: 'folder',
+        };
+        if (insertIdx === -1) {
+            newItems.push(movedEntry);
+        } else {
+            newItems.splice(insertIdx, 0, movedEntry);
+        }
+        newItems.forEach((item, idx) => {
+            if (item.kind === 'folder') {
+                const f = newFolders.find((x) => x.id === item.id);
+                if (f) {
+                    f.sortOrder = idx;
+                    f.parentId = newParentId;
+                }
+            } else {
+                const p = newProfiles.find((x) => x.id === item.id);
+                if (p) p.sortOrder = idx;
+            }
+        });
+    } else {
+        const items = getContainerItems(
+            newProfiles,
+            newFolders,
+            newParentId,
+        ).filter((item) => item.id !== movedFolderId);
+        const insertIdx = items.findIndex(
+            (item) => item.sortOrder >= newSortOrder,
+        );
+        const movedEntry: SortableItem = {
+            id: movedFolderId,
+            sortOrder: newSortOrder,
+            kind: 'folder',
+        };
+        if (insertIdx === -1) {
+            items.push(movedEntry);
+        } else {
+            items.splice(insertIdx, 0, movedEntry);
+        }
+        items.forEach((item, idx) => {
+            if (item.kind === 'folder') {
+                const f = newFolders.find((x) => x.id === item.id);
+                if (f) f.sortOrder = idx;
+            } else {
+                const p = newProfiles.find((x) => x.id === item.id);
+                if (p) p.sortOrder = idx;
+            }
+        });
+    }
+
+    return { profiles: newProfiles, folders: newFolders };
+}
+
 export function filterTree(root: TreeNode, query: string): TreeNode {
     const q = query.toLowerCase().trim();
     if (!q) return root;
