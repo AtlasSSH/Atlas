@@ -9,6 +9,7 @@ pub mod mcp;
 pub mod profiles;
 pub mod settings;
 pub mod sftp;
+pub mod storage;
 pub mod terminal;
 pub mod transfers;
 pub mod updater;

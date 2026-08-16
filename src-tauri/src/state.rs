@@ -227,6 +227,7 @@ impl SessionManager {
 
 pub struct AppState {
     pub db: Option<SqlitePool>,
+    pub app_data_dir: Option<std::path::PathBuf>,
     pub credential_service: CredentialService,
     pub session_manager: Arc<SessionManager>,
     pub transfer_manager: std::sync::Mutex<Option<Arc<TransferManager>>>,
@@ -239,6 +240,7 @@ impl AppState {
     pub fn new() -> Self {
         Self {
             db: None,
+            app_data_dir: None,
             credential_service: CredentialService::new(),
             session_manager: Arc::new(SessionManager::new()),
             transfer_manager: std::sync::Mutex::new(None),
@@ -249,9 +251,11 @@ impl AppState {
     }
 
     pub async fn init(&mut self, app_data_dir: &std::path::Path) -> Result<(), crate::error::domain::DomainError> {
-        let db_path = app_data_dir.join("atlas.db");
+        let db_path = crate::infrastructure::config::get_db_path(app_data_dir);
+        tracing::info!(db_path = %db_path.display(), "Initializing database");
         let pool = crate::infrastructure::database::pool::create_pool(&db_path).await?;
         self.db = Some(pool);
+        self.app_data_dir = Some(app_data_dir.to_path_buf());
         tracing::info!("Application state initialized");
         Ok(())
     }

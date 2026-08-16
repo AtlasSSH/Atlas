@@ -9,6 +9,7 @@ import {
     PaletteIcon,
     ShieldCheckIcon,
     BotIcon,
+    DatabaseIcon,
 } from 'lucide-react';
 import { ProfileManagement } from '@/components/settings/ProfileManagement';
 import { SshSettingsPanel } from '@/components/settings/SshSettingsPanel';
@@ -19,6 +20,7 @@ import { ShortcutsSettings } from '@/components/settings/ShortcutsSettings';
 import { AppearanceSettingsPanel } from '@/components/settings/AppearanceSettingsPanel';
 import { SecuritySettingsPanel } from '@/components/settings/SecuritySettingsPanel';
 import { McpSettingsPanel } from '@/components/settings/McpSettingsPanel';
+import { StorageSettingsPanel } from '@/components/settings/StorageSettingsPanel';
 
 export type SettingsSectionId =
     | 'profiles'
@@ -29,7 +31,8 @@ export type SettingsSectionId =
     | 'shortcuts'
     | 'appearance'
     | 'security'
-    | 'mcp';
+    | 'mcp'
+    | 'storage';
 
 export interface SettingsItem {
     id: SettingsSectionId;
@@ -126,6 +129,14 @@ export const settingsGroups: SettingsGroup[] = [
                     'AI integration via Model Context Protocol. Control access and approval settings.',
                 icon: BotIcon,
                 component: McpSettingsPanel,
+            },
+            {
+                id: 'storage',
+                label: 'Storage',
+                description:
+                    'Database location and migration for cloud sync support.',
+                icon: DatabaseIcon,
+                component: StorageSettingsPanel,
             },
         ],
     },
