@@ -85,7 +85,9 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
 
         try {
             await reconnect(sessionId, profileId);
-            void resizeTerminal(sessionId, term.cols, term.rows);
+            void resizeTerminal(sessionId, term.cols, term.rows).catch(
+                () => {},
+            );
         } catch {
             // Error is shown via overlay (session state becomes 'failed')
         }
@@ -149,11 +151,11 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         searchRef.current = search;
 
         const onDataDisposable = term.onData((data) => {
-            void writeTerminal(sessionId, data);
+            void writeTerminal(sessionId, data).catch(() => {});
         });
 
         const onResizeDisposable = term.onResize(({ cols, rows }) => {
-            void resizeTerminal(sessionId, cols, rows);
+            void resizeTerminal(sessionId, cols, rows).catch(() => {});
         });
 
         const onSelectionChangeDisposable = effectiveSettings.copyOnSelect
@@ -191,20 +193,20 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
             }
         };
 
-        void registerTerminalChannel(sessionId, dataChannel).then(
-            (scrollback) => {
+        void registerTerminalChannel(sessionId, dataChannel)
+            .then((scrollback) => {
                 if (scrollback) term.write(scrollback);
                 for (const chunk of pendingChunks) term.write(chunk);
                 flushed = true;
-            },
-        );
+            })
+            .catch(() => {});
 
         const handleClick = () => term.focus();
         containerRef.current.addEventListener('click', handleClick);
 
         return () => {
             flushed = true;
-            void unregisterTerminalChannel(sessionId);
+            void unregisterTerminalChannel(sessionId).catch(() => {});
             fontReadyDone = true;
             onDataDisposable.dispose();
             onResizeDisposable.dispose();
