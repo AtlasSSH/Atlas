@@ -11,9 +11,12 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
+use axum::http::StatusCode;
 use futures::stream::{self, Stream};
 use serde::Deserialize;
 use serde_json::{json, Value};
+use std::pin::Pin;
+use std::task::{Context, Poll};
 use tokio::sync::{mpsc, Mutex};
 use tokio_stream::wrappers::ReceiverStream;
 use tokio_stream::StreamExt;
@@ -76,7 +79,13 @@ async fn sse_handler(
 
     let combined = init_stream.chain(keepalive_stream.merge(msg_stream));
 
-    Sse::new(combined).keep_alive(KeepAlive::default())
+    let combined_with_cleanup = SessionCleanupStream {
+        inner: combined,
+        session_id: session_id.clone(),
+        state: state.clone(),
+    };
+
+    Sse::new(combined_with_cleanup).keep_alive(KeepAlive::default())
 }
 
 async fn message_handler(
@@ -86,20 +95,50 @@ async fn message_handler(
 ) -> impl IntoResponse {
     let response = handle_request(&state, &request).await;
 
-    let json = serde_json::to_string(&response).unwrap_or_else(|_| {
-        serde_json::to_string(&JsonRpcResponse::error(
-            request.id,
-            INTERNAL_ERROR,
-            "Failed to serialize response",
-        ))
-        .unwrap()
-    });
+    // Only send a response via the SSE channel for requests, not notifications.
+    // JSON-RPC 2.0: notifications (no id) must not receive a response.
+    if request.id.is_some() {
+        let json = serde_json::to_string(&response).unwrap_or_else(|_| {
+            serde_json::to_string(&JsonRpcResponse::error(
+                request.id.clone(),
+                INTERNAL_ERROR,
+                "Failed to serialize response",
+            ))
+            .unwrap()
+        });
 
-    if let Some(tx) = state.sessions.lock().await.get(&query.session_id) {
-        let _ = tx.send(json.clone()).await;
+        if let Some(tx) = state.sessions.lock().await.get(&query.session_id) {
+            let _ = tx.send(json).await;
+        }
     }
 
-    Json(json)
+    // Spec: POST responses must have an empty body (202 Accepted).
+    // The actual response flows through the SSE message channel.
+    StatusCode::ACCEPTED
+}
+
+struct SessionCleanupStream<S> {
+    inner: S,
+    session_id: String,
+    state: Arc<McpServerState>,
+}
+
+impl<S: Stream> Stream for SessionCleanupStream<S> {
+    type Item = <S as Stream>::Item;
+
+    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        let inner = unsafe { self.map_unchecked_mut(|this| &mut this.inner) };
+        inner.poll_next(cx)
+    }
+}
+
+impl<S> Drop for SessionCleanupStream<S> {
+    fn drop(&mut self) {
+        if let Ok(mut sessions) = self.state.sessions.try_lock() {
+            sessions.remove(&self.session_id);
+            tracing::info!("Cleaned up MCP SSE session: {}", self.session_id);
+        }
+    }
 }
 
 async fn handle_request(
