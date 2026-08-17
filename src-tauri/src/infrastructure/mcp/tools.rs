@@ -27,12 +27,6 @@ fn command_contains_deletion(command: &str) -> bool {
             return true;
         }
     }
-    if lower.contains("/dev/null") {
-        return true;
-    }
-    if lower.contains("> ") || lower.contains(">> ") {
-        return true;
-    }
     false
 }
 

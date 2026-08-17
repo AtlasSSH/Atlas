@@ -72,9 +72,6 @@ impl CachedKeyringStore {
         }
     }
 
-    pub fn clear_cache(&self) {
-        self.cache.clear();
-    }
 }
 
 impl Default for CachedKeyringStore {
