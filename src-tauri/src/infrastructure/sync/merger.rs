@@ -22,6 +22,44 @@ pub async fn merge(pool: &SqlitePool, remote: &SyncPayload) -> Result<MergeResul
     let mut folders_upserted = 0;
     let mut folders_skipped = 0;
 
+    // Upsert folders before profiles so server_profiles.folder_id FK is satisfied.
+    // Within folders, upsert root folders (parent_id = NULL) first, then children,
+    // to satisfy the folders.parent_id self-referencing FK.
+    let (root_folders, child_folders): (Vec<_>, Vec<_>) =
+        remote.folders.iter().partition(|f| f.parent_id.is_none());
+
+    for remote_folder in &root_folders {
+        let local_folder = local_folders.iter().find(|f| f.id == remote_folder.id);
+
+        let should_upsert = match local_folder {
+            None => true,
+            Some(local) => remote_folder.updated_at > local.updated_at,
+        };
+
+        if should_upsert {
+            upsert_folder(pool, remote_folder).await?;
+            folders_upserted += 1;
+        } else {
+            folders_skipped += 1;
+        }
+    }
+
+    for remote_folder in &child_folders {
+        let local_folder = local_folders.iter().find(|f| f.id == remote_folder.id);
+
+        let should_upsert = match local_folder {
+            None => true,
+            Some(local) => remote_folder.updated_at > local.updated_at,
+        };
+
+        if should_upsert {
+            upsert_folder(pool, remote_folder).await?;
+            folders_upserted += 1;
+        } else {
+            folders_skipped += 1;
+        }
+    }
+
     for remote_profile in &remote.profiles {
         let local_profile = local_profiles.iter().find(|p| p.id == remote_profile.id);
 
@@ -35,22 +73,6 @@ pub async fn merge(pool: &SqlitePool, remote: &SyncPayload) -> Result<MergeResul
             profiles_upserted += 1;
         } else {
             profiles_skipped += 1;
-        }
-    }
-
-    for remote_folder in &remote.folders {
-        let local_folder = local_folders.iter().find(|f| f.id == remote_folder.id);
-
-        let should_upsert = match local_folder {
-            None => true,
-            Some(local) => remote_folder.updated_at > local.updated_at,
-        };
-
-        if should_upsert {
-            upsert_folder(pool, remote_folder).await?;
-            folders_upserted += 1;
-        } else {
-            folders_skipped += 1;
         }
     }
 

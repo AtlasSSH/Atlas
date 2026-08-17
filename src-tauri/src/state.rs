@@ -12,6 +12,7 @@ use crate::domain::credentials::cache::SessionCredentialCache;
 use crate::domain::files::edit_session::EditSession;
 use crate::domain::transfers::manager::TransferManager;
 use crate::error::domain::DomainError;
+use crate::infrastructure::credentials::keyring_store::CachedKeyringStore;
 use crate::infrastructure::ssh::auth::{PassphraseResolver, PassphraseResolverHandle};
 use crate::infrastructure::ssh::host_keys::{HostKeyResolver, HostKeyResolverHandle};
 use crate::infrastructure::ssh::client::SshClient;
@@ -234,6 +235,7 @@ pub struct AppState {
     pub edit_sessions: std::sync::Mutex<HashMap<Uuid, EditSession>>,
     pub consent_manager: Option<Arc<ConsentManager>>,
     pub mcp_server: std::sync::Mutex<Option<McpServer>>,
+    pub sync_credential_store: Arc<CachedKeyringStore>,
 }
 
 impl AppState {
@@ -247,6 +249,7 @@ impl AppState {
             edit_sessions: std::sync::Mutex::new(HashMap::new()),
             consent_manager: Some(Arc::new(ConsentManager::new())),
             mcp_server: std::sync::Mutex::new(None),
+            sync_credential_store: Arc::new(CachedKeyringStore::new()),
         }
     }
 
