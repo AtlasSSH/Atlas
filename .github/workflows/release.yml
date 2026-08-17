@@ -21,9 +21,6 @@ jobs:
             - name: Checkout
               uses: actions/checkout@v4
 
-            - name: Setup Rust
-              uses: dtolnay/rust-toolchain@stable
-
             - name: Install frontend dependencies
               run: bun install --frozen-lockfile
 

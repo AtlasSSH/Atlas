@@ -1,6 +1,6 @@
 [package]
 name = "atlas"
-version = "0.1.112"
+version = "0.1.113"
 description = "Cross-platform desktop SSH/terminal client"
 authors = ["you"]
 edition = "2021"
