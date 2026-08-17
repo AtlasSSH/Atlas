@@ -300,7 +300,7 @@ dependencies = [
 
 [[package]]
 name = "atlas"
-version = "0.1.110"
+version = "0.1.111"
 dependencies = [
  "aes-gcm 0.11.0",
  "anyhow",
