@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { CloudSyncIcon } from 'lucide-react';
+import { RefreshCwIcon } from 'lucide-react';
 import {
     Tooltip,
     TooltipTrigger,
@@ -32,20 +32,20 @@ export function SyncRailIndicator() {
     return (
         <Tooltip>
             <TooltipTrigger asChild>
-                <div className="relative flex size-9 items-center justify-center">
-                    <CloudSyncIcon
+                <div className='relative flex size-9 items-center justify-center'>
+                    <RefreshCwIcon
                         className={cn(
                             'size-5 transition-colors',
-                            { 'animate-spin text-primary': isSyncing },
+                            { 'text-primary animate-spin': isSyncing },
                             { 'text-red-500': isError },
                         )}
                     />
                     {isError && (
-                        <span className="absolute right-1 top-1 size-2 rounded-full bg-red-500" />
+                        <span className='absolute top-1 right-1 size-2 rounded-full bg-red-500' />
                     )}
                 </div>
             </TooltipTrigger>
-            <TooltipContent side="right">{tooltipText}</TooltipContent>
+            <TooltipContent side='right'>{tooltipText}</TooltipContent>
         </Tooltip>
     );
 }
