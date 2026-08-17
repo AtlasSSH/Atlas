@@ -52,6 +52,7 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
     const setPaneLayout = useTabStore((s) => s.setPaneLayout);
     const switchTab = useTabStore((s) => s.switchTab);
     const activeTabId = useTabStore((s) => s.activeTabId);
+    const closeTab = useTabStore((s) => s.closeTab);
 
     const sshSession = findSshSession(tab, sessions);
     const isActive = tab.id === activeTabId;
@@ -59,12 +60,12 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
 
     const handleDuplicate = useCallback(async () => {
         if (!sshSession?.profileId) return;
+        const tabId = createTab(tab.name, tab.iconColor);
         try {
             const sid = await connect(
                 sshSession.profileId,
                 sshSession.profileName,
             );
-            const tabId = createTab(tab.name, tab.iconColor);
             setPaneLayout(tabId, {
                 type: 'leaf',
                 id: crypto.randomUUID(),
@@ -73,12 +74,14 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
             });
         } catch (e) {
             console.error('Duplicate failed:', e);
+            closeTab(tabId);
         }
     }, [
         sshSession,
         connect,
         createTab,
         setPaneLayout,
+        closeTab,
         tab.name,
         tab.iconColor,
     ]);
