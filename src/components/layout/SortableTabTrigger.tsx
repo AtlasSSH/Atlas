@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useCallback } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Button } from '@/components/ui/button';
@@ -8,16 +8,85 @@ import {
     TooltipTrigger,
     TooltipContent,
 } from '@/components/ui/tooltip';
-import { TerminalIcon, XIcon } from 'lucide-react';
+import {
+    ContextMenu,
+    ContextMenuContent,
+    ContextMenuItem,
+    ContextMenuSeparator,
+    ContextMenuTrigger,
+} from '@/components/ui/context-menu';
+import { TerminalIcon, XIcon, CopyIcon, FolderTreeIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { Tab } from '@/stores/tabStore';
+import type { Tab, PaneNode } from '@/stores/tabStore';
+import { useTabStore } from '@/stores/tabStore';
+import { useConnectionStore } from '@/stores/connectionStore';
+import type { SessionMeta } from '@/types/domain';
 
 interface SortableTabTriggerProps {
     tab: Tab;
     onClose: (id: string) => void;
 }
 
+function collectLeafSessionIds(pane: PaneNode | null): string[] {
+    if (!pane) return [];
+    if (pane.type === 'leaf') return [pane.sessionId];
+    return pane.children.flatMap((child) => collectLeafSessionIds(child));
+}
+
+function findSshSession(
+    tab: Tab,
+    sessions: Record<string, SessionMeta>,
+): SessionMeta | null {
+    const ids = collectLeafSessionIds(tab.paneLayout);
+    for (const sid of ids) {
+        const s = sessions[sid];
+        if (s?.terminalType === 'ssh') return s;
+    }
+    return null;
+}
+
 function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
+    const sessions = useConnectionStore((s) => s.sessions);
+    const connect = useConnectionStore((s) => s.connect);
+    const createTab = useTabStore((s) => s.createTab);
+    const setPaneLayout = useTabStore((s) => s.setPaneLayout);
+    const switchTab = useTabStore((s) => s.switchTab);
+
+    const sshSession = findSshSession(tab, sessions);
+    const canDuplicate = sshSession?.profileId != null;
+
+    const handleDuplicate = useCallback(async () => {
+        if (!sshSession?.profileId) return;
+        try {
+            const sid = await connect(
+                sshSession.profileId,
+                sshSession.profileName,
+            );
+            const tabId = createTab(tab.name, tab.iconColor);
+            setPaneLayout(tabId, {
+                type: 'leaf',
+                id: crypto.randomUUID(),
+                sessionId: sid,
+                contentType: 'terminal',
+            });
+        } catch {
+            // Error is surfaced via connection store state
+        }
+    }, [
+        sshSession,
+        connect,
+        createTab,
+        setPaneLayout,
+        tab.name,
+        tab.iconColor,
+    ]);
+
+    const handleSftp = useCallback(() => {
+        switchTab(tab.id);
+        window.dispatchEvent(
+            new CustomEvent('sidebar-switch-tab', { detail: 'sftp' }),
+        );
+    }, [switchTab, tab.id]);
     const {
         attributes,
         listeners,
@@ -33,48 +102,71 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
     };
 
     return (
-        <TabsTrigger
-            ref={setNodeRef}
-            style={style}
-            value={tab.id}
-            className={cn(
-                'group text-muted-foreground hover:bg-muted/50 hover:text-foreground data-active:bg-background data-active:border-t-border data-active:border-l-border data-active:border-r-border data-active:text-foreground relative -mb-px h-full flex-none gap-2 rounded-t-xl rounded-b-none border border-b-2 border-transparent pr-1 pl-3 transition-all duration-150 data-active:shadow-sm',
-                { 'opacity-30': isDragging },
-            )}
-            {...attributes}
-            {...listeners}
-        >
-            <TerminalIcon
-                className='size-3.5'
-                style={{
-                    color: tab.iconColor ?? undefined,
-                }}
-            />
-            <span>{tab.name}</span>
-            <Tooltip>
-                <TooltipTrigger asChild>
-                    <Button
-                        asChild
-                        variant='ghost'
-                        size='icon-xs'
-                        className='ml-1'
-                    >
-                        <span
-                            role='button'
-                            tabIndex={0}
-                            onPointerDown={(e) => e.stopPropagation()}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onClose(tab.id);
-                            }}
-                        >
-                            <XIcon className='size-3' />
-                        </span>
-                    </Button>
-                </TooltipTrigger>
-                <TooltipContent side='bottom'>Close Tab</TooltipContent>
-            </Tooltip>
-        </TabsTrigger>
+        <ContextMenu>
+            <ContextMenuTrigger asChild>
+                <TabsTrigger
+                    ref={setNodeRef}
+                    style={style}
+                    value={tab.id}
+                    className={cn(
+                        'group text-muted-foreground hover:bg-muted/50 hover:text-foreground data-active:bg-background data-active:border-t-border data-active:border-l-border data-active:border-r-border data-active:text-foreground relative -mb-px h-full flex-none gap-2 rounded-t-xl rounded-b-none border border-b-2 border-transparent pr-1 pl-3 transition-all duration-150 data-active:shadow-sm',
+                        { 'opacity-30': isDragging },
+                    )}
+                    {...attributes}
+                    {...listeners}
+                >
+                    <TerminalIcon
+                        className='size-3.5'
+                        style={{
+                            color: tab.iconColor ?? undefined,
+                        }}
+                    />
+                    <span>{tab.name}</span>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button
+                                asChild
+                                variant='ghost'
+                                size='icon-xs'
+                                className='ml-1'
+                            >
+                                <span
+                                    role='button'
+                                    tabIndex={0}
+                                    onPointerDown={(e) => e.stopPropagation()}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        onClose(tab.id);
+                                    }}
+                                >
+                                    <XIcon className='size-3' />
+                                </span>
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side='bottom'>Close Tab</TooltipContent>
+                    </Tooltip>
+                </TabsTrigger>
+            </ContextMenuTrigger>
+            <ContextMenuContent>
+                {canDuplicate && (
+                    <ContextMenuItem onClick={handleDuplicate}>
+                        <CopyIcon /> Duplicate
+                    </ContextMenuItem>
+                )}
+                {sshSession && (
+                    <ContextMenuItem onClick={handleSftp}>
+                        <FolderTreeIcon /> SFTP
+                    </ContextMenuItem>
+                )}
+                <ContextMenuSeparator />
+                <ContextMenuItem
+                    variant='destructive'
+                    onClick={() => onClose(tab.id)}
+                >
+                    <XIcon /> Close
+                </ContextMenuItem>
+            </ContextMenuContent>
+        </ContextMenu>
     );
 }
 

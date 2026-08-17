@@ -162,11 +162,20 @@ pub async fn reconnect_session(
         .map_err(|e| IpcError::new("INVALID_INPUT", format!("Invalid session ID: {}", e)))?;
 
     let pool = get_pool(&app)?;
-    let profile = ProfileService::get_profile(&pool, &profile_id)
+    let mut profile = ProfileService::get_profile(&pool, &profile_id)
         .await
         .map_err(|e| IpcError::new("DB_ERROR", e.to_string()))?;
 
     let session_manager = get_session_manager(&app)?;
+
+    // Override username if the session was created via "Connect As"
+    if let Some(info) = session_manager.get_session_info(sid).await {
+        if let Some(ref stored_username) = info.username {
+            if stored_username != &profile.username {
+                profile.username = stored_username.clone();
+            }
+        }
+    }
 
     ConnectionService::reconnect(
         &app,
