@@ -10,6 +10,7 @@ import {
     syncPull,
     syncPush,
 } from '@/lib/ipc';
+import { extractErrorMessage } from '@/lib/errors';
 
 type SyncStatus = 'idle' | 'syncing' | 'error';
 type SyncDirection = 'pull' | 'push' | 'both';
@@ -56,7 +57,7 @@ export const useSyncStore = create<SyncState>((set) => ({
             const config = await getSyncConfig();
             set({ config, loading: false });
         } catch (e) {
-            set({ error: String(e), loading: false });
+            set({ error: extractErrorMessage(e), loading: false });
         }
     },
 
@@ -67,7 +68,7 @@ export const useSyncStore = create<SyncState>((set) => ({
             await useSyncStore.getState().loadConfig();
             set({ actionLoading: false });
         } catch (e) {
-            set({ error: String(e), actionLoading: false });
+            set({ error: extractErrorMessage(e), actionLoading: false });
         }
     },
 
@@ -78,7 +79,7 @@ export const useSyncStore = create<SyncState>((set) => ({
             await useSyncStore.getState().loadConfig();
             set({ actionLoading: false });
         } catch (e) {
-            set({ error: String(e), actionLoading: false });
+            set({ error: extractErrorMessage(e), actionLoading: false });
         }
     },
 
@@ -89,7 +90,7 @@ export const useSyncStore = create<SyncState>((set) => ({
             await useSyncStore.getState().loadConfig();
             set({ actionLoading: false });
         } catch (e) {
-            set({ error: String(e), actionLoading: false });
+            set({ error: extractErrorMessage(e), actionLoading: false });
         }
     },
 
@@ -102,7 +103,7 @@ export const useSyncStore = create<SyncState>((set) => ({
                 lastSyncResult: 'Connection test successful',
             });
         } catch (e) {
-            set({ error: String(e), actionLoading: false });
+            set({ error: extractErrorMessage(e), actionLoading: false });
         }
     },
 
@@ -126,10 +127,10 @@ export const useSyncStore = create<SyncState>((set) => ({
             });
         } catch (e) {
             set({
-                error: String(e),
+                error: extractErrorMessage(e),
                 actionLoading: false,
                 syncStatus: 'error',
-                syncError: String(e),
+                syncError: extractErrorMessage(e),
             });
         }
     },
@@ -154,10 +155,10 @@ export const useSyncStore = create<SyncState>((set) => ({
             });
         } catch (e) {
             set({
-                error: String(e),
+                error: extractErrorMessage(e),
                 actionLoading: false,
                 syncStatus: 'error',
-                syncError: String(e),
+                syncError: extractErrorMessage(e),
             });
         }
     },
@@ -180,10 +181,10 @@ export const useSyncStore = create<SyncState>((set) => ({
             });
         } catch (e) {
             set({
-                error: String(e),
+                error: extractErrorMessage(e),
                 actionLoading: false,
                 syncStatus: 'error',
-                syncError: String(e),
+                syncError: extractErrorMessage(e),
             });
         }
     },

@@ -1,10 +1,11 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use tokio::sync::Mutex;
 use sqlx::SqlitePool;
 use crate::error::sync::SyncError;
 use crate::infrastructure::config::{get_sync_config, set_sync_config, SyncFileConfig};
-use crate::infrastructure::credentials::keyring_store::KeyringStore;
+use crate::infrastructure::credentials::keyring_store::CachedKeyringStore;
 use crate::domain::credentials::store::CredentialStore;
 use crate::infrastructure::sync::{crypto, s3_client, serializer, merger};
 
@@ -18,15 +19,15 @@ static SYNC_PUSH_IN_PROGRESS: AtomicBool = AtomicBool::new(false);
 pub struct SyncService {
     pool: SqlitePool,
     app_data_dir: std::path::PathBuf,
-    keyring: KeyringStore,
+    keyring: Arc<CachedKeyringStore>,
 }
 
 impl SyncService {
-    pub fn new(pool: SqlitePool, app_data_dir: &Path) -> Self {
+    pub fn new(pool: SqlitePool, app_data_dir: &Path, keyring: Arc<CachedKeyringStore>) -> Self {
         Self {
             pool,
             app_data_dir: app_data_dir.to_path_buf(),
-            keyring: KeyringStore::new(),
+            keyring,
         }
     }
 
@@ -194,6 +195,7 @@ impl SyncService {
         let interval_secs = config.pull_interval_secs_or_default();
         let pool = self.pool.clone();
         let app_data_dir = self.app_data_dir.clone();
+        let keyring = self.keyring.clone();
 
         tokio::spawn(async move {
             let mut interval = tokio::time::interval(tokio::time::Duration::from_secs(
@@ -203,7 +205,7 @@ impl SyncService {
 
             loop {
                 interval.tick().await;
-                let sync_service = SyncService::new(pool.clone(), &app_data_dir);
+                let sync_service = SyncService::new(pool.clone(), &app_data_dir, keyring.clone());
                 if let Some(config) = sync_service.get_config() {
                     if !config.enabled {
                         break;
@@ -233,11 +235,11 @@ impl SyncService {
 
 static DEBOUNCE_TIMER: Mutex<Option<tokio::time::Sleep>> = Mutex::const_new(None);
 
-pub fn trigger_debounced_push(pool: SqlitePool, app_data_dir: &Path, app_handle: tauri::AppHandle) {
+pub fn trigger_debounced_push(pool: SqlitePool, app_data_dir: &Path, app_handle: tauri::AppHandle, keyring: Arc<CachedKeyringStore>) {
     let app_data_dir = app_data_dir.to_path_buf();
 
     tokio::spawn(async move {
-        let sync_service = SyncService::new(pool.clone(), &app_data_dir);
+        let sync_service = SyncService::new(pool.clone(), &app_data_dir, keyring);
 
         let config = match sync_service.get_config() {
             Some(c) => c,
