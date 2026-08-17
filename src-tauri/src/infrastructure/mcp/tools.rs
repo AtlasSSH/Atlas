@@ -40,7 +40,7 @@ pub fn tool_definitions() -> Vec<ToolInfo> {
     vec![
         ToolInfo {
             name: "list_sessions".to_string(),
-            description: "List all active SSH sessions in Klyra. Returns session IDs, profile names, hostnames, and usernames.".to_string(),
+            description: "List all active SSH sessions in Atlas. Returns session IDs, profile names, hostnames, and usernames.".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {},

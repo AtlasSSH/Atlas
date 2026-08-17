@@ -37,7 +37,7 @@ impl SyncFileConfig {
     pub fn object_key_or_default(&self) -> String {
         self.object_key
             .clone()
-            .unwrap_or_else(|| "klyra/sync-data.enc".to_string())
+            .unwrap_or_else(|| "atlas/sync-data.enc".to_string())
     }
 
     pub fn auto_push_or_default(&self) -> bool {

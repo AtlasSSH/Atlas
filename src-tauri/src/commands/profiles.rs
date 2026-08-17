@@ -98,7 +98,7 @@ pub async fn export_profiles(app: AppHandle, profile_ids: Vec<String>) -> Result
     let file_path = app.dialog()
         .file()
         .add_filter("JSON", &["json"])
-        .set_file_name("klyra-export.json")
+        .set_file_name("atlas-export.json")
         .blocking_save_file();
 
     let file_path = match file_path {
@@ -159,7 +159,7 @@ pub async fn export_all_profiles(app: AppHandle) -> Result<serde_json::Value, Ip
     let file_path = app.dialog()
         .file()
         .add_filter("JSON", &["json"])
-        .set_file_name("klyra-export.json")
+        .set_file_name("atlas-export.json")
         .blocking_save_file();
 
     let file_path = match file_path {
