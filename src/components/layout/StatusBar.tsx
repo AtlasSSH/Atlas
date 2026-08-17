@@ -1,11 +1,3 @@
-import { Button } from '@/components/ui/button';
-import {
-    Tooltip,
-    TooltipTrigger,
-    TooltipContent,
-} from '@/components/ui/tooltip';
-import { SettingsIcon } from 'lucide-react';
-import { Link } from '@tanstack/react-router';
 import { ModeToggle } from '@/components/mode-toggle';
 import { useConnectionStore } from '@/stores/connectionStore';
 import {
@@ -85,19 +77,6 @@ export function StatusBar() {
             )}
             <div className='ml-auto flex items-center gap-1'>
                 <ModeToggle />
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <Button variant='ghost' size='icon-sm' asChild>
-                            <Link
-                                to='/settings'
-                                search={{ section: 'profiles' }}
-                            >
-                                <SettingsIcon />
-                            </Link>
-                        </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side='top'>Settings</TooltipContent>
-                </Tooltip>
             </div>
         </div>
     );
