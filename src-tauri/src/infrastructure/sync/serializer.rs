@@ -29,10 +29,22 @@ const EXCLUDED_SETTING_KEYS: &[&str] = &[
     "last_export_folder",
     "last_import_folder",
     "device_id",
+    "keys_directory",
 ];
 
 pub async fn serialize(pool: &SqlitePool) -> Result<SyncPayload, SyncError> {
-    let profiles = ProfileService::get_all_profiles(pool).await?;
+    let mut profiles = ProfileService::get_all_profiles(pool).await?;
+    for profile in &mut profiles {
+        if let Some(path) = &profile.private_key_path {
+            profile.private_key_path = Some(
+                std::path::Path::new(path)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_else(|| path.clone()),
+            );
+        }
+    }
+
     let folders = FolderService::get_all_folders(pool).await?;
 
     let all_settings = get_all_settings(pool).await?;

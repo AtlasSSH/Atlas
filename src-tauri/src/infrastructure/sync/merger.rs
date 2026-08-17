@@ -3,6 +3,7 @@ use crate::domain::connection::models::{ServerProfile, Folder};
 use crate::error::sync::SyncError;
 use crate::infrastructure::sync::serializer::{SyncPayload, set_sync_metadata};
 use crate::infrastructure::database::settings_repo;
+use crate::application::credential_service::CredentialService;
 
 #[derive(Debug)]
 pub struct MergeResult {
@@ -60,6 +61,9 @@ pub async fn merge(pool: &SqlitePool, remote: &SyncPayload) -> Result<MergeResul
         }
     }
 
+    let cred_svc = CredentialService::new();
+    let keys_dir = cred_svc.get_keys_dir(Some(pool)).await;
+
     for remote_profile in &remote.profiles {
         let local_profile = local_profiles.iter().find(|p| p.id == remote_profile.id);
 
@@ -69,7 +73,16 @@ pub async fn merge(pool: &SqlitePool, remote: &SyncPayload) -> Result<MergeResul
         };
 
         if should_upsert {
-            upsert_profile(pool, remote_profile).await?;
+            let mut profile = remote_profile.clone();
+            if let Some(path) = &profile.private_key_path {
+                let p = std::path::Path::new(path);
+                if !p.is_absolute() {
+                    profile.private_key_path = Some(
+                        keys_dir.join(p).to_string_lossy().to_string(),
+                    );
+                }
+            }
+            upsert_profile(pool, &profile).await?;
             profiles_upserted += 1;
         } else {
             profiles_skipped += 1;
