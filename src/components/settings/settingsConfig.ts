@@ -10,6 +10,7 @@ import {
     ShieldCheckIcon,
     BotIcon,
     DatabaseIcon,
+    CloudIcon,
 } from 'lucide-react';
 import { ProfileManagement } from '@/components/settings/ProfileManagement';
 import { SshSettingsPanel } from '@/components/settings/SshSettingsPanel';
@@ -21,6 +22,7 @@ import { AppearanceSettingsPanel } from '@/components/settings/AppearanceSetting
 import { SecuritySettingsPanel } from '@/components/settings/SecuritySettingsPanel';
 import { McpSettingsPanel } from '@/components/settings/McpSettingsPanel';
 import { StorageSettingsPanel } from '@/components/settings/StorageSettingsPanel';
+import { SyncSettingsPanel } from '@/components/settings/SyncSettingsPanel';
 
 export type SettingsSectionId =
     | 'profiles'
@@ -32,7 +34,8 @@ export type SettingsSectionId =
     | 'appearance'
     | 'security'
     | 'mcp'
-    | 'storage';
+    | 'storage'
+    | 'sync';
 
 export interface SettingsItem {
     id: SettingsSectionId;
@@ -137,6 +140,14 @@ export const settingsGroups: SettingsGroup[] = [
                     'Database location and migration for cloud sync support.',
                 icon: DatabaseIcon,
                 component: StorageSettingsPanel,
+            },
+            {
+                id: 'sync',
+                label: 'Cloud Sync',
+                description:
+                    'S3-compatible cloud synchronization for profiles, folders, and settings.',
+                icon: CloudIcon,
+                component: SyncSettingsPanel,
             },
         ],
     },

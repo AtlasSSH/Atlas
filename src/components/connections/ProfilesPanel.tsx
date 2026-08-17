@@ -63,6 +63,7 @@ import {
 } from '@/lib/ipc';
 import { useConnectionStore } from '@/stores/connectionStore';
 import { useTabStore } from '@/stores/tabStore';
+import { useRefreshStore } from '@/stores/refreshStore';
 import { useExpandedFolders } from '@/hooks/useExpandedFolders';
 import { useTreeKeyboardNav } from '@/hooks/useTreeKeyboardNav';
 import {
@@ -509,6 +510,14 @@ export function ProfilesPanel() {
     useEffect(() => {
         refresh();
     }, [refresh]);
+
+    const profilesVersion = useRefreshStore((s) => s.profilesVersion);
+    const foldersVersion = useRefreshStore((s) => s.foldersVersion);
+    useEffect(() => {
+        if (profilesVersion > 0 || foldersVersion > 0) {
+            refresh();
+        }
+    }, [profilesVersion, foldersVersion, refresh]);
 
     useEffect(() => {
         return () => {

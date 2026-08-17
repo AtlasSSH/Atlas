@@ -20,6 +20,8 @@ import type {
     McpStatus,
     DbInfo,
     MigrationResult,
+    SyncConfig,
+    SyncFileConfig,
 } from '@/types/ipc';
 export type { McpConsentRequest, McpActivityEvent } from '@/types/ipc';
 import type { TerminalSearchResult } from '@/types/terminal';
@@ -429,4 +431,34 @@ export const getDbInfo = (): Promise<DbInfo> => invoke<DbInfo>('get_db_info');
 export const migrateDatabase = (newPath: string): Promise<MigrationResult> =>
     invoke<MigrationResult>('migrate_database', { newPath });
 
+export const resetDbLocation = (): Promise<MigrationResult> =>
+    invoke<MigrationResult>('reset_db_location');
+
 export const openDbFolder = (): Promise<void> => invoke<void>('open_db_folder');
+
+// --- Sync commands ---
+
+export const getSyncConfig = (): Promise<SyncConfig> =>
+    invoke<SyncConfig>('get_sync_config');
+
+export const setSyncConfig = (config: SyncFileConfig): Promise<void> =>
+    invoke<void>('set_sync_config', { config });
+
+export const setSyncCredentials = (
+    accessKey: string,
+    secretKey: string,
+    passphrase: string,
+): Promise<void> =>
+    invoke<void>('set_sync_credentials', { accessKey, secretKey, passphrase });
+
+export const clearSyncCredentials = (): Promise<void> =>
+    invoke<void>('clear_sync_credentials');
+
+export const testSyncConnection = (): Promise<void> =>
+    invoke<void>('test_sync_connection');
+
+export const syncNow = (): Promise<boolean> => invoke<boolean>('sync_now');
+
+export const syncPull = (): Promise<boolean> => invoke<boolean>('sync_pull');
+
+export const syncPush = (): Promise<void> => invoke<void>('sync_push');

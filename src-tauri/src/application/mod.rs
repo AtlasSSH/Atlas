@@ -4,5 +4,6 @@ pub mod folder_service;
 pub mod mcp_command_service;
 pub mod profile_service;
 pub mod settings_service;
+pub mod sync_service;
 pub mod terminal_service;
 pub mod transfer_service;

@@ -46,16 +46,34 @@ async fn repair_migration_checksums(
     migrator: &Migrator,
 ) -> Result<(), DomainError> {
     for migration in migrator.migrations.iter() {
-        let checksum: &[u8] = &migration.checksum;
+        let expected_checksum: &[u8] = &migration.checksum;
         let version = migration.version;
-        sqlx::query(
-            "UPDATE _sqlx_migrations SET checksum = ? WHERE version = ?",
+
+        let row: Option<(Vec<u8>, String)> = sqlx::query_as(
+            "SELECT checksum, description FROM _sqlx_migrations WHERE version = ?",
         )
-        .bind(checksum)
         .bind(version)
-        .execute(pool)
+        .fetch_optional(pool)
         .await
         .map_err(|e| DomainError::Database(e.to_string()))?;
+
+        if let Some((stored_checksum, stored_description)) = row {
+            let checksum_matches = stored_checksum == expected_checksum;
+            let description_matches = stored_description == migration.description;
+            if !checksum_matches || !description_matches {
+                tracing::warn!(
+                    version,
+                    checksum_matches,
+                    description_matches,
+                    "Deleting mismatched migration row, will re-apply"
+                );
+                sqlx::query("DELETE FROM _sqlx_migrations WHERE version = ?")
+                    .bind(version)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+        }
     }
     Ok(())
 }

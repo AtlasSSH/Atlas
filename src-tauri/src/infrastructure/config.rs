@@ -10,6 +10,43 @@ pub struct AppConfig {
 
     #[serde(default)]
     pub db_path: Option<String>,
+
+    #[serde(default)]
+    pub sync: Option<SyncFileConfig>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncFileConfig {
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
+    #[serde(default)]
+    pub region: String,
+    #[serde(default)]
+    pub bucket: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub object_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_push: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pull_interval_secs: Option<u32>,
+}
+
+impl SyncFileConfig {
+    pub fn object_key_or_default(&self) -> String {
+        self.object_key
+            .clone()
+            .unwrap_or_else(|| "klyra/sync-data.enc".to_string())
+    }
+
+    pub fn auto_push_or_default(&self) -> bool {
+        self.auto_push.unwrap_or(true)
+    }
+
+    pub fn pull_interval_secs_or_default(&self) -> u32 {
+        self.pull_interval_secs.unwrap_or(300)
+    }
 }
 
 fn default_version() -> u32 {
@@ -21,6 +58,7 @@ impl Default for AppConfig {
         Self {
             version: 1,
             db_path: None,
+            sync: None,
         }
     }
 }
@@ -94,5 +132,22 @@ pub fn get_db_path(app_data_dir: &Path) -> PathBuf {
 pub fn set_db_path(app_data_dir: &Path, db_path: &Path) -> Result<(), String> {
     let mut config = load_config(app_data_dir);
     config.db_path = Some(db_path.to_string_lossy().into_owned());
+    save_config(app_data_dir, &config)
+}
+
+pub fn reset_db_path(app_data_dir: &Path) -> Result<(), String> {
+    let mut config = load_config(app_data_dir);
+    config.db_path = None;
+    save_config(app_data_dir, &config)
+}
+
+pub fn get_sync_config(app_data_dir: &Path) -> Option<SyncFileConfig> {
+    let config = load_config(app_data_dir);
+    config.sync
+}
+
+pub fn set_sync_config(app_data_dir: &Path, sync: &SyncFileConfig) -> Result<(), String> {
+    let mut config = load_config(app_data_dir);
+    config.sync = Some(sync.clone());
     save_config(app_data_dir, &config)
 }

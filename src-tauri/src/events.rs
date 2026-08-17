@@ -17,6 +17,9 @@ pub const EDIT_ERROR: &str = "edit:error";
 pub const EDIT_STOPPED: &str = "edit:stopped";
 pub const EDIT_TRANSFER_STARTED: &str = "edit:transfer_started";
 pub const EDIT_SESSION_STARTED: &str = "edit:session_started";
+pub const SYNC_PULL_COMPLETE: &str = "sync:pull-complete";
+pub const SYNC_PUSH_COMPLETE: &str = "sync:push-complete";
+pub const SYNC_ERROR: &str = "sync:error";
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -359,4 +362,32 @@ pub fn emit_edit_session_started(
         temp_path: temp_path.to_string(),
     };
     let _ = app.emit(EDIT_SESSION_STARTED, payload);
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncPullCompletePayload {
+    pub has_changes: bool,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncPushCompletePayload {}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncErrorPayload {
+    pub error: String,
+}
+
+pub fn emit_sync_pull_complete(app: &AppHandle, has_changes: bool) {
+    let _ = app.emit(SYNC_PULL_COMPLETE, SyncPullCompletePayload { has_changes });
+}
+
+pub fn emit_sync_push_complete(app: &AppHandle) {
+    let _ = app.emit(SYNC_PUSH_COMPLETE, SyncPushCompletePayload {});
+}
+
+pub fn emit_sync_error(app: &AppHandle, error: &str) {
+    let _ = app.emit(SYNC_ERROR, SyncErrorPayload { error: error.to_string() });
 }

@@ -124,6 +124,43 @@ pub fn run() {
 
             tracing::info!("Atlas application starting up");
 
+            // Start sync pull if enabled
+            {
+                let state_ref = app.state::<Mutex<AppState>>();
+                if let Ok(s) = state_ref.lock() {
+                    if let Some(pool) = &s.db {
+                        if let Some(app_data_dir) = &s.app_data_dir {
+                            let pool = pool.clone();
+                            let app_data_dir = app_data_dir.clone();
+                            let app_handle = app.handle().clone();
+                            tauri::async_runtime::spawn(async move {
+                                let sync_service = crate::application::sync_service::SyncService::new(
+                                    pool, &app_data_dir,
+                                );
+
+                                if let Some(config) = sync_service.get_config() {
+                                    if config.enabled && sync_service.has_credentials().await {
+                                        match sync_service.pull().await {
+                                            Ok(has_changes) => {
+                                                if has_changes {
+                                                    crate::events::emit_sync_pull_complete(&app_handle, true);
+                                                }
+                                                tracing::info!("Startup sync pull completed");
+                                                sync_service.start_periodic_pull().await;
+                                            }
+                                            Err(e) => {
+                                                tracing::warn!("Startup sync pull failed: {}", e);
+                                                crate::events::emit_sync_error(&app_handle, &e.to_string());
+                                            }
+                                        }
+                                    }
+                                }
+                            });
+                        }
+                    }
+                };
+            }
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -223,7 +260,17 @@ pub fn run() {
             // Storage
             commands::storage::get_db_info,
             commands::storage::migrate_database,
+            commands::storage::reset_db_location,
             commands::storage::open_db_folder,
+            // Sync
+            commands::sync::get_sync_config,
+            commands::sync::set_sync_config,
+            commands::sync::set_sync_credentials,
+            commands::sync::clear_sync_credentials,
+            commands::sync::test_sync_connection,
+            commands::sync::sync_now,
+            commands::sync::sync_pull,
+            commands::sync::sync_push,
             // Updater
             commands::updater::check_for_updates,
             commands::updater::download_and_install_update,
