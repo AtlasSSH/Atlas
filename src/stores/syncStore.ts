@@ -11,22 +11,33 @@ import {
     syncPush,
 } from '@/lib/ipc';
 
+type SyncStatus = 'idle' | 'syncing' | 'error';
+type SyncDirection = 'pull' | 'push' | 'both';
+
 interface SyncState {
     config: SyncConfig | null;
     loading: boolean;
     error: string | null;
     actionLoading: boolean;
     lastSyncResult: string | null;
+    syncStatus: SyncStatus;
+    syncDirection: SyncDirection | null;
+    syncError: string | null;
 
     loadConfig: () => Promise<void>;
     saveConfig: (config: SyncFileConfig) => Promise<void>;
-    saveCredentials: (accessKey: string, secretKey: string, passphrase: string) => Promise<void>;
+    saveCredentials: (
+        accessKey: string,
+        secretKey: string,
+        passphrase: string,
+    ) => Promise<void>;
     removeCredentials: () => Promise<void>;
     testConnection: () => Promise<void>;
     doSyncNow: () => Promise<void>;
     doSyncPull: () => Promise<void>;
     doSyncPush: () => Promise<void>;
     clearError: () => void;
+    clearSyncError: () => void;
 }
 
 export const useSyncStore = create<SyncState>((set) => ({
@@ -35,6 +46,9 @@ export const useSyncStore = create<SyncState>((set) => ({
     error: null,
     actionLoading: false,
     lastSyncResult: null,
+    syncStatus: 'idle',
+    syncDirection: null,
+    syncError: null,
 
     loadConfig: async () => {
         set({ loading: true, error: null });
@@ -83,47 +97,97 @@ export const useSyncStore = create<SyncState>((set) => ({
         set({ actionLoading: true, error: null, lastSyncResult: null });
         try {
             await testSyncConnection();
-            set({ actionLoading: false, lastSyncResult: 'Connection test successful' });
+            set({
+                actionLoading: false,
+                lastSyncResult: 'Connection test successful',
+            });
         } catch (e) {
             set({ error: String(e), actionLoading: false });
         }
     },
 
     doSyncNow: async () => {
-        set({ actionLoading: true, error: null, lastSyncResult: null });
+        set({
+            actionLoading: true,
+            error: null,
+            lastSyncResult: null,
+            syncStatus: 'syncing',
+            syncDirection: 'both',
+            syncError: null,
+        });
         try {
             const hasChanges = await syncNow();
             set({
                 actionLoading: false,
-                lastSyncResult: hasChanges ? 'Sync complete (changes found)' : 'Sync complete (no changes)',
+                syncStatus: 'idle',
+                lastSyncResult: hasChanges
+                    ? 'Sync complete (changes found)'
+                    : 'Sync complete (no changes)',
             });
         } catch (e) {
-            set({ error: String(e), actionLoading: false });
+            set({
+                error: String(e),
+                actionLoading: false,
+                syncStatus: 'error',
+                syncError: String(e),
+            });
         }
     },
 
     doSyncPull: async () => {
-        set({ actionLoading: true, error: null, lastSyncResult: null });
+        set({
+            actionLoading: true,
+            error: null,
+            lastSyncResult: null,
+            syncStatus: 'syncing',
+            syncDirection: 'pull',
+            syncError: null,
+        });
         try {
             const hasChanges = await syncPull();
             set({
                 actionLoading: false,
-                lastSyncResult: hasChanges ? 'Pull complete (changes found)' : 'Pull complete (no changes)',
+                syncStatus: 'idle',
+                lastSyncResult: hasChanges
+                    ? 'Pull complete (changes found)'
+                    : 'Pull complete (no changes)',
             });
         } catch (e) {
-            set({ error: String(e), actionLoading: false });
+            set({
+                error: String(e),
+                actionLoading: false,
+                syncStatus: 'error',
+                syncError: String(e),
+            });
         }
     },
 
     doSyncPush: async () => {
-        set({ actionLoading: true, error: null, lastSyncResult: null });
+        set({
+            actionLoading: true,
+            error: null,
+            lastSyncResult: null,
+            syncStatus: 'syncing',
+            syncDirection: 'push',
+            syncError: null,
+        });
         try {
             await syncPush();
-            set({ actionLoading: false, lastSyncResult: 'Push complete' });
+            set({
+                actionLoading: false,
+                syncStatus: 'idle',
+                lastSyncResult: 'Push complete',
+            });
         } catch (e) {
-            set({ error: String(e), actionLoading: false });
+            set({
+                error: String(e),
+                actionLoading: false,
+                syncStatus: 'error',
+                syncError: String(e),
+            });
         }
     },
 
     clearError: () => set({ error: null }),
+    clearSyncError: () => set({ syncStatus: 'idle', syncError: null }),
 }));

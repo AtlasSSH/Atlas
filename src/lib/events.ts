@@ -19,4 +19,5 @@ export type {
     SyncPullCompleteEvent,
     SyncPushCompleteEvent,
     SyncErrorEvent,
+    SyncStartedEvent,
 } from '@/types/events';

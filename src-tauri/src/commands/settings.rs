@@ -15,7 +15,7 @@ fn trigger_sync_push(app: &AppHandle) {
     let state = app.state::<Mutex<AppState>>();
     if let Ok(s) = state.lock() {
         if let (Some(pool), Some(dir)) = (&s.db, &s.app_data_dir) {
-            crate::application::sync_service::trigger_debounced_push(pool.clone(), dir);
+            crate::application::sync_service::trigger_debounced_push(pool.clone(), dir, app.clone());
         }
     };
 }

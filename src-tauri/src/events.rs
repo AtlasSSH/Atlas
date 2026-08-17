@@ -20,6 +20,7 @@ pub const EDIT_SESSION_STARTED: &str = "edit:session_started";
 pub const SYNC_PULL_COMPLETE: &str = "sync:pull-complete";
 pub const SYNC_PUSH_COMPLETE: &str = "sync:push-complete";
 pub const SYNC_ERROR: &str = "sync:error";
+pub const SYNC_STARTED: &str = "sync:started";
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -390,4 +391,14 @@ pub fn emit_sync_push_complete(app: &AppHandle) {
 
 pub fn emit_sync_error(app: &AppHandle, error: &str) {
     let _ = app.emit(SYNC_ERROR, SyncErrorPayload { error: error.to_string() });
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncStartedPayload {
+    pub direction: String,
+}
+
+pub fn emit_sync_started(app: &AppHandle, direction: &str) {
+    let _ = app.emit(SYNC_STARTED, SyncStartedPayload { direction: direction.to_string() });
 }

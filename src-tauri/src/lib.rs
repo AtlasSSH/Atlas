@@ -140,13 +140,12 @@ pub fn run() {
 
                                 if let Some(config) = sync_service.get_config() {
                                     if config.enabled && sync_service.has_credentials().await {
+                                        crate::events::emit_sync_started(&app_handle, "pull");
                                         match sync_service.pull().await {
                                             Ok(has_changes) => {
-                                                if has_changes {
-                                                    crate::events::emit_sync_pull_complete(&app_handle, true);
-                                                }
+                                                crate::events::emit_sync_pull_complete(&app_handle, has_changes);
                                                 tracing::info!("Startup sync pull completed");
-                                                sync_service.start_periodic_pull().await;
+                                                sync_service.start_periodic_pull(app_handle.clone()).await;
                                             }
                                             Err(e) => {
                                                 tracing::warn!("Startup sync pull failed: {}", e);

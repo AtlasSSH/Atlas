@@ -12,6 +12,7 @@ import {
 import { PassphraseDialog } from '@/components/terminal/PassphraseDialog';
 import { UpdateDialog } from '@/components/UpdateDialog';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useSyncStore } from '@/stores/syncStore';
 import { useRefreshStore } from '@/stores/refreshStore';
 import { useTheme } from '@/components/theme-provider';
 import type { AppRouterContext } from '../router';
@@ -42,6 +43,7 @@ function RootLayout() {
                     setTheme(theme);
                 }
             });
+        void useSyncStore.getState().loadConfig();
     }, [setTheme]);
 
     const settingsVersion = useRefreshStore((s) => s.settingsVersion);

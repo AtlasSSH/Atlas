@@ -115,6 +115,10 @@ export interface SyncErrorEvent {
     error: string;
 }
 
+export interface SyncStartedEvent {
+    direction: string;
+}
+
 export const EVENT_NAMES = {
     TERMINAL_EXIT: 'terminal:exit',
     CONNECTION_STATE: 'connection:state',
@@ -135,6 +139,7 @@ export const EVENT_NAMES = {
     SYNC_PULL_COMPLETE: 'sync:pull-complete',
     SYNC_PUSH_COMPLETE: 'sync:push-complete',
     SYNC_ERROR: 'sync:error',
+    SYNC_STARTED: 'sync:started',
 } as const;
 
 export type EventName = (typeof EVENT_NAMES)[keyof typeof EVENT_NAMES];
