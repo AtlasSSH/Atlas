@@ -16,4 +16,7 @@ export type {
     EditStoppedEvent,
     EditTransferStartedEvent,
     EditSessionStartedEvent,
+    SyncPullCompleteEvent,
+    SyncPushCompleteEvent,
+    SyncErrorEvent,
 } from '@/types/events';

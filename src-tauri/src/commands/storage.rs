@@ -159,6 +159,49 @@ fn copy_db_files(src: &std::path::Path, dst: &std::path::Path) -> Result<(), Str
 }
 
 #[tauri::command]
+pub async fn reset_db_location(app: AppHandle) -> Result<MigrationResult, IpcError> {
+    let state = app.state::<std::sync::Mutex<AppState>>();
+    let app_data_dir = get_app_data_dir(&state)?;
+
+    let pool = {
+        let s = state
+            .lock()
+            .map_err(|e| IpcError::new("STATE_LOCK_ERROR", format!("Failed to lock app state: {}", e)))?;
+        s.db_clone()?
+    };
+
+    tracing::info!("Running WAL checkpoint before reset");
+    sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+        .execute(&pool)
+        .await
+        .map_err(|e| IpcError::new("WAL_CHECKPOINT_FAILED", format!("Failed to checkpoint WAL: {}", e)))?;
+
+    tracing::info!("Closing database pool before reset");
+    pool.close().await;
+
+    {
+        if let Ok(mut s) = state.lock() {
+            s.db = None;
+        }
+    }
+
+    if let Err(e) = config::reset_db_path(&app_data_dir) {
+        tracing::error!(error = %e, "Failed to reset db_path in config");
+        return Ok(MigrationResult {
+            success: false,
+            message: format!("Failed to reset database location: {}", e),
+        });
+    }
+
+    tracing::info!("Database location reset to default");
+
+    Ok(MigrationResult {
+        success: true,
+        message: "Database location reset to default. Restarting...".into(),
+    })
+}
+
+#[tauri::command]
 pub async fn open_db_folder(app: AppHandle) -> Result<(), IpcError> {
     let state = app.state::<std::sync::Mutex<AppState>>();
     let app_data_dir = get_app_data_dir(&state)?;

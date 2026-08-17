@@ -18,6 +18,15 @@ fn get_pool(app: &AppHandle) -> Result<sqlx::SqlitePool, IpcError> {
     s.db_clone()
 }
 
+fn trigger_sync_push(app: &AppHandle) {
+    let state = app.state::<Mutex<AppState>>();
+    if let Ok(s) = state.lock() {
+        if let (Some(pool), Some(dir)) = (&s.db, &s.app_data_dir) {
+            crate::application::sync_service::trigger_debounced_push(pool.clone(), dir);
+        }
+    };
+}
+
 #[tauri::command]
 pub async fn get_server_profiles(app: AppHandle) -> Result<Vec<ServerProfile>, IpcError> {
     let pool = get_pool(&app)?;
@@ -53,7 +62,9 @@ connection_prefs: profile.connection_prefs,
             updated_at: now,
         };
         let pool = get_pool(&app)?;
-    ProfileService::create_profile(&pool, &new_profile).await.map_err(|e| IpcError::new("DB_ERROR", e.to_string()))
+    let result = ProfileService::create_profile(&pool, &new_profile).await.map_err(|e| IpcError::new("DB_ERROR", e.to_string()))?;
+    trigger_sync_push(&app);
+    Ok(result)
 }
 
 #[tauri::command]
@@ -61,19 +72,25 @@ pub async fn update_server_profile(app: AppHandle, id: String, profile: serde_js
     let profile: ServerProfile = serde_json::from_value(profile)
         .map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?;
     let pool = get_pool(&app)?;
-    ProfileService::update_profile(&pool, &id, &profile).await.map_err(|e| IpcError::new("DB_ERROR", e.to_string()))
+    let result = ProfileService::update_profile(&pool, &id, &profile).await.map_err(|e| IpcError::new("DB_ERROR", e.to_string()))?;
+    trigger_sync_push(&app);
+    Ok(result)
 }
 
 #[tauri::command]
 pub async fn delete_server_profile(app: AppHandle, id: String) -> Result<(), IpcError> {
     let pool = get_pool(&app)?;
-    ProfileService::delete_profile(&pool, &id).await.map_err(|e| IpcError::new("DB_ERROR", e.to_string()))
+    ProfileService::delete_profile(&pool, &id).await.map_err(|e| IpcError::new("DB_ERROR", e.to_string()))?;
+    trigger_sync_push(&app);
+    Ok(())
 }
 
 #[tauri::command]
 pub async fn duplicate_server_profile(app: AppHandle, id: String) -> Result<ServerProfile, IpcError> {
     let pool = get_pool(&app)?;
-    ProfileService::duplicate_profile(&pool, &id).await.map_err(|e| IpcError::new("DB_ERROR", e.to_string()))
+    let result = ProfileService::duplicate_profile(&pool, &id).await.map_err(|e| IpcError::new("DB_ERROR", e.to_string()))?;
+    trigger_sync_push(&app);
+    Ok(result)
 }
 
 #[tauri::command]
@@ -296,6 +313,10 @@ pub async fn import_profiles(app: AppHandle) -> Result<serde_json::Value, IpcErr
         errors,
         imported_profiles,
     };
+
+    if imported_count > 0 || imported_folders_count > 0 {
+        trigger_sync_push(&app);
+    }
 
     serde_json::to_value(result).map_err(|e| IpcError::new("SERIALIZE_ERROR", e.to_string()))
 }

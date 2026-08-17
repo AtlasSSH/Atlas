@@ -24,12 +24,14 @@ import {
     FolderOutputIcon,
     DatabaseIcon,
     TriangleAlertIcon,
+    RotateCcwIcon,
 } from 'lucide-react';
 import {
     getDbInfo,
     migrateDatabase,
     openDbFolder,
     pickLocalFolder,
+    resetDbLocation,
 } from '@/lib/ipc';
 import { extractErrorMessage } from '@/lib/errors';
 import type { DbInfo } from '@/types/ipc';
@@ -47,6 +49,7 @@ export function StorageSettingsPanel() {
     const [loading, setLoading] = useState(true);
     const [migrating, setMigrating] = useState(false);
     const [confirmPath, setConfirmPath] = useState<string | null>(null);
+    const [confirmReset, setConfirmReset] = useState(false);
     const [status, setStatus] = useState<{
         type: 'success' | 'error';
         message: string;
@@ -106,6 +109,25 @@ export function StorageSettingsPanel() {
         }
     }, [confirmPath]);
 
+    const handleConfirmReset = useCallback(async () => {
+        setConfirmReset(false);
+        setMigrating(true);
+        setStatus(null);
+        try {
+            const result = await resetDbLocation();
+            if (result.success) {
+                setStatus({ type: 'success', message: result.message });
+                await relaunch();
+            } else {
+                setStatus({ type: 'error', message: result.message });
+            }
+        } catch (e) {
+            setStatus({ type: 'error', message: extractErrorMessage(e) });
+        } finally {
+            setMigrating(false);
+        }
+    }, []);
+
     return (
         <div className='space-y-4'>
             <Alert>
@@ -159,6 +181,25 @@ export function StorageSettingsPanel() {
                         Change Location...
                     </Button>
                 </Field>
+
+                <Field orientation='horizontal'>
+                    <FieldContent>
+                        <FieldTitle>Reset to default location</FieldTitle>
+                        <FieldDescription>
+                            Reset the database path to the default app data
+                            directory. The app will restart.
+                        </FieldDescription>
+                    </FieldContent>
+                    <Button
+                        variant='outline'
+                        size='sm'
+                        disabled={loading || migrating}
+                        onClick={() => setConfirmReset(true)}
+                    >
+                        <RotateCcwIcon className='size-4' />
+                        Reset to Default
+                    </Button>
+                </Field>
             </FieldGroup>
 
             {status && (
@@ -174,6 +215,34 @@ export function StorageSettingsPanel() {
                     <AlertDescription>{status.message}</AlertDescription>
                 </Alert>
             )}
+
+            <AlertDialog
+                open={confirmReset}
+                onOpenChange={(open) => !open && setConfirmReset(false)}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            Reset database location?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            The database path will be reset to the default app
+                            data directory. The app will restart and use the
+                            default database location. The database file at the
+                            current custom location will not be deleted.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleConfirmReset}
+                            disabled={migrating}
+                        >
+                            {migrating ? 'Resetting...' : 'Reset & Restart'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
             <AlertDialog
                 open={confirmPath !== null}

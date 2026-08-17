@@ -4,6 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { useTerminalEvents } from '@/hooks/useTerminalEvents';
 import { useTransferEvents } from '@/hooks/useTransferEvents';
 import { useSessionRestore } from '@/hooks/useSessionRestore';
+import { useSyncEvents } from '@/hooks/useSyncEvents';
 import {
     HostKeyDialog,
     HostKeyChangedDialog,
@@ -11,6 +12,7 @@ import {
 import { PassphraseDialog } from '@/components/terminal/PassphraseDialog';
 import { UpdateDialog } from '@/components/UpdateDialog';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useRefreshStore } from '@/stores/refreshStore';
 import { useTheme } from '@/components/theme-provider';
 import type { AppRouterContext } from '../router';
 
@@ -22,6 +24,7 @@ function RootLayout() {
     useTerminalEvents();
     useTransferEvents();
     useSessionRestore();
+    useSyncEvents();
     const { setTheme } = useTheme();
 
     useEffect(() => {
@@ -40,6 +43,13 @@ function RootLayout() {
                 }
             });
     }, [setTheme]);
+
+    const settingsVersion = useRefreshStore((s) => s.settingsVersion);
+    useEffect(() => {
+        if (settingsVersion > 0) {
+            void useSettingsStore.getState().loadSettings();
+        }
+    }, [settingsVersion]);
 
     return (
         <TooltipProvider>

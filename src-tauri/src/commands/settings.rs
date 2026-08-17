@@ -11,6 +11,15 @@ fn get_pool(app: &AppHandle) -> Result<sqlx::SqlitePool, IpcError> {
     s.db_clone()
 }
 
+fn trigger_sync_push(app: &AppHandle) {
+    let state = app.state::<Mutex<AppState>>();
+    if let Ok(s) = state.lock() {
+        if let (Some(pool), Some(dir)) = (&s.db, &s.app_data_dir) {
+            crate::application::sync_service::trigger_debounced_push(pool.clone(), dir);
+        }
+    };
+}
+
 #[tauri::command]
 pub async fn get_settings(app: AppHandle) -> Result<AppSettings, IpcError> {
     let pool = get_pool(&app)?;
@@ -178,6 +187,11 @@ pub async fn update_settings(app: AppHandle, settings: serde_json::Value) -> Res
             tracing::warn!("Failed to save setting {}: {}", key, e);
         }
     }
+
+    let now = chrono::Utc::now().to_rfc3339();
+    let _ = crate::infrastructure::sync::serializer::set_sync_metadata(pool, "settings_updated_at", &now).await;
+
+    trigger_sync_push(&app);
 
     Ok(settings)
 }

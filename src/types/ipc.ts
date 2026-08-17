@@ -152,6 +152,27 @@ export interface MigrationResult {
     message: string;
 }
 
+export interface SyncConfig {
+    enabled: boolean;
+    endpoint: string | null;
+    region: string;
+    bucket: string;
+    objectKey: string | null;
+    autoPush: boolean | null;
+    pullIntervalSecs: number | null;
+    hasCredentials: boolean;
+}
+
+export interface SyncFileConfig {
+    enabled: boolean;
+    endpoint: string | null;
+    region: string;
+    bucket: string;
+    objectKey: string | null;
+    autoPush: boolean | null;
+    pullIntervalSecs: number | null;
+}
+
 export type {
     ServerProfile,
     Folder,

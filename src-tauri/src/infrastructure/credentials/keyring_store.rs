@@ -27,6 +27,16 @@ impl CredentialStore for KeyringStore {
             .map_err(|e| DomainError::CredentialStore(e.to_string()))
     }
 
+    async fn get_credential(&self, id: &str) -> Result<Option<String>, DomainError> {
+        let entry = keyring::Entry::new(SERVICE_NAME, id)
+            .map_err(|e| DomainError::CredentialStore(e.to_string()))?;
+        match entry.get_password() {
+            Ok(secret) => Ok(Some(secret)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(e) => Err(DomainError::CredentialStore(e.to_string())),
+        }
+    }
+
     async fn delete_credential(&self, id: &str) -> Result<(), DomainError> {
         let entry = keyring::Entry::new(SERVICE_NAME, id)
             .map_err(|e| DomainError::CredentialStore(e.to_string()))?;

@@ -1,0 +1,89 @@
+use serde::{Deserialize, Serialize};
+use sqlx::SqlitePool;
+use crate::domain::connection::models::{ServerProfile, Folder};
+use crate::application::profile_service::ProfileService;
+use crate::application::folder_service::FolderService;
+use crate::error::sync::SyncError;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncPayload {
+    pub format_version: u32,
+    pub exported_at: String,
+    pub profiles: Vec<ServerProfile>,
+    pub folders: Vec<Folder>,
+    pub settings: Vec<SettingEntry>,
+    pub settings_updated_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingEntry {
+    pub key: String,
+    pub value: String,
+}
+
+const SYNC_FORMAT_VERSION: u32 = 1;
+
+const EXCLUDED_SETTING_KEYS: &[&str] = &[
+    "last_export_folder",
+    "last_import_folder",
+    "device_id",
+];
+
+pub async fn serialize(pool: &SqlitePool) -> Result<SyncPayload, SyncError> {
+    let profiles = ProfileService::get_all_profiles(pool).await?;
+    let folders = FolderService::get_all_folders(pool).await?;
+
+    let all_settings = get_all_settings(pool).await?;
+    let settings: Vec<SettingEntry> = all_settings
+        .into_iter()
+        .filter(|(key, _)| !EXCLUDED_SETTING_KEYS.contains(&key.as_str()))
+        .map(|(key, value)| SettingEntry { key, value })
+        .collect();
+
+    let settings_updated_at = get_sync_metadata(pool, "settings_updated_at").await?;
+
+    Ok(SyncPayload {
+        format_version: SYNC_FORMAT_VERSION,
+        exported_at: chrono::Utc::now().to_rfc3339(),
+        profiles,
+        folders,
+        settings,
+        settings_updated_at,
+    })
+}
+
+pub async fn deserialize_to_json(payload: &SyncPayload) -> Result<Vec<u8>, SyncError> {
+    serde_json::to_vec(payload).map_err(|e| SyncError::Serialization(e.to_string()))
+}
+
+pub async fn from_json(data: &[u8]) -> Result<SyncPayload, SyncError> {
+    serde_json::from_slice(data).map_err(|e| SyncError::Deserialization(e.to_string()))
+}
+
+async fn get_all_settings(pool: &SqlitePool) -> Result<Vec<(String, String)>, SyncError> {
+    let rows: Vec<(String, String)> = sqlx::query_as("SELECT key, value FROM settings")
+        .fetch_all(pool)
+        .await?;
+    Ok(rows)
+}
+
+pub async fn get_sync_metadata(pool: &SqlitePool, key: &str) -> Result<Option<String>, SyncError> {
+    let row: Option<(String,)> = sqlx::query_as("SELECT value FROM sync_metadata WHERE key = ?")
+        .bind(key)
+        .fetch_optional(pool)
+        .await?;
+    Ok(row.map(|(v,)| v))
+}
+
+pub async fn set_sync_metadata(pool: &SqlitePool, key: &str, value: &str) -> Result<(), SyncError> {
+    let now = chrono::Utc::now().to_rfc3339();
+    sqlx::query("INSERT INTO sync_metadata (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+        .bind(key)
+        .bind(value)
+        .bind(now)
+        .execute(pool)
+        .await?;
+    Ok(())
+}

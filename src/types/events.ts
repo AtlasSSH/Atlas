@@ -105,6 +105,16 @@ export interface EditSessionStartedEvent {
     tempPath: string;
 }
 
+export interface SyncPullCompleteEvent {
+    hasChanges: boolean;
+}
+
+export interface SyncPushCompleteEvent {}
+
+export interface SyncErrorEvent {
+    error: string;
+}
+
 export const EVENT_NAMES = {
     TERMINAL_EXIT: 'terminal:exit',
     CONNECTION_STATE: 'connection:state',
@@ -122,6 +132,9 @@ export const EVENT_NAMES = {
     EDIT_STOPPED: 'edit:stopped',
     EDIT_TRANSFER_STARTED: 'edit:transfer_started',
     EDIT_SESSION_STARTED: 'edit:session_started',
+    SYNC_PULL_COMPLETE: 'sync:pull-complete',
+    SYNC_PUSH_COMPLETE: 'sync:push-complete',
+    SYNC_ERROR: 'sync:error',
 } as const;
 
 export type EventName = (typeof EVENT_NAMES)[keyof typeof EVENT_NAMES];
