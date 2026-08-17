@@ -134,6 +134,10 @@ impl SessionManager {
         self.sessions.lock().await.insert(session_id, info);
     }
 
+    pub async fn get_session_info(&self, session_id: Uuid) -> Option<SessionInfo> {
+        self.sessions.lock().await.get(&session_id).cloned()
+    }
+
     pub async fn remove_session_info(&self, session_id: Uuid) -> Option<SessionInfo> {
         self.sessions.lock().await.remove(&session_id)
     }
