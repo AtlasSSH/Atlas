@@ -250,6 +250,7 @@ pub fn run() {
             commands::mcp::stop_mcp_server,
             commands::mcp::respond_to_consent,
             commands::mcp::set_mcp_yolo_mode,
+            commands::mcp::set_session_mcp_access,
             // Transfers
             commands::transfers::cancel_transfer,
             commands::transfers::retry_transfer,

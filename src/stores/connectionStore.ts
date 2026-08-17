@@ -23,6 +23,7 @@ interface ConnectionStore {
     createWslTerminal: (distribution: string | null) => Promise<string>;
     updateSessionState: (sessionId: string, state: ConnectionState) => void;
     setSessionError: (sessionId: string, error: string) => void;
+    setMcpExcluded: (sessionId: string, excluded: boolean) => void;
     removeSession: (sessionId: string) => void;
     addSession: (
         sessionId: string,
@@ -54,6 +55,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     state: 'connecting',
                     terminalType,
                     error: null,
+                    mcpExcluded: false,
                 },
             },
         })),
@@ -72,6 +74,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     state: 'connecting',
                     terminalType: 'ssh',
                     error: null,
+                    mcpExcluded: false,
                 },
             },
         }));
@@ -98,6 +101,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     terminalType: 'ssh',
                     error: null,
                     terminalPrefs,
+                    mcpExcluded: false,
                 };
                 return { sessions };
             });
@@ -163,6 +167,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     state: 'connected',
                     terminalType: 'local_pty',
                     error: null,
+                    mcpExcluded: false,
                 },
             },
         }));
@@ -183,6 +188,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     state: 'connected',
                     terminalType: 'wsl',
                     error: null,
+                    mcpExcluded: false,
                 },
             },
         }));
@@ -218,6 +224,18 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     ...sessions[sessionId],
                     state: 'failed',
                     error,
+                };
+            }
+            return { sessions };
+        }),
+
+    setMcpExcluded: (sessionId, excluded) =>
+        set((state) => {
+            const sessions = { ...state.sessions };
+            if (sessions[sessionId]) {
+                sessions[sessionId] = {
+                    ...sessions[sessionId],
+                    mcpExcluded: excluded,
                 };
             }
             return { sessions };

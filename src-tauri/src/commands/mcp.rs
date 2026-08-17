@@ -143,6 +143,27 @@ pub async fn set_mcp_yolo_mode(app: AppHandle, enabled: bool) -> Result<(), IpcE
     Ok(())
 }
 
+#[tauri::command]
+pub async fn set_session_mcp_access(app: AppHandle, session_id: String, enabled: bool) -> Result<(), IpcError> {
+    let sid = uuid::Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", format!("Invalid session ID: {}", e)))?;
+
+    let state = app.state::<Mutex<AppState>>();
+    let session_manager = {
+        let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+        s.session_manager.clone()
+    };
+    session_manager.set_mcp_excluded(sid, !enabled).await;
+
+    tracing::info!(
+        "MCP access for session {} set to {}",
+        session_id,
+        enabled
+    );
+
+    Ok(())
+}
+
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpStatus {

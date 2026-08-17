@@ -428,6 +428,12 @@ export const respondToConsent = (
 export const setMcpYoloMode = (enabled: boolean): Promise<void> =>
     invoke<void>('set_mcp_yolo_mode', { enabled });
 
+export const setSessionMcpAccess = (
+    sessionId: string,
+    enabled: boolean,
+): Promise<void> =>
+    invoke<void>('set_session_mcp_access', { sessionId, enabled });
+
 // --- Storage commands ---
 
 export const getDbInfo = (): Promise<DbInfo> => invoke<DbInfo>('get_db_info');
