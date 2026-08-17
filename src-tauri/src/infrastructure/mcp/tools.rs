@@ -243,7 +243,7 @@ pub async fn handle_tool_call(
     tool_name: &str,
     args: &Value,
 ) -> ToolCallResult {
-    let sessions = session_manager.list_sessions().await;
+    let sessions = session_manager.list_mcp_available_sessions().await;
 
     let needs_consent = if yolo_mode {
         if is_deletion_tool(tool_name) {

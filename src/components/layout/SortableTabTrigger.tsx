@@ -12,14 +12,22 @@ import {
     ContextMenu,
     ContextMenuContent,
     ContextMenuItem,
+    ContextMenuCheckboxItem,
     ContextMenuSeparator,
     ContextMenuTrigger,
 } from '@/components/ui/context-menu';
-import { TerminalIcon, XIcon, CopyIcon, FolderTreeIcon } from 'lucide-react';
+import {
+    TerminalIcon,
+    XIcon,
+    CopyIcon,
+    FolderTreeIcon,
+    BotIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Tab, PaneNode } from '@/stores/tabStore';
 import { useTabStore } from '@/stores/tabStore';
 import { useConnectionStore } from '@/stores/connectionStore';
+import { setSessionMcpAccess } from '@/lib/ipc';
 import type { SessionMeta } from '@/types/domain';
 
 interface SortableTabTriggerProps {
@@ -48,6 +56,7 @@ function findSshSession(
 function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
     const sessions = useConnectionStore((s) => s.sessions);
     const connect = useConnectionStore((s) => s.connect);
+    const setMcpExcluded = useConnectionStore((s) => s.setMcpExcluded);
     const createTab = useTabStore((s) => s.createTab);
     const setPaneLayout = useTabStore((s) => s.setPaneLayout);
     const switchTab = useTabStore((s) => s.switchTab);
@@ -170,6 +179,21 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
                     <ContextMenuItem onSelect={handleSftp}>
                         <FolderTreeIcon /> SFTP
                     </ContextMenuItem>
+                )}
+                {sshSession && (
+                    <ContextMenuCheckboxItem
+                        checked={!sshSession.mcpExcluded}
+                        onCheckedChange={(checked) => {
+                            if (!sshSession) return;
+                            setMcpExcluded(sshSession.sessionId, !checked);
+                            void setSessionMcpAccess(
+                                sshSession.sessionId,
+                                checked,
+                            );
+                        }}
+                    >
+                        <BotIcon /> MCP Access
+                    </ContextMenuCheckboxItem>
                 )}
                 <ContextMenuSeparator />
                 <ContextMenuItem

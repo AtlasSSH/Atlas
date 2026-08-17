@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use sqlx::SqlitePool;
 use tauri::ipc::Channel;
@@ -45,6 +45,7 @@ pub struct SessionManager {
     pub terminal_channels: Mutex<HashMap<Uuid, Channel<String>>>,
     pub pty_generations: Mutex<HashMap<Uuid, u64>>,
     pub command_captures: Mutex<CommandCaptureRegistry>,
+    pub mcp_excluded_sessions: Mutex<HashSet<Uuid>>,
     pub host_key_resolver: HostKeyResolver,
     pub passphrase_resolver: PassphraseResolver,
     pub credential_cache: SessionCredentialCache,
@@ -62,6 +63,7 @@ impl SessionManager {
             terminal_channels: Mutex::new(HashMap::new()),
             pty_generations: Mutex::new(HashMap::new()),
             command_captures: Mutex::new(CommandCaptureRegistry::new()),
+            mcp_excluded_sessions: Mutex::new(HashSet::new()),
             host_key_resolver: HostKeyResolver::new(),
             passphrase_resolver: PassphraseResolver::new(),
             credential_cache: SessionCredentialCache::new(),
@@ -162,6 +164,26 @@ impl SessionManager {
 
     pub async fn list_sessions(&self) -> Vec<SessionInfo> {
         self.sessions.lock().await.values().cloned().collect()
+    }
+
+    pub async fn set_mcp_excluded(&self, session_id: Uuid, excluded: bool) {
+        let mut excluded_set = self.mcp_excluded_sessions.lock().await;
+        if excluded {
+            excluded_set.insert(session_id);
+        } else {
+            excluded_set.remove(&session_id);
+        }
+    }
+
+    pub async fn list_mcp_available_sessions(&self) -> Vec<SessionInfo> {
+        let excluded = self.mcp_excluded_sessions.lock().await;
+        self.sessions
+            .lock()
+            .await
+            .values()
+            .filter(|s| !excluded.contains(&s.session_id))
+            .cloned()
+            .collect()
     }
 
     pub async fn append_scrollback(&self, session_id: Uuid, data: &[u8]) {

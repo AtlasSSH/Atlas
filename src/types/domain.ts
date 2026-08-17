@@ -81,6 +81,7 @@ export interface SessionMeta {
     terminalType: TerminalType;
     error: string | null;
     terminalPrefs?: TerminalPrefs | null;
+    mcpExcluded: boolean;
 }
 
 export interface FileEntry {
