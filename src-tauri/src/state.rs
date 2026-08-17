@@ -88,6 +88,10 @@ impl SessionManager {
         self.ssh_clients.lock().await.remove(&session_id)
     }
 
+    pub async fn peek_client(&self, session_id: Uuid) -> bool {
+        self.ssh_clients.lock().await.contains_key(&session_id)
+    }
+
     pub async fn open_sftp_for_session(&self, session_id: Uuid) -> Result<Arc<SftpSession>, DomainError> {
         let clients = self.ssh_clients.lock().await;
         let client = clients.get(&session_id)

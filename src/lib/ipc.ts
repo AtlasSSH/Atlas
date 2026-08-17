@@ -31,7 +31,9 @@ import type { TerminalSearchResult } from '@/types/terminal';
 export const connectSsh = (
     profileId: string,
     password?: string,
-): Promise<string> => invoke<string>('connect_ssh', { profileId, password });
+    username?: string,
+): Promise<string> =>
+    invoke<string>('connect_ssh', { profileId, password, username });
 
 export const connectSshInline = (params: {
     hostname: string;
@@ -40,6 +42,7 @@ export const connectSshInline = (params: {
     authType: string;
     privateKeyPath: string | null;
     password?: string;
+    profileId?: string;
 }): Promise<string> =>
     invoke<string>('connect_ssh_inline', {
         hostname: params.hostname,
@@ -48,6 +51,7 @@ export const connectSshInline = (params: {
         authType: params.authType,
         privateKeyPath: params.privateKeyPath,
         password: params.password,
+        profileId: params.profileId,
     });
 
 export const disconnectSession = (sessionId: string): Promise<void> =>

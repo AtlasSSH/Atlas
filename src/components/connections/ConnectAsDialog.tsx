@@ -92,6 +92,7 @@ export function ConnectAsDialog({
                     username: usernameToUse.trim(),
                     authType: profile.authType,
                     privateKeyPath: profile.privateKeyPath,
+                    profileId: profile.id,
                 });
 
                 const updated = [

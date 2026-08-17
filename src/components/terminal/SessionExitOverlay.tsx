@@ -33,7 +33,9 @@ function SessionExitOverlayImpl({
     const title =
         exitReason === 'disconnected'
             ? 'Connection closed by server'
-            : `Session ended (exit code ${exitCode})`;
+            : exitReason === 'reconnect_failed'
+              ? 'Reconnect failed'
+              : `Session ended (exit code ${exitCode})`;
 
     return (
         <div
