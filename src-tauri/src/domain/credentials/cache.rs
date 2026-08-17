@@ -69,9 +69,6 @@ impl SyncCredentialCache {
         self.entries.write().unwrap().remove(id);
     }
 
-    pub fn clear(&self) {
-        self.entries.write().unwrap().clear();
-    }
 }
 
 impl Default for SyncCredentialCache {

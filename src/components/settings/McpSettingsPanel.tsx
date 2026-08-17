@@ -301,11 +301,6 @@ export function McpSettingsPanel() {
                                 <ul className='list-disc pl-4 text-sm'>
                                     <li>rm, rmdir, unlink, shred</li>
                                     <li>
-                                        File truncation ({'>'} file, {'>>'}{' '}
-                                        file)
-                                    </li>
-                                    <li>Redirects to /dev/null</li>
-                                    <li>
                                         delete_file and delete_directory tools
                                     </li>
                                 </ul>

@@ -66,10 +66,6 @@ pub async fn serialize(pool: &SqlitePool) -> Result<SyncPayload, SyncError> {
     })
 }
 
-pub async fn deserialize_to_json(payload: &SyncPayload) -> Result<Vec<u8>, SyncError> {
-    serde_json::to_vec(payload).map_err(|e| SyncError::Serialization(e.to_string()))
-}
-
 pub async fn from_json(data: &[u8]) -> Result<SyncPayload, SyncError> {
     serde_json::from_slice(data).map_err(|e| SyncError::Deserialization(e.to_string()))
 }

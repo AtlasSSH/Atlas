@@ -8,9 +8,7 @@ use crate::application::credential_service::CredentialService;
 #[derive(Debug)]
 pub struct MergeResult {
     pub profiles_upserted: usize,
-    pub profiles_skipped: usize,
     pub folders_upserted: usize,
-    pub folders_skipped: usize,
     pub settings_upserted: usize,
 }
 
@@ -19,9 +17,7 @@ pub async fn merge(pool: &SqlitePool, remote: &SyncPayload) -> Result<MergeResul
     let local_folders = crate::application::folder_service::FolderService::get_all_folders(pool).await?;
 
     let mut profiles_upserted = 0;
-    let mut profiles_skipped = 0;
     let mut folders_upserted = 0;
-    let mut folders_skipped = 0;
 
     // Upsert folders before profiles so server_profiles.folder_id FK is satisfied.
     // Within folders, upsert root folders (parent_id = NULL) first, then children,
@@ -40,8 +36,6 @@ pub async fn merge(pool: &SqlitePool, remote: &SyncPayload) -> Result<MergeResul
         if should_upsert {
             upsert_folder(pool, remote_folder).await?;
             folders_upserted += 1;
-        } else {
-            folders_skipped += 1;
         }
     }
 
@@ -56,8 +50,6 @@ pub async fn merge(pool: &SqlitePool, remote: &SyncPayload) -> Result<MergeResul
         if should_upsert {
             upsert_folder(pool, remote_folder).await?;
             folders_upserted += 1;
-        } else {
-            folders_skipped += 1;
         }
     }
 
@@ -84,8 +76,6 @@ pub async fn merge(pool: &SqlitePool, remote: &SyncPayload) -> Result<MergeResul
             }
             upsert_profile(pool, &profile).await?;
             profiles_upserted += 1;
-        } else {
-            profiles_skipped += 1;
         }
     }
 
@@ -118,9 +108,7 @@ pub async fn merge(pool: &SqlitePool, remote: &SyncPayload) -> Result<MergeResul
 
     Ok(MergeResult {
         profiles_upserted,
-        profiles_skipped,
         folders_upserted,
-        folders_skipped,
         settings_upserted,
     })
 }

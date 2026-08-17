@@ -97,15 +97,4 @@ impl S3Client {
             }
         }
     }
-
-    pub async fn delete_object(&self) -> Result<(), SyncError> {
-        self.client
-            .objects()
-            .delete(&self.bucket, &self.object_key)
-            .send()
-            .await
-            .map_err(|e| SyncError::S3(e.to_string()))?;
-
-        Ok(())
-    }
 }
