@@ -154,7 +154,7 @@ export function McpSettingsPanel() {
                     <FieldContent>
                         <FieldTitle>Enable MCP Server</FieldTitle>
                         <FieldDescription>
-                            Allow AI clients to connect to Klyra and interact
+                            Allow AI clients to connect to Atlas and interact
                             with connected SSH sessions. Commands are visible in
                             the terminal. Destructive operations require
                             approval.

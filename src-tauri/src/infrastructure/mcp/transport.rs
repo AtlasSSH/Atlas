@@ -155,7 +155,7 @@ async fn handle_request(
                     tools: ToolsCapability { list_changed: false },
                 },
                 server_info: ServerInfo {
-                    name: "klyra-mcp".to_string(),
+                    name: "atlas-mcp".to_string(),
                     version: "0.1.0".to_string(),
                 },
             };

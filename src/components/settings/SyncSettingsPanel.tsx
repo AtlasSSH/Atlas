@@ -360,13 +360,13 @@ export function SyncSettingsPanel() {
                 <FieldTitle>Object Key</FieldTitle>
                 <FieldDescription>
                     Path within the bucket for the encrypted sync file. Defaults
-                    to klyra/sync-data.enc
+                    to atlas/sync-data.enc
                 </FieldDescription>
                 <FieldContent>
                     <Input
                         value={objectKey}
                         onChange={(e) => setObjectKey(e.target.value)}
-                        placeholder='klyra/sync-data.enc'
+                        placeholder='atlas/sync-data.enc'
                     />
                 </FieldContent>
             </Field>
