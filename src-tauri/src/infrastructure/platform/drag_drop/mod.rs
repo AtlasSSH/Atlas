@@ -201,6 +201,11 @@ async fn download_one(
         .await
         .map_err(|e| format!("Temp file flush error: {e}"))?;
 
+    if let Some(modified) = &file.modified {
+        let _ = std::fs::File::open(dest)
+            .and_then(|f| f.set_modified(std::time::SystemTime::from(*modified)));
+    }
+
     Ok(())
 }
 
