@@ -26,7 +26,6 @@ russh = "0.50"
 russh-sftp = "2.0"
 portable-pty = "0.8"
 sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite", "chrono", "uuid"] }
-keyring = "3"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 thiserror = "2"
@@ -62,6 +61,7 @@ windows = { version = "0.61", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 windows-core = "0.61"
+keyring = { version = "3", features = ["windows-native"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
@@ -83,6 +83,10 @@ objc2-app-kit = { version = "0.3", features = [
 ] }
 objc2-uniform-type-identifiers = "0.3"
 block2 = "0.6"
+keyring = { version = "3", features = ["apple-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["linux-native-async-persistent"] }
 
 [profile.release]
 opt-level = 3

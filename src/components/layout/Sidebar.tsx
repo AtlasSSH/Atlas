@@ -3,6 +3,7 @@ import { ServerIcon, FolderTreeIcon, SettingsIcon } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { SftpPanel } from '@/components/sftp/SftpPanel';
 import { ProfilesPanel } from '@/components/connections/ProfilesPanel';
+import { SyncRailIndicator } from '@/components/layout/SyncRailIndicator';
 import {
     Tooltip,
     TooltipTrigger,
@@ -71,6 +72,7 @@ export function Sidebar() {
                     active={activeTab === 'sftp'}
                     onClick={() => setActiveTab('sftp')}
                 />
+                <SyncRailIndicator />
                 <div className='flex-1' />
                 <Tooltip>
                     <TooltipTrigger asChild>

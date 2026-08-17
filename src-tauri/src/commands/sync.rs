@@ -145,14 +145,14 @@ pub async fn sync_now(app: AppHandle) -> Result<bool, IpcError> {
     let app_data_dir = get_app_data_dir(&app)?;
     let sync_service = SyncService::new(pool, &app_data_dir);
 
+    crate::events::emit_sync_started(&app, "both");
+
     let has_changes = sync_service
         .sync_now()
         .await
         .map_err(sync_error_to_ipc)?;
 
-    if has_changes {
-        crate::events::emit_sync_pull_complete(&app, true);
-    }
+    crate::events::emit_sync_pull_complete(&app, has_changes);
     crate::events::emit_sync_push_complete(&app);
 
     Ok(has_changes)
@@ -163,6 +163,8 @@ pub async fn sync_pull(app: AppHandle) -> Result<bool, IpcError> {
     let pool = get_pool(&app)?;
     let app_data_dir = get_app_data_dir(&app)?;
     let sync_service = SyncService::new(pool, &app_data_dir);
+
+    crate::events::emit_sync_started(&app, "pull");
 
     let has_changes = sync_service
         .pull()
@@ -179,6 +181,8 @@ pub async fn sync_push(app: AppHandle) -> Result<(), IpcError> {
     let pool = get_pool(&app)?;
     let app_data_dir = get_app_data_dir(&app)?;
     let sync_service = SyncService::new(pool, &app_data_dir);
+
+    crate::events::emit_sync_started(&app, "push");
 
     sync_service
         .push()

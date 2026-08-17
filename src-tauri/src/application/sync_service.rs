@@ -48,15 +48,15 @@ impl SyncService {
         self.keyring
             .store_credential(KEYRING_S3_ACCESS_KEY, access_key)
             .await
-            .map_err(|_| SyncError::CredentialsMissing)?;
+            .map_err(|e| SyncError::Config(e.to_string()))?;
         self.keyring
             .store_credential(KEYRING_S3_SECRET_KEY, secret_key)
             .await
-            .map_err(|_| SyncError::CredentialsMissing)?;
+            .map_err(|e| SyncError::Config(e.to_string()))?;
         self.keyring
             .store_credential(KEYRING_S3_PASSPHRASE, passphrase)
             .await
-            .map_err(|_| SyncError::CredentialsMissing)?;
+            .map_err(|e| SyncError::Config(e.to_string()))?;
         Ok(())
     }
 
@@ -181,7 +181,7 @@ impl SyncService {
         client.test_connection().await
     }
 
-    pub async fn start_periodic_pull(&self) {
+    pub async fn start_periodic_pull(&self, app_handle: tauri::AppHandle) {
         let config = match self.get_config() {
             Some(c) => c,
             None => return,
@@ -209,13 +209,16 @@ impl SyncService {
                         break;
                     }
                     if sync_service.has_credentials().await {
+                        crate::events::emit_sync_started(&app_handle, "pull");
                         match sync_service.pull().await {
                             Ok(has_changes) => {
+                                crate::events::emit_sync_pull_complete(&app_handle, has_changes);
                                 if has_changes {
                                     tracing::info!("Periodic sync pull found changes");
                                 }
                             }
                             Err(e) => {
+                                crate::events::emit_sync_error(&app_handle, &e.to_string());
                                 tracing::warn!("Periodic sync pull failed: {}", e);
                             }
                         }
@@ -230,7 +233,7 @@ impl SyncService {
 
 static DEBOUNCE_TIMER: Mutex<Option<tokio::time::Sleep>> = Mutex::const_new(None);
 
-pub fn trigger_debounced_push(pool: SqlitePool, app_data_dir: &Path) {
+pub fn trigger_debounced_push(pool: SqlitePool, app_data_dir: &Path, app_handle: tauri::AppHandle) {
     let app_data_dir = app_data_dir.to_path_buf();
 
     tokio::spawn(async move {
@@ -256,9 +259,13 @@ pub fn trigger_debounced_push(pool: SqlitePool, app_data_dir: &Path) {
         tokio::time::sleep(tokio::time::Duration::from_secs(SYNC_DEBOUNCE_SECS)).await;
 
         if SYNC_PUSH_IN_PROGRESS.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
+            crate::events::emit_sync_started(&app_handle, "push");
             match sync_service.push().await {
-                Ok(()) => {}
-                Err(e) => tracing::warn!("Debounced sync push failed: {}", e),
+                Ok(()) => crate::events::emit_sync_push_complete(&app_handle),
+                Err(e) => {
+                    crate::events::emit_sync_error(&app_handle, &e.to_string());
+                    tracing::warn!("Debounced sync push failed: {}", e);
+                }
             }
             SYNC_PUSH_IN_PROGRESS.store(false, Ordering::SeqCst);
         }
