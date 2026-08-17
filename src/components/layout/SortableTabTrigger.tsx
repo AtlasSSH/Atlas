@@ -51,8 +51,10 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
     const createTab = useTabStore((s) => s.createTab);
     const setPaneLayout = useTabStore((s) => s.setPaneLayout);
     const switchTab = useTabStore((s) => s.switchTab);
+    const activeTabId = useTabStore((s) => s.activeTabId);
 
     const sshSession = findSshSession(tab, sessions);
+    const isActive = tab.id === activeTabId;
     const canDuplicate = sshSession?.profileId != null;
 
     const handleDuplicate = useCallback(async () => {
@@ -69,8 +71,8 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
                 sessionId: sid,
                 contentType: 'terminal',
             });
-        } catch {
-            // Error is surfaced via connection store state
+        } catch (e) {
+            console.error('Duplicate failed:', e);
         }
     }, [
         sshSession,
@@ -109,8 +111,14 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
                     style={style}
                     value={tab.id}
                     className={cn(
-                        'group text-muted-foreground hover:bg-muted/50 hover:text-foreground data-active:bg-background data-active:border-t-border data-active:border-l-border data-active:border-r-border data-active:text-foreground relative -mb-px h-full flex-none gap-2 rounded-t-xl rounded-b-none border border-b-2 border-transparent pr-1 pl-3 transition-all duration-150 data-active:shadow-sm',
-                        { 'opacity-30': isDragging },
+                        'group text-muted-foreground relative -mb-px h-full flex-none gap-2 rounded-t-xl rounded-b-none border border-b-2 border-transparent pr-1 pl-3 transition-all duration-150',
+                        {
+                            'opacity-30': isDragging,
+                            'hover:bg-muted/50 hover:text-foreground':
+                                !isActive,
+                            'bg-background border-t-border border-l-border border-r-border text-foreground border-b-transparent shadow-sm':
+                                isActive,
+                        },
                     )}
                     {...attributes}
                     {...listeners}
@@ -149,19 +157,19 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
             </ContextMenuTrigger>
             <ContextMenuContent>
                 {canDuplicate && (
-                    <ContextMenuItem onClick={handleDuplicate}>
+                    <ContextMenuItem onSelect={handleDuplicate}>
                         <CopyIcon /> Duplicate
                     </ContextMenuItem>
                 )}
                 {sshSession && (
-                    <ContextMenuItem onClick={handleSftp}>
+                    <ContextMenuItem onSelect={handleSftp}>
                         <FolderTreeIcon /> SFTP
                     </ContextMenuItem>
                 )}
                 <ContextMenuSeparator />
                 <ContextMenuItem
                     variant='destructive'
-                    onClick={() => onClose(tab.id)}
+                    onSelect={() => onClose(tab.id)}
                 >
                     <XIcon /> Close
                 </ContextMenuItem>
