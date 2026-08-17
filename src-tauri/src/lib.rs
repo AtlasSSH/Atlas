@@ -133,9 +133,10 @@ pub fn run() {
                             let pool = pool.clone();
                             let app_data_dir = app_data_dir.clone();
                             let app_handle = app.handle().clone();
+                            let sync_store = s.sync_credential_store.clone();
                             tauri::async_runtime::spawn(async move {
                                 let sync_service = crate::application::sync_service::SyncService::new(
-                                    pool, &app_data_dir,
+                                    pool, &app_data_dir, sync_store,
                                 );
 
                                 if let Some(config) = sync_service.get_config() {

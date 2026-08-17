@@ -43,3 +43,39 @@ impl Default for SessionCredentialCache {
         Self::new()
     }
 }
+
+pub struct SyncCredentialCache {
+    entries: RwLock<HashMap<String, Secret<String>>>,
+}
+
+impl SyncCredentialCache {
+    pub fn new() -> Self {
+        Self { entries: RwLock::new(HashMap::new()) }
+    }
+
+    pub fn get(&self, id: &str) -> Option<String> {
+        self.entries.read().unwrap().get(id).map(|s| s.0.clone())
+    }
+
+    pub fn has(&self, id: &str) -> bool {
+        self.entries.read().unwrap().contains_key(id)
+    }
+
+    pub fn set(&self, id: &str, value: String) {
+        self.entries.write().unwrap().insert(id.to_string(), Secret(value));
+    }
+
+    pub fn remove(&self, id: &str) {
+        self.entries.write().unwrap().remove(id);
+    }
+
+    pub fn clear(&self) {
+        self.entries.write().unwrap().clear();
+    }
+}
+
+impl Default for SyncCredentialCache {
+    fn default() -> Self {
+        Self::new()
+    }
+}

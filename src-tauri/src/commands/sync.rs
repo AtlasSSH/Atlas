@@ -3,8 +3,9 @@ use crate::error::sync::SyncError;
 use crate::state::AppState;
 use crate::application::sync_service::SyncService;
 use crate::infrastructure::config::SyncFileConfig;
+use crate::infrastructure::credentials::keyring_store::CachedKeyringStore;
 use serde::Serialize;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager};
 
 fn get_pool(app: &AppHandle) -> Result<sqlx::SqlitePool, IpcError> {
@@ -19,6 +20,12 @@ fn get_app_data_dir(app: &AppHandle) -> Result<std::path::PathBuf, IpcError> {
     s.app_data_dir
         .clone()
         .ok_or_else(|| IpcError::new("DIR_NOT_INITIALIZED", "App data dir is not initialized"))
+}
+
+fn get_sync_credential_store(app: &AppHandle) -> Result<Arc<CachedKeyringStore>, IpcError> {
+    let state = app.state::<Mutex<AppState>>();
+    let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+    Ok(s.sync_credential_store.clone())
 }
 
 fn sync_error_to_ipc(e: SyncError) -> IpcError {
@@ -54,7 +61,7 @@ pub struct SyncConfigResponse {
 pub async fn get_sync_config(app: AppHandle) -> Result<SyncConfigResponse, IpcError> {
     let pool = get_pool(&app)?;
     let app_data_dir = get_app_data_dir(&app)?;
-    let sync_service = SyncService::new(pool, &app_data_dir);
+    let sync_service = SyncService::new(pool, &app_data_dir, get_sync_credential_store(&app)?);
 
     let config = sync_service.get_config();
     let has_credentials = sync_service.has_credentials().await;
@@ -90,7 +97,7 @@ pub async fn set_sync_config(
 ) -> Result<(), IpcError> {
     let pool = get_pool(&app)?;
     let app_data_dir = get_app_data_dir(&app)?;
-    let sync_service = SyncService::new(pool, &app_data_dir);
+    let sync_service = SyncService::new(pool, &app_data_dir, get_sync_credential_store(&app)?);
 
     sync_service
         .save_config(&config)
@@ -107,7 +114,7 @@ pub async fn set_sync_credentials(
 ) -> Result<(), IpcError> {
     let pool = get_pool(&app)?;
     let app_data_dir = get_app_data_dir(&app)?;
-    let sync_service = SyncService::new(pool, &app_data_dir);
+    let sync_service = SyncService::new(pool, &app_data_dir, get_sync_credential_store(&app)?);
 
     sync_service
         .store_credentials(&access_key, &secret_key, &passphrase)
@@ -119,7 +126,7 @@ pub async fn set_sync_credentials(
 pub async fn clear_sync_credentials(app: AppHandle) -> Result<(), IpcError> {
     let pool = get_pool(&app)?;
     let app_data_dir = get_app_data_dir(&app)?;
-    let sync_service = SyncService::new(pool, &app_data_dir);
+    let sync_service = SyncService::new(pool, &app_data_dir, get_sync_credential_store(&app)?);
 
     sync_service
         .clear_credentials()
@@ -131,7 +138,7 @@ pub async fn clear_sync_credentials(app: AppHandle) -> Result<(), IpcError> {
 pub async fn test_sync_connection(app: AppHandle) -> Result<(), IpcError> {
     let pool = get_pool(&app)?;
     let app_data_dir = get_app_data_dir(&app)?;
-    let sync_service = SyncService::new(pool, &app_data_dir);
+    let sync_service = SyncService::new(pool, &app_data_dir, get_sync_credential_store(&app)?);
 
     sync_service
         .test_connection()
@@ -143,7 +150,7 @@ pub async fn test_sync_connection(app: AppHandle) -> Result<(), IpcError> {
 pub async fn sync_now(app: AppHandle) -> Result<bool, IpcError> {
     let pool = get_pool(&app)?;
     let app_data_dir = get_app_data_dir(&app)?;
-    let sync_service = SyncService::new(pool, &app_data_dir);
+    let sync_service = SyncService::new(pool, &app_data_dir, get_sync_credential_store(&app)?);
 
     crate::events::emit_sync_started(&app, "both");
 
@@ -162,7 +169,7 @@ pub async fn sync_now(app: AppHandle) -> Result<bool, IpcError> {
 pub async fn sync_pull(app: AppHandle) -> Result<bool, IpcError> {
     let pool = get_pool(&app)?;
     let app_data_dir = get_app_data_dir(&app)?;
-    let sync_service = SyncService::new(pool, &app_data_dir);
+    let sync_service = SyncService::new(pool, &app_data_dir, get_sync_credential_store(&app)?);
 
     crate::events::emit_sync_started(&app, "pull");
 
@@ -180,7 +187,7 @@ pub async fn sync_pull(app: AppHandle) -> Result<bool, IpcError> {
 pub async fn sync_push(app: AppHandle) -> Result<(), IpcError> {
     let pool = get_pool(&app)?;
     let app_data_dir = get_app_data_dir(&app)?;
-    let sync_service = SyncService::new(pool, &app_data_dir);
+    let sync_service = SyncService::new(pool, &app_data_dir, get_sync_credential_store(&app)?);
 
     crate::events::emit_sync_started(&app, "push");
 
