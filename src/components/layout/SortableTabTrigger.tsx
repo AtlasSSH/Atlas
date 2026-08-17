@@ -65,6 +65,8 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
             const sid = await connect(
                 sshSession.profileId,
                 sshSession.profileName,
+                undefined,
+                sshSession.username ?? undefined,
             );
             setPaneLayout(tabId, {
                 type: 'leaf',

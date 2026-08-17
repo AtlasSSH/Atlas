@@ -11,6 +11,7 @@ interface ConnectionStore {
         profileId: string,
         profileName: string | null,
         password?: string,
+        username?: string,
     ) => Promise<string>;
     disconnect: (sessionId: string) => Promise<void>;
     reconnect: (
@@ -57,7 +58,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
             },
         })),
 
-    connect: async (profileId, profileName, password) => {
+    connect: async (profileId, profileName, password, username) => {
         const { connectSsh, getServerProfile } = await import('@/lib/ipc');
         const tempId = crypto.randomUUID();
         set((state) => ({
@@ -75,13 +76,13 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
             },
         }));
         try {
-            const sessionId = await connectSsh(profileId, password);
+            const sessionId = await connectSsh(profileId, password, username);
             let terminalPrefs = null;
-            let username: string | null = null;
+            let resolvedUsername: string | null = username ?? null;
             try {
                 const profile = await getServerProfile(profileId);
                 terminalPrefs = profile.terminalPrefs ?? null;
-                username = profile.username ?? null;
+                resolvedUsername = resolvedUsername ?? profile.username ?? null;
             } catch {
                 // Profile fetch failed — use global settings
             }
@@ -92,7 +93,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     sessionId,
                     profileId,
                     profileName,
-                    username,
+                    username: resolvedUsername,
                     state: 'connected',
                     terminalType: 'ssh',
                     error: null,

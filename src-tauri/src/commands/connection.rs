@@ -38,11 +38,16 @@ pub async fn connect_ssh(
     app: AppHandle,
     profile_id: String,
     password: Option<String>,
+    username: Option<String>,
 ) -> Result<String, IpcError> {
     let pool = get_pool(&app)?;
-    let profile = ProfileService::get_profile(&pool, &profile_id)
+    let mut profile = ProfileService::get_profile(&pool, &profile_id)
         .await
         .map_err(|e| IpcError::new("DB_ERROR", e.to_string()))?;
+
+    if let Some(u) = username {
+        profile.username = u;
+    }
 
     let session_manager = get_session_manager(&app)?;
 
@@ -80,6 +85,7 @@ pub async fn connect_ssh_inline(
     auth_type: String,
     private_key_path: Option<String>,
     password: Option<String>,
+    profile_id: Option<String>,
 ) -> Result<String, IpcError> {
     let pool = get_pool(&app)?;
 
@@ -90,9 +96,13 @@ pub async fn connect_ssh_inline(
         _ => return Err(IpcError::new("INVALID_INPUT", format!("Unknown auth type: {}", auth_type))),
     };
 
+    let id = profile_id
+        .as_deref()
+        .and_then(|pid| Uuid::parse_str(pid).ok())
+        .unwrap_or_else(Uuid::new_v4);
     let now = chrono::Utc::now();
     let profile = ServerProfile {
-        id: Uuid::new_v4(),
+        id,
         name: format!("{}@{}", username, hostname),
         hostname,
         port,
