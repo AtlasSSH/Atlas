@@ -59,6 +59,9 @@ import {
     DropdownMenuTrigger,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuGroup,
 } from '@/components/ui/dropdown-menu';
 import {
     Breadcrumb,
@@ -81,7 +84,9 @@ import {
     SquarePenIcon,
     TrashIcon,
     EyeIcon,
-    HistoryIcon,
+    PinIcon,
+    PlusIcon,
+    XIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -107,6 +112,7 @@ import type {
     ColumnWidths,
     ServerProfile,
     LocalFileEntry,
+    PinnedPath,
 } from '@/types/domain';
 import { getServerProfile, updateServerProfile } from '@/lib/ipc';
 import { TransferPanel } from '@/components/sftp/TransferPanel';
@@ -322,6 +328,7 @@ export function SftpBrowser({
 }: SftpBrowserProps) {
     const profileRef = useRef<ServerProfile | null>(null);
     const [columnWidths, setColumnWidths] = useState<ColumnWidths | null>(null);
+    const [pinnedPaths, setPinnedPaths] = useState<PinnedPath[]>([]);
     const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEditSessionEvents(sessionId);
@@ -330,6 +337,7 @@ export function SftpBrowser({
         if (!profileId) {
             profileRef.current = null;
             setColumnWidths(null);
+            setPinnedPaths([]);
             return;
         }
         let cancelled = false;
@@ -338,11 +346,13 @@ export function SftpBrowser({
                 if (cancelled) return;
                 profileRef.current = profile;
                 setColumnWidths(profile.sftpPrefs.columnWidths ?? null);
+                setPinnedPaths(profile.sftpPrefs.pinnedPaths ?? []);
             })
             .catch(() => {
                 if (cancelled) return;
                 profileRef.current = null;
                 setColumnWidths(null);
+                setPinnedPaths([]);
             });
         return () => {
             cancelled = true;
@@ -557,6 +567,64 @@ export function SftpBrowser({
             fetchDir(path);
         },
         [fetchDir],
+    );
+
+    const [pinDialogOpen, setPinDialogOpen] = useState(false);
+    const [pinLabel, setPinLabel] = useState('');
+
+    const handlePinPath = useCallback(
+        async (label: string) => {
+            if (!profileId || !profileRef.current || !label.trim()) return;
+            const profile = profileRef.current;
+            const newPin: PinnedPath = {
+                path: currentPath,
+                label: label.trim(),
+            };
+            const existing = profile.sftpPrefs?.pinnedPaths ?? [];
+            const updated = existing.some((p) => p.path === currentPath)
+                ? existing.map((p) => (p.path === currentPath ? newPin : p))
+                : [...existing, newPin];
+            const updatedProfile = {
+                ...profile,
+                sftpPrefs: { ...profile.sftpPrefs, pinnedPaths: updated },
+            };
+            try {
+                const result = await updateServerProfile(
+                    profileId,
+                    updatedProfile,
+                );
+                profileRef.current = result;
+                setPinnedPaths(result.sftpPrefs?.pinnedPaths ?? []);
+                setPinDialogOpen(false);
+            } catch (e) {
+                setError(extractErrorMessage(e));
+            }
+        },
+        [profileId, currentPath],
+    );
+
+    const handleUnpinPath = useCallback(
+        async (path: string) => {
+            if (!profileId || !profileRef.current) return;
+            const profile = profileRef.current;
+            const existing = profile.sftpPrefs?.pinnedPaths ?? [];
+            const updated = existing.filter((p) => p.path !== path);
+            const updatedProfile = {
+                ...profile,
+                sftpPrefs: { ...profile.sftpPrefs, pinnedPaths: updated },
+            };
+            try {
+                const result = await updateServerProfile(
+                    profileId,
+                    updatedProfile,
+                );
+                profileRef.current = result;
+                setPinnedPaths(result.sftpPrefs?.pinnedPaths ?? []);
+            } catch (e) {
+                setError(extractErrorMessage(e));
+            }
+        },
+        [profileId],
     );
 
     const handleDownload = useCallback(
@@ -1082,44 +1150,104 @@ export function SftpBrowser({
                     </TooltipTrigger>
                     <TooltipContent side='bottom'>Go Up</TooltipContent>
                 </Tooltip>
-                <Input
-                    ref={inputRef}
-                    value={inputPath}
-                    onChange={(e) => setInputPath(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handlePathSubmit()}
-                    className='h-9 text-sm'
-                />
-                <DropdownMenu>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <DropdownMenuTrigger asChild>
-                                <Button
-                                    variant='ghost'
-                                    size='icon-sm'
-                                    disabled={dropdownPaths.length === 0}
-                                >
-                                    <HistoryIcon data-icon />
-                                </Button>
-                            </DropdownMenuTrigger>
-                        </TooltipTrigger>
-                        <TooltipContent side='bottom'>
-                            Recent Paths
-                        </TooltipContent>
-                    </Tooltip>
-                    <DropdownMenuContent align='end'>
-                        {dropdownPaths.map((path) => (
+                <div className='relative flex-1'>
+                    <Input
+                        ref={inputRef}
+                        value={inputPath}
+                        onChange={(e) => setInputPath(e.target.value)}
+                        onKeyDown={(e) =>
+                            e.key === 'Enter' && handlePathSubmit()
+                        }
+                        className='h-9 pr-9 text-sm'
+                    />
+                    <DropdownMenu>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <DropdownMenuTrigger asChild>
+                                    <Button
+                                        variant='ghost'
+                                        size='icon-sm'
+                                        className='absolute top-1/2 right-1 -translate-y-1/2'
+                                    >
+                                        <PinIcon data-icon />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                            </TooltipTrigger>
+                            <TooltipContent side='bottom'>
+                                Pinned Locations
+                            </TooltipContent>
+                        </Tooltip>
+                        <DropdownMenuContent align='end' className='min-w-56'>
+                            {pinnedPaths.length > 0 && (
+                                <DropdownMenuLabel>Pinned</DropdownMenuLabel>
+                            )}
+                            <DropdownMenuGroup>
+                                {pinnedPaths.map((pin) => (
+                                    <DropdownMenuItem
+                                        key={pin.path}
+                                        onClick={() =>
+                                            handleRecentPathSelect(pin.path)
+                                        }
+                                    >
+                                        <PinIcon data-icon='inline-start' />
+                                        <div className='flex flex-1 items-center justify-between gap-2'>
+                                            <span className='truncate text-xs font-medium'>
+                                                {pin.label}
+                                            </span>
+                                            <span className='text-muted-foreground truncate text-xs'>
+                                                {pin.path}
+                                            </span>
+                                        </div>
+                                        <button
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleUnpinPath(pin.path);
+                                            }}
+                                            className='text-muted-foreground hover:text-foreground shrink-0'
+                                        >
+                                            <XIcon className='size-3' />
+                                        </button>
+                                    </DropdownMenuItem>
+                                ))}
+                            </DropdownMenuGroup>
                             <DropdownMenuItem
-                                key={path}
-                                title={path}
-                                onClick={() => handleRecentPathSelect(path)}
+                                onClick={() => {
+                                    setPinLabel(
+                                        currentPath.split('/').pop() ||
+                                            currentPath,
+                                    );
+                                    setPinDialogOpen(true);
+                                }}
                             >
-                                <span className='truncate text-xs'>
-                                    {shortenPath(path)}
-                                </span>
+                                <PlusIcon data-icon='inline-start' />
+                                Pin current location
                             </DropdownMenuItem>
-                        ))}
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                            {dropdownPaths.length > 0 && (
+                                <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuLabel>
+                                        Recent
+                                    </DropdownMenuLabel>
+                                    <DropdownMenuGroup>
+                                        {dropdownPaths.map((path) => (
+                                            <DropdownMenuItem
+                                                key={path}
+                                                title={path}
+                                                onClick={() =>
+                                                    handleRecentPathSelect(path)
+                                                }
+                                            >
+                                                <span className='truncate text-xs'>
+                                                    {shortenPath(path)}
+                                                </span>
+                                            </DropdownMenuItem>
+                                        ))}
+                                    </DropdownMenuGroup>
+                                </>
+                            )}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
             </div>
 
             {/* Breadcrumbs */}
@@ -1469,6 +1597,36 @@ export function SftpBrowser({
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={handleRenameSubmit}>
                             Rename
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            {/* Pin Location Dialog */}
+            <AlertDialog open={pinDialogOpen} onOpenChange={setPinDialogOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Pin Location</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Add a label for{' '}
+                            <span className='font-medium'>{currentPath}</span>
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <Input
+                        value={pinLabel}
+                        onChange={(e) => setPinLabel(e.target.value)}
+                        placeholder='Label (e.g. Web Root)'
+                        onKeyDown={(e) =>
+                            e.key === 'Enter' && handlePinPath(pinLabel)
+                        }
+                        autoFocus
+                    />
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={() => handlePinPath(pinLabel)}
+                        >
+                            Pin
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
