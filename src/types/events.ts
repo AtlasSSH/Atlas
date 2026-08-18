@@ -36,6 +36,7 @@ export interface PassphraseRequiredEvent {
     requestId: string;
     keyPath: string;
     fingerprint: string | null;
+    error: string | null;
 }
 
 export interface TransferProgressEvent {
