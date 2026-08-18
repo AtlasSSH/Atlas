@@ -1,6 +1,5 @@
 use crate::error::ipc::IpcError;
 use crate::state::AppState;
-use crate::infrastructure::credentials::keyring_store::KeyringStore;
 use crate::domain::credentials::store::CredentialStore;
 use crate::infrastructure::ssh::auth::PassphraseResponse;
 use std::sync::{Arc, Mutex};
@@ -12,21 +11,27 @@ fn get_session_manager(app: &AppHandle) -> Result<Arc<crate::state::SessionManag
     Ok(s.session_manager.clone())
 }
 
+fn get_credential_store(app: &AppHandle) -> Result<Arc<crate::infrastructure::credentials::keyring_store::CachedKeyringStore>, IpcError> {
+    let state = app.state::<Mutex<AppState>>();
+    let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+    Ok(s.sync_credential_store.clone())
+}
+
 #[tauri::command]
-pub async fn store_credential(_app: AppHandle, credential_id: String, secret: String) -> Result<(), IpcError> {
-    let store = KeyringStore::new();
+pub async fn store_credential(app: AppHandle, credential_id: String, secret: String) -> Result<(), IpcError> {
+    let store = get_credential_store(&app)?;
     store.store_credential(&credential_id, &secret).await.map_err(|e| IpcError::new("CREDENTIAL_STORE_FAILED", e.to_string()))
 }
 
 #[tauri::command]
-pub async fn delete_credential(_app: AppHandle, credential_id: String) -> Result<(), IpcError> {
-    let store = KeyringStore::new();
+pub async fn delete_credential(app: AppHandle, credential_id: String) -> Result<(), IpcError> {
+    let store = get_credential_store(&app)?;
     store.delete_credential(&credential_id).await.map_err(|e| IpcError::new("CREDENTIAL_DELETE_FAILED", e.to_string()))
 }
 
 #[tauri::command]
-pub async fn has_credential(_app: AppHandle, credential_id: String) -> Result<bool, IpcError> {
-    let store = KeyringStore::new();
+pub async fn has_credential(app: AppHandle, credential_id: String) -> Result<bool, IpcError> {
+    let store = get_credential_store(&app)?;
     store.has_credential(&credential_id).await.map_err(|e| IpcError::new("CREDENTIAL_CHECK_FAILED", e.to_string()))
 }
 

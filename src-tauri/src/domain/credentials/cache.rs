@@ -69,6 +69,14 @@ impl SyncCredentialCache {
         self.entries.write().unwrap().remove(id);
     }
 
+    pub fn snapshot(&self) -> HashMap<String, String> {
+        self.entries
+            .read()
+            .unwrap()
+            .iter()
+            .map(|(k, v)| (k.clone(), v.0.clone()))
+            .collect()
+    }
 }
 
 impl Default for SyncCredentialCache {
