@@ -23,6 +23,8 @@ import {
     FolderTreeIcon,
     BotIcon,
     PencilIcon,
+    PinIcon,
+    PinOffIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Tab, PaneNode } from '@/stores/tabStore';
@@ -73,6 +75,7 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
     const activeTabId = useTabStore((s) => s.activeTabId);
     const closeTab = useTabStore((s) => s.closeTab);
     const renameTab = useTabStore((s) => s.renameTab);
+    const togglePin = useTabStore((s) => s.togglePin);
 
     const [renameOpen, setRenameOpen] = useState(false);
     const [renameValue, setRenameValue] = useState('');
@@ -169,37 +172,54 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
                                 color: tab.iconColor ?? undefined,
                             }}
                         />
+                        {tab.pinned && (
+                            <PinIcon className='text-muted-foreground size-3' />
+                        )}
                         <span>{tab.name}</span>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    asChild
-                                    variant='ghost'
-                                    size='icon-xs'
-                                    className='ml-1'
-                                >
-                                    <span
-                                        role='button'
-                                        tabIndex={0}
-                                        onPointerDown={(e) =>
-                                            e.stopPropagation()
-                                        }
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            onClose(tab.id);
-                                        }}
+                        {!tab.pinned && (
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        asChild
+                                        variant='ghost'
+                                        size='icon-xs'
+                                        className='ml-1'
                                     >
-                                        <XIcon className='size-3' />
-                                    </span>
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent side='bottom'>
-                                Close Tab
-                            </TooltipContent>
-                        </Tooltip>
+                                        <span
+                                            role='button'
+                                            tabIndex={0}
+                                            onPointerDown={(e) =>
+                                                e.stopPropagation()
+                                            }
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                onClose(tab.id);
+                                            }}
+                                        >
+                                            <XIcon className='size-3' />
+                                        </span>
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side='bottom'>
+                                    Close Tab
+                                </TooltipContent>
+                            </Tooltip>
+                        )}
                     </TabsTrigger>
                 </ContextMenuTrigger>
                 <ContextMenuContent>
+                    <ContextMenuItem onSelect={() => togglePin(tab.id)}>
+                        {tab.pinned ? (
+                            <>
+                                <PinOffIcon /> Unpin Tab
+                            </>
+                        ) : (
+                            <>
+                                <PinIcon /> Pin Tab
+                            </>
+                        )}
+                    </ContextMenuItem>
+                    <ContextMenuSeparator />
                     {canDuplicate && (
                         <ContextMenuItem onSelect={handleDuplicate}>
                             <CopyIcon /> Duplicate
@@ -235,12 +255,14 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
                         <PencilIcon /> Rename
                     </ContextMenuItem>
                     <ContextMenuSeparator />
-                    <ContextMenuItem
-                        variant='destructive'
-                        onSelect={() => onClose(tab.id)}
-                    >
-                        <XIcon /> Close
-                    </ContextMenuItem>
+                    {!tab.pinned && (
+                        <ContextMenuItem
+                            variant='destructive'
+                            onSelect={() => onClose(tab.id)}
+                        >
+                            <XIcon /> Close
+                        </ContextMenuItem>
+                    )}
                 </ContextMenuContent>
             </ContextMenu>
             <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
@@ -309,30 +331,33 @@ export function TabTriggerContent({ tab, onClose }: TabTriggerContentProps) {
                     color: tab.iconColor ?? undefined,
                 }}
             />
+            {tab.pinned && <PinIcon className='text-muted-foreground size-3' />}
             <span>{tab.name}</span>
-            <Tooltip>
-                <TooltipTrigger asChild>
-                    <Button
-                        asChild
-                        variant='ghost'
-                        size='icon-xs'
-                        className='ml-1'
-                    >
-                        <span
-                            role='button'
-                            tabIndex={0}
-                            onPointerDown={(e) => e.stopPropagation()}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onClose(tab.id);
-                            }}
+            {!tab.pinned && (
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            asChild
+                            variant='ghost'
+                            size='icon-xs'
+                            className='ml-1'
                         >
-                            <XIcon className='size-3' />
-                        </span>
-                    </Button>
-                </TooltipTrigger>
-                <TooltipContent side='bottom'>Close Tab</TooltipContent>
-            </Tooltip>
+                            <span
+                                role='button'
+                                tabIndex={0}
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onClose(tab.id);
+                                }}
+                            >
+                                <XIcon className='size-3' />
+                            </span>
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side='bottom'>Close Tab</TooltipContent>
+                </Tooltip>
+            )}
         </TabsTrigger>
     );
 }

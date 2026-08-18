@@ -472,3 +472,25 @@ export const syncNow = (): Promise<boolean> => invoke<boolean>('sync_now');
 export const syncPull = (): Promise<boolean> => invoke<boolean>('sync_pull');
 
 export const syncPush = (): Promise<void> => invoke<void>('sync_push');
+
+// --- Pinned Tabs commands ---
+
+export interface PinnedTab {
+    id: string;
+    name: string;
+    iconColor: string | null;
+    profileId: string | null;
+    mcpExcluded: boolean;
+    sortOrder: number;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export const getPinnedTabs = (): Promise<PinnedTab[]> =>
+    invoke<PinnedTab[]>('get_pinned_tabs');
+
+export const upsertPinnedTab = (tab: PinnedTab): Promise<void> =>
+    invoke<void>('upsert_pinned_tab', { tab });
+
+export const deletePinnedTab = (id: string): Promise<void> =>
+    invoke<void>('delete_pinned_tab', { id });

@@ -4,12 +4,14 @@ use crate::error::sync::SyncError;
 use crate::infrastructure::sync::serializer::{SyncPayload, set_sync_metadata};
 use crate::infrastructure::database::settings_repo;
 use crate::application::credential_service::CredentialService;
+use crate::application::pinned_tab_service::PinnedTabService;
 
 #[derive(Debug)]
 pub struct MergeResult {
     pub profiles_upserted: usize,
     pub folders_upserted: usize,
     pub settings_upserted: usize,
+    pub pinned_tabs_upserted: usize,
 }
 
 pub async fn merge(pool: &SqlitePool, remote: &SyncPayload) -> Result<MergeResult, SyncError> {
@@ -106,10 +108,25 @@ pub async fn merge(pool: &SqlitePool, remote: &SyncPayload) -> Result<MergeResul
         set_sync_metadata(pool, "settings_updated_at", updated_at).await?;
     }
 
+    let mut pinned_tabs_upserted = 0;
+    let local_pinned_tabs = PinnedTabService::get_all(pool).await?;
+    for remote_tab in &remote.pinned_tabs {
+        let local_tab = local_pinned_tabs.iter().find(|t| t.id == remote_tab.id);
+        let should_upsert = match local_tab {
+            None => true,
+            Some(local) => remote_tab.updated_at > local.updated_at,
+        };
+        if should_upsert {
+            PinnedTabService::upsert(pool, remote_tab).await?;
+            pinned_tabs_upserted += 1;
+        }
+    }
+
     Ok(MergeResult {
         profiles_upserted,
         folders_upserted,
         settings_upserted,
+        pinned_tabs_upserted,
     })
 }
 
