@@ -1,6 +1,6 @@
 [package]
 name = "atlas"
-version = "0.4.1"
+version = "0.4.2"
 description = "Cross-platform desktop SSH/terminal client"
 authors = ["you"]
 edition = "2021"
@@ -81,6 +81,7 @@ objc2-app-kit = { version = "0.3", features = [
     "NSGraphics",
     "NSApplication",
     "NSColor",
+    "objc2-core-foundation",
 ] }
 objc2-uniform-type-identifiers = "0.3"
 block2 = "0.6"
