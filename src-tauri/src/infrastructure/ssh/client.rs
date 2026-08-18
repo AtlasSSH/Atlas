@@ -97,29 +97,43 @@ impl SshClient {
                         key_path: key_path.to_string(),
                         fingerprint: None,
                     };
+                    let mut error: Option<String> = None;
 
-                    let passphrase = match credential_cache.get(&identity) {
-                        Some(p) => {
-                            tracing::info!("Using cached passphrase for {}", key_path);
-                            p
+                    loop {
+                        if let Some(cached) = credential_cache.get(&identity) {
+                            match keys::decode_secret_key(&key_content, Some(&cached)) {
+                                Ok(key) => break key,
+                                Err(_) => {
+                                    tracing::warn!("Cached passphrase invalid for {}, removing", key_path);
+                                    credential_cache.remove(&identity);
+                                    error = Some("Incorrect passphrase, please try again".to_string());
+                                    continue;
+                                }
+                            }
                         }
-                        None => {
-                            tracing::info!("Requesting passphrase from user for {}", key_path);
-                            passphrase_resolver
-                                .request_passphrase(&app_handle, key_path, None, credential_cache)
-                                .await
-                                .map_err(|e| {
-                                    tracing::error!("Passphrase request failed: {}", e);
-                                    DomainError::InvalidPrivateKey(e)
-                                })?
-                        }
-                    };
 
-                    keys::decode_secret_key(&key_content, Some(&passphrase))
-                        .map_err(|e| {
-                            tracing::error!("Failed to decrypt key: {:?}", e);
-                            DomainError::InvalidPrivateKey(format!("{:?}", e))
-                        })?
+                        tracing::info!("Requesting passphrase from user for {}", key_path);
+                        let (pass, remember) = passphrase_resolver
+                            .request_passphrase(&app_handle, key_path, None, error.as_deref())
+                            .await
+                            .map_err(|e| {
+                                tracing::error!("Passphrase request failed: {}", e);
+                                DomainError::InvalidPrivateKey(e)
+                            })?;
+
+                        match keys::decode_secret_key(&key_content, Some(&pass)) {
+                            Ok(key) => {
+                                if remember {
+                                    credential_cache.set(&identity, pass);
+                                }
+                                break key;
+                            }
+                            Err(e) => {
+                                tracing::warn!("Failed to decrypt key {}: {:?}", key_path, e);
+                                error = Some("Incorrect passphrase, please try again".to_string());
+                            }
+                        }
+                    }
                 } else {
                     keys::decode_secret_key(&key_content, None)
                         .map_err(|e| {

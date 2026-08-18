@@ -72,6 +72,7 @@ pub struct PassphraseRequiredPayload {
     pub request_id: String,
     pub key_path: String,
     pub fingerprint: Option<String>,
+    pub error: Option<String>,
 }
 
 pub fn emit_terminal_exit(app: &AppHandle, session_id: Uuid, exit_code: i32, exit_reason: &str) {
@@ -143,11 +144,13 @@ pub fn emit_passphrase_required(
     request_id: &str,
     key_path: &str,
     fingerprint: Option<String>,
+    error: Option<&str>,
 ) {
     let payload = PassphraseRequiredPayload {
         request_id: request_id.to_string(),
         key_path: key_path.to_string(),
         fingerprint,
+        error: error.map(|e| e.to_string()),
     };
     let _ = app.emit(PASSPHRASE_REQUIRED, payload);
 }

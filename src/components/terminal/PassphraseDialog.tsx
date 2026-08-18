@@ -83,6 +83,11 @@ export function PassphraseDialog() {
                     </DialogDescription>
                 </DialogHeader>
                 <div className='space-y-4 py-2'>
+                    {passphraseRequest?.error && (
+                        <p className='text-destructive text-sm'>
+                            {passphraseRequest.error}
+                        </p>
+                    )}
                     <div className='space-y-2'>
                         <Label htmlFor='passphrase'>Passphrase</Label>
                         <Input

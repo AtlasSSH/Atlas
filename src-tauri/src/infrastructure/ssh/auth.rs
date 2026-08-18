@@ -4,8 +4,6 @@ use tauri::AppHandle;
 use tokio::sync::oneshot;
 use uuid::Uuid;
 
-use crate::domain::credentials::cache::SessionCredentialCache;
-use crate::domain::credentials::models::KeyIdentity;
 use crate::events;
 
 #[derive(Debug, Clone)]
@@ -53,17 +51,8 @@ impl PassphraseResolverHandle {
         app: &AppHandle,
         key_path: &str,
         fingerprint: Option<String>,
-        cache: &SessionCredentialCache,
-    ) -> Result<String, String> {
-        let identity = KeyIdentity {
-            key_path: key_path.to_string(),
-            fingerprint: fingerprint.clone(),
-        };
-
-        if let Some(cached) = cache.get(&identity) {
-            return Ok(cached);
-        }
-
+        error: Option<&str>,
+    ) -> Result<(String, bool), String> {
         let request_id = Uuid::new_v4().to_string();
         let (tx, rx) = oneshot::channel();
 
@@ -72,14 +61,11 @@ impl PassphraseResolverHandle {
             .unwrap()
             .insert(request_id.clone(), tx);
 
-        events::emit_passphrase_required(app, &request_id, key_path, fingerprint);
+        events::emit_passphrase_required(app, &request_id, key_path, fingerprint, error);
 
         match rx.await {
             Ok(PassphraseResponse::Passphrase { passphrase, remember }) => {
-                if remember {
-                    cache.set(&identity, passphrase.clone());
-                }
-                Ok(passphrase)
+                Ok((passphrase, remember))
             }
             Ok(PassphraseResponse::Cancelled) => {
                 Err("Passphrase entry cancelled".to_string())
