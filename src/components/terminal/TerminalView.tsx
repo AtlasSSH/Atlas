@@ -11,6 +11,7 @@ import {
     registerTerminalChannel,
     unregisterTerminalChannel,
 } from '@/lib/ipc';
+import { readText, writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { useTerminalStore } from '@/stores/terminalStore';
 import { useConnectionStore } from '@/stores/connectionStore';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -161,7 +162,7 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         const onSelectionChangeDisposable = effectiveSettings.copyOnSelect
             ? term.onSelectionChange(() => {
                   const sel = term.getSelection();
-                  if (sel) void navigator.clipboard.writeText(sel);
+                  if (sel) void writeText(sel);
               })
             : { dispose: () => {} };
 
@@ -204,6 +205,22 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         const handleClick = () => term.focus();
         containerRef.current.addEventListener('click', handleClick);
 
+        const handleContextMenu = (e: MouseEvent) => {
+            e.preventDefault();
+            const sel = term.getSelection();
+            if (sel) {
+                void writeText(sel);
+            } else {
+                void readText()
+                    .then((text) => {
+                        if (text)
+                            void writeTerminal(sessionId, text).catch(() => {});
+                    })
+                    .catch(() => {});
+            }
+        };
+        containerRef.current.addEventListener('contextmenu', handleContextMenu);
+
         return () => {
             flushed = true;
             void unregisterTerminalChannel(sessionId).catch(() => {});
@@ -214,6 +231,10 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
             resizeObserver.disconnect();
             if (containerRef.current) {
                 containerRef.current.removeEventListener('click', handleClick);
+                containerRef.current.removeEventListener(
+                    'contextmenu',
+                    handleContextMenu,
+                );
             }
             term.dispose();
             termRef.current = null;
