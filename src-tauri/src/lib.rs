@@ -223,6 +223,10 @@ pub fn run() {
             commands::folders::move_folder,
             commands::folders::reorder_folder,
             commands::folders::reorder_profile,
+            // Pinned Tabs
+            commands::pinned_tabs::get_pinned_tabs,
+            commands::pinned_tabs::upsert_pinned_tab,
+            commands::pinned_tabs::delete_pinned_tab,
             // Credentials
             commands::credentials::store_credential,
             commands::credentials::delete_credential,

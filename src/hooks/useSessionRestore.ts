@@ -1,5 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { listActiveSessions, disconnectSession } from '@/lib/ipc';
+import {
+    listActiveSessions,
+    disconnectSession,
+    getPinnedTabs,
+    setSessionMcpAccess,
+} from '@/lib/ipc';
 import { useConnectionStore } from '@/stores/connectionStore';
 import { useTabStore } from '@/stores/tabStore';
 import { useTerminalStore } from '@/stores/terminalStore';
@@ -37,50 +42,100 @@ export function useSessionRestore() {
 
                 if (sessions.length === 0) {
                     clearStored();
-                    return;
-                }
+                } else {
+                    const validSessionIds = new Set<string>();
 
-                const validSessionIds = new Set<string>();
-
-                for (const session of sessions) {
-                    validSessionIds.add(session.sessionId);
-                    addSession(
-                        session.sessionId,
-                        session.terminalType,
-                        session.profileId,
-                        session.profileName,
-                        session.username ?? null,
-                    );
-                    if (session.exited) {
-                        updateSessionState(session.sessionId, 'disconnected');
-                        useTerminalStore
-                            .getState()
-                            .setExited(session.sessionId, -1, 'disconnected');
-                    } else {
-                        updateSessionState(session.sessionId, 'connected');
-                    }
-                }
-
-                restoreFromStorage(validSessionIds);
-
-                const tabState = useTabStore.getState();
-                const referencedSessionIds = new Set<string>();
-                for (const tab of tabState.tabs) {
-                    for (const id of collectSessionIdsFromPanes(
-                        tab.paneLayout,
-                    )) {
-                        referencedSessionIds.add(id);
-                    }
-                }
-
-                for (const session of sessions) {
-                    if (!referencedSessionIds.has(session.sessionId)) {
-                        void disconnectSession(session.sessionId).catch(
-                            () => {},
+                    for (const session of sessions) {
+                        validSessionIds.add(session.sessionId);
+                        addSession(
+                            session.sessionId,
+                            session.terminalType,
+                            session.profileId,
+                            session.profileName,
+                            session.username ?? null,
                         );
-                        useConnectionStore
-                            .getState()
-                            .removeSession(session.sessionId);
+                        if (session.exited) {
+                            updateSessionState(
+                                session.sessionId,
+                                'disconnected',
+                            );
+                            useTerminalStore
+                                .getState()
+                                .setExited(
+                                    session.sessionId,
+                                    -1,
+                                    'disconnected',
+                                );
+                        } else {
+                            updateSessionState(session.sessionId, 'connected');
+                        }
+                    }
+
+                    restoreFromStorage(validSessionIds);
+
+                    const tabState = useTabStore.getState();
+                    const referencedSessionIds = new Set<string>();
+                    for (const tab of tabState.tabs) {
+                        for (const id of collectSessionIdsFromPanes(
+                            tab.paneLayout,
+                        )) {
+                            referencedSessionIds.add(id);
+                        }
+                    }
+
+                    for (const session of sessions) {
+                        if (!referencedSessionIds.has(session.sessionId)) {
+                            void disconnectSession(session.sessionId).catch(
+                                () => {},
+                            );
+                            useConnectionStore
+                                .getState()
+                                .removeSession(session.sessionId);
+                        }
+                    }
+                }
+
+                const pinnedTabs = await getPinnedTabs();
+                const { syncPinnedTab, setPaneLayout, switchTab } =
+                    useTabStore.getState();
+                const { connect, setMcpExcluded } =
+                    useConnectionStore.getState();
+
+                for (const pinnedTab of pinnedTabs) {
+                    syncPinnedTab(pinnedTab);
+
+                    if (pinnedTab.profileId) {
+                        try {
+                            const sessionId = await connect(
+                                pinnedTab.profileId,
+                                pinnedTab.name,
+                            );
+                            const paneId = `pane-${sessionId}`;
+                            setPaneLayout(pinnedTab.id, {
+                                type: 'leaf',
+                                id: paneId,
+                                sessionId,
+                                contentType: 'terminal',
+                            });
+                            if (pinnedTab.mcpExcluded) {
+                                setMcpExcluded(sessionId, true);
+                                void setSessionMcpAccess(sessionId, false);
+                            }
+                        } catch (e) {
+                            console.error(
+                                '[useSessionRestore] Auto-reconnect failed for pinned tab:',
+                                pinnedTab.name,
+                                e,
+                            );
+                        }
+                    }
+                }
+
+                if (pinnedTabs.length > 0) {
+                    const tabs = useTabStore.getState().tabs;
+                    const firstPinned = tabs.find((t) => t.pinned);
+                    if (firstPinned) {
+                        switchTab(firstPinned.id);
                     }
                 }
             } catch (e) {

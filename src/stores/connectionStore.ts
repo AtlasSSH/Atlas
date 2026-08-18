@@ -4,6 +4,8 @@ import type {
     SessionMeta,
     TerminalType,
 } from '@/types/domain';
+import { useTabStore } from '@/stores/tabStore';
+import { upsertPinnedTab, type PinnedTab } from '@/lib/ipc';
 
 interface ConnectionStore {
     sessions: Record<string, SessionMeta>;
@@ -237,6 +239,29 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     ...sessions[sessionId],
                     mcpExcluded: excluded,
                 };
+            }
+            const tab = useTabStore.getState().findTabBySessionId(sessionId);
+            if (tab?.pinned) {
+                const sortOrder = useTabStore
+                    .getState()
+                    .tabs.findIndex((t) => t.id === tab.id);
+                const now = new Date().toISOString();
+                const pinnedTab: PinnedTab = {
+                    id: tab.id,
+                    name: tab.name,
+                    iconColor: tab.iconColor,
+                    profileId: tab.profileId,
+                    mcpExcluded: excluded,
+                    sortOrder,
+                    createdAt: now,
+                    updatedAt: now,
+                };
+                void upsertPinnedTab(pinnedTab).catch((e) => {
+                    console.error(
+                        '[connectionStore] Failed to persist MCP exclusion for pinned tab:',
+                        e,
+                    );
+                });
             }
             return { sessions };
         }),

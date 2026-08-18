@@ -3,6 +3,7 @@ use sqlx::SqlitePool;
 use crate::domain::connection::models::{ServerProfile, Folder};
 use crate::application::profile_service::ProfileService;
 use crate::application::folder_service::FolderService;
+use crate::application::pinned_tab_service::{PinnedTab, PinnedTabService};
 use crate::error::sync::SyncError;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -14,6 +15,8 @@ pub struct SyncPayload {
     pub folders: Vec<Folder>,
     pub settings: Vec<SettingEntry>,
     pub settings_updated_at: Option<String>,
+    #[serde(default)]
+    pub pinned_tabs: Vec<PinnedTab>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -55,6 +58,7 @@ pub async fn serialize(pool: &SqlitePool) -> Result<SyncPayload, SyncError> {
         .collect();
 
     let settings_updated_at = get_sync_metadata(pool, "settings_updated_at").await?;
+    let pinned_tabs = PinnedTabService::get_all(pool).await?;
 
     Ok(SyncPayload {
         format_version: SYNC_FORMAT_VERSION,
@@ -63,6 +67,7 @@ pub async fn serialize(pool: &SqlitePool) -> Result<SyncPayload, SyncError> {
         folders,
         settings,
         settings_updated_at,
+        pinned_tabs,
     })
 }
 

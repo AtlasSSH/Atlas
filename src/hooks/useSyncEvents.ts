@@ -1,6 +1,9 @@
 import { useTauriEvent } from '@/hooks/useTauriEvent';
 import { useRefreshStore } from '@/stores/refreshStore';
 import { useSyncStore } from '@/stores/syncStore';
+import { useTabStore } from '@/stores/tabStore';
+import { useConnectionStore } from '@/stores/connectionStore';
+import { getPinnedTabs, setSessionMcpAccess } from '@/lib/ipc';
 import type {
     SyncPullCompleteEvent,
     SyncPushCompleteEvent,
@@ -30,6 +33,7 @@ export function useSyncEvents(): void {
                 bumpProfiles();
                 bumpFolders();
                 bumpSettings();
+                void reloadPinnedTabs();
             }
         },
     );
@@ -45,4 +49,44 @@ export function useSyncEvents(): void {
         });
         console.error('[sync] error:', payload.error);
     });
+}
+
+async function reloadPinnedTabs() {
+    try {
+        const pinnedTabs = await getPinnedTabs();
+        const { syncPinnedTab, setPaneLayout, tabs } = useTabStore.getState();
+        const { connect, setMcpExcluded } = useConnectionStore.getState();
+
+        for (const pinnedTab of pinnedTabs) {
+            const existing = tabs.find((t) => t.id === pinnedTab.id);
+            syncPinnedTab(pinnedTab);
+
+            if (pinnedTab.profileId && !existing) {
+                try {
+                    const sessionId = await connect(
+                        pinnedTab.profileId,
+                        pinnedTab.name,
+                    );
+                    setPaneLayout(pinnedTab.id, {
+                        type: 'leaf',
+                        id: `pane-${sessionId}`,
+                        sessionId,
+                        contentType: 'terminal',
+                    });
+                    if (pinnedTab.mcpExcluded) {
+                        setMcpExcluded(sessionId, true);
+                        void setSessionMcpAccess(sessionId, false);
+                    }
+                } catch (e) {
+                    console.error(
+                        '[sync] Auto-reconnect failed for synced pinned tab:',
+                        pinnedTab.name,
+                        e,
+                    );
+                }
+            }
+        }
+    } catch (e) {
+        console.error('[sync] Failed to reload pinned tabs:', e);
+    }
 }

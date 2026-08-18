@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { useConnectionStore } from '@/stores/connectionStore';
 import { useSftpStore } from '@/stores/sftpStore';
+import { upsertPinnedTab, deletePinnedTab, type PinnedTab } from '@/lib/ipc';
 
 export type PaneContentType = 'terminal';
 
@@ -26,6 +27,9 @@ export interface Tab {
     name: string;
     paneLayout: PaneNode | null;
     iconColor: string | null;
+    pinned: boolean;
+    profileId: string | null;
+    mcpExcluded: boolean;
 }
 
 interface TabStore {
@@ -42,6 +46,8 @@ interface TabStore {
     clearActivePane: (tabId: string) => void;
     getActiveTab: () => Tab | null;
     findTabBySessionId: (sessionId: string) => Tab | null;
+    togglePin: (id: string) => void;
+    syncPinnedTab: (pinnedTab: PinnedTab) => void;
     restoreFromStorage: (validSessionIds: Set<string>) => void;
     clearStored: () => void;
 }
@@ -98,6 +104,23 @@ function clearPersistedTabState() {
     }
 }
 
+function persistPinnedTab(tab: Tab, sortOrder: number) {
+    const now = new Date().toISOString();
+    const pinnedTab: PinnedTab = {
+        id: tab.id,
+        name: tab.name,
+        iconColor: tab.iconColor,
+        profileId: tab.profileId,
+        mcpExcluded: tab.mcpExcluded,
+        sortOrder,
+        createdAt: now,
+        updatedAt: now,
+    };
+    void upsertPinnedTab(pinnedTab).catch((e) => {
+        console.error('[tabStore] Failed to persist pinned tab:', e);
+    });
+}
+
 export function findFirstLeafPaneId(pane: PaneNode | null): string | null {
     if (!pane) return null;
     if (pane.type === 'leaf') return pane.id;
@@ -130,6 +153,9 @@ export const useTabStore = create<TabStore>((set, get) => ({
                         name,
                         paneLayout: null,
                         iconColor: iconColor ?? null,
+                        pinned: false,
+                        profileId: null,
+                        mcpExcluded: false,
                     },
                 ],
                 activeTabId: id,
@@ -142,6 +168,7 @@ export const useTabStore = create<TabStore>((set, get) => ({
 
     closeTab: (id) => {
         const tab = get().tabs.find((t) => t.id === id);
+        if (tab?.pinned) return;
         const sessionIds = collectSessionIds(tab?.paneLayout ?? null);
         set((state) => {
             const tabs = state.tabs.filter((t) => t.id !== id);
@@ -179,6 +206,10 @@ export const useTabStore = create<TabStore>((set, get) => ({
             );
             const newState = { tabs };
             persistTabState({ ...state, ...newState });
+            const tab = tabs.find((t) => t.id === id);
+            if (tab?.pinned) {
+                void persistPinnedTab(tab, state.tabs.indexOf(tab));
+            }
             return newState;
         }),
 
@@ -193,6 +224,11 @@ export const useTabStore = create<TabStore>((set, get) => ({
             tabs.splice(toIndex, 0, moved);
             const newState = { tabs };
             persistTabState({ ...state, ...newState });
+            for (let i = 0; i < tabs.length; i++) {
+                if (tabs[i].pinned) {
+                    void persistPinnedTab(tabs[i], i);
+                }
+            }
             return newState;
         }),
 
@@ -240,6 +276,77 @@ export const useTabStore = create<TabStore>((set, get) => ({
         return null;
     },
 
+    togglePin: (id) => {
+        const tab = get().tabs.find((t) => t.id === id);
+        if (!tab) return;
+        const newPinned = !tab.pinned;
+        const sessions = useConnectionStore.getState().sessions;
+        const sessionIds = collectSessionIds(tab.paneLayout);
+        let profileId: string | null = tab.profileId;
+        let mcpExcluded = tab.mcpExcluded;
+        if (newPinned) {
+            for (const sid of sessionIds) {
+                const s = sessions[sid];
+                if (s?.terminalType === 'ssh') {
+                    profileId = s.profileId ?? null;
+                    mcpExcluded = s.mcpExcluded;
+                    break;
+                }
+            }
+        }
+        set((state) => {
+            const tabs = state.tabs.map((t) =>
+                t.id === id
+                    ? { ...t, pinned: newPinned, profileId, mcpExcluded }
+                    : t,
+            );
+            const newState = { tabs };
+            persistTabState({ ...state, ...newState });
+            return newState;
+        });
+        if (newPinned) {
+            const sortOrder = get().tabs.findIndex((t) => t.id === id);
+            persistPinnedTab(
+                { ...tab, pinned: true, profileId, mcpExcluded },
+                sortOrder,
+            );
+        } else {
+            void deletePinnedTab(id).catch((e) => {
+                console.error('[tabStore] Failed to delete pinned tab:', e);
+            });
+        }
+    },
+
+    syncPinnedTab: (pinnedTab) => {
+        set((state) => {
+            const existingIdx = state.tabs.findIndex(
+                (t) => t.id === pinnedTab.id,
+            );
+            const tabFromDb: Tab = {
+                id: pinnedTab.id,
+                name: pinnedTab.name,
+                paneLayout: null,
+                iconColor: pinnedTab.iconColor,
+                pinned: true,
+                profileId: pinnedTab.profileId,
+                mcpExcluded: pinnedTab.mcpExcluded,
+            };
+            let tabs: Tab[];
+            if (existingIdx >= 0) {
+                tabs = state.tabs.map((t) =>
+                    t.id === pinnedTab.id
+                        ? { ...tabFromDb, paneLayout: t.paneLayout }
+                        : t,
+                );
+            } else {
+                tabs = [...state.tabs, tabFromDb];
+            }
+            const newState = { tabs };
+            persistTabState({ ...state, ...newState });
+            return newState;
+        });
+    },
+
     restoreFromStorage: (validSessionIds) => {
         const persisted = loadPersistedTabState();
         if (!persisted) return;
@@ -262,10 +369,22 @@ export const useTabStore = create<TabStore>((set, get) => ({
 
         const tabs = persisted.tabs
             .map((tab) => {
-                const filteredLayout = filterPanes(tab.paneLayout);
-                return { ...tab, paneLayout: filteredLayout };
+                const normalizedTab: Tab = {
+                    id: tab.id,
+                    name: tab.name,
+                    paneLayout: tab.paneLayout,
+                    iconColor: tab.iconColor,
+                    pinned: tab.pinned ?? false,
+                    profileId: tab.profileId ?? null,
+                    mcpExcluded: tab.mcpExcluded ?? false,
+                };
+                if (normalizedTab.pinned) {
+                    return { ...normalizedTab, paneLayout: null };
+                }
+                const filteredLayout = filterPanes(normalizedTab.paneLayout);
+                return { ...normalizedTab, paneLayout: filteredLayout };
             })
-            .filter((tab) => tab.paneLayout !== null);
+            .filter((tab) => tab.pinned || tab.paneLayout !== null);
 
         if (tabs.length === 0) {
             clearPersistedTabState();
