@@ -99,7 +99,7 @@ export function SshSettingsPanel() {
         (value: string) => {
             setKeepaliveTimeout(value);
             const parsed = parseInt(value, 10);
-            if (!isNaN(parsed) && parsed >= 1 && parsed <= 300) {
+            if (!isNaN(parsed) && parsed >= 1 && parsed <= 600) {
                 debouncedUpdate({ keepaliveTimeoutSecs: parsed });
             }
         },
@@ -260,7 +260,7 @@ export function SshSettingsPanel() {
                             id='ssh-keepalive-timeout'
                             type='number'
                             min={1}
-                            max={300}
+                            max={600}
                             className='w-24'
                             value={keepaliveTimeout}
                             onChange={(e) =>
@@ -269,7 +269,7 @@ export function SshSettingsPanel() {
                         />
                         <FieldDescription>
                             Seconds to wait for a keepalive response before
-                            considering the connection dead (1–300).
+                            considering the connection dead (1–600).
                         </FieldDescription>
                     </Field>
 
