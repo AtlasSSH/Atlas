@@ -19,6 +19,9 @@ import { useTabStore } from '@/stores/tabStore';
 import { getTerminalTheme } from '@/lib/terminal-themes';
 import { SessionExitOverlay } from '@/components/terminal/SessionExitOverlay';
 import { TerminalSearchBar } from '@/components/terminal/TerminalSearchBar';
+import { Spinner } from '@/components/ui/spinner';
+import { Button } from '@/components/ui/button';
+import { AlertCircle, XIcon } from 'lucide-react';
 
 interface TerminalViewProps {
     sessionId: string;
@@ -109,6 +112,7 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
 
     useEffect(() => {
         if (!containerRef.current) return;
+        if (session?.state !== 'connected') return;
 
         const term = new Terminal({
             fontFamily: effectiveSettings.fontFamily,
@@ -436,6 +440,20 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         termRef.current?.focus();
     }, []);
 
+    const isPreConnected =
+        session?.state === 'connecting' ||
+        session?.state === 'authenticating' ||
+        session?.state === 'host_key_verification';
+    const isFailed = session?.state === 'failed';
+    const showOverlay = (isPreConnected || isFailed) && !buffer?.exited;
+
+    const connectingLabel =
+        session?.state === 'authenticating'
+            ? 'Authenticating...'
+            : session?.state === 'host_key_verification'
+              ? 'Verifying host key...'
+              : 'Connecting...';
+
     return (
         <div className='relative h-full w-full overflow-hidden'>
             <div ref={containerRef} className='h-full w-full overflow-hidden' />
@@ -447,6 +465,33 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
                     onClose={handleSearchClose}
                     matchInfo={searchMatchInfo}
                 />
+            )}
+            {showOverlay && (
+                <div className='bg-background/80 absolute inset-0 flex flex-col items-center justify-center gap-3 backdrop-blur-sm'>
+                    {isPreConnected ? (
+                        <>
+                            <Spinner className='size-6' />
+                            <span className='text-muted-foreground text-sm'>
+                                {connectingLabel}
+                            </span>
+                        </>
+                    ) : (
+                        <>
+                            <AlertCircle className='text-destructive size-6' />
+                            <span className='text-destructive max-w-xs px-4 text-center text-sm'>
+                                {session?.error ?? 'Connection failed'}
+                            </span>
+                            <Button
+                                variant='outline'
+                                size='sm'
+                                onClick={handleCloseTab}
+                            >
+                                <XIcon className='size-4' />
+                                Close Tab
+                            </Button>
+                        </>
+                    )}
+                </div>
             )}
             {buffer?.exited && (
                 <SessionExitOverlay

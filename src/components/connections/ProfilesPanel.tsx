@@ -137,6 +137,9 @@ export function ProfilesPanel() {
     const connect = useConnectionStore((s) => s.connect);
     const addSession = useConnectionStore((s) => s.addSession);
     const updateSessionState = useConnectionStore((s) => s.updateSessionState);
+    const removeSession = useConnectionStore((s) => s.removeSession);
+    const setSessionError = useConnectionStore((s) => s.setSessionError);
+    const disconnect = useConnectionStore((s) => s.disconnect);
     const createTab = useTabStore((s) => s.createTab);
     const setPaneLayout = useTabStore((s) => s.setPaneLayout);
 
@@ -168,25 +171,55 @@ export function ProfilesPanel() {
     }, []);
 
     const handleConnect = useCallback(
-        async (profile: ServerProfile) => {
+        (profile: ServerProfile) => {
             setError(null);
-            try {
-                const sessionId = await connect(profile.id, profile.name);
-                const tabId = createTab(profile.name, profile.iconColor);
-                setPaneLayout(tabId, {
-                    type: 'leaf',
-                    id: crypto.randomUUID(),
-                    sessionId,
-                    contentType: 'terminal',
+
+            const tempId = crypto.randomUUID();
+            addSession(tempId, 'ssh', profile.id, profile.name);
+
+            const tabId = createTab(profile.name, profile.iconColor);
+            setPaneLayout(tabId, {
+                type: 'leaf',
+                id: crypto.randomUUID(),
+                sessionId: tempId,
+                contentType: 'terminal',
+            });
+            window.dispatchEvent(
+                new CustomEvent('sidebar-switch-tab', { detail: 'sftp' }),
+            );
+
+            connect(profile.id, profile.name)
+                .then((sessionId) => {
+                    const tabExists = useTabStore
+                        .getState()
+                        .tabs.some((t) => t.id === tabId);
+                    if (!tabExists) {
+                        void disconnect(sessionId).catch(() => {});
+                        removeSession(sessionId);
+                        removeSession(tempId);
+                        return;
+                    }
+                    setPaneLayout(tabId, {
+                        type: 'leaf',
+                        id: crypto.randomUUID(),
+                        sessionId,
+                        contentType: 'terminal',
+                    });
+                    removeSession(tempId);
+                })
+                .catch((e) => {
+                    setSessionError(tempId, extractErrorMessage(e));
                 });
-                window.dispatchEvent(
-                    new CustomEvent('sidebar-switch-tab', { detail: 'sftp' }),
-                );
-            } catch (e) {
-                setError(extractErrorMessage(e));
-            }
         },
-        [connect, createTab, setPaneLayout],
+        [
+            addSession,
+            connect,
+            createTab,
+            disconnect,
+            removeSession,
+            setPaneLayout,
+            setSessionError,
+        ],
     );
 
     const handleDuplicate = useCallback(
