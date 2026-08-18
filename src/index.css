@@ -120,6 +120,24 @@
     [contenteditable] {
         user-select: text;
     }
+    button,
+    a,
+    select,
+    [role='button'],
+    [role='menuitem'],
+    [role='menuitemradio'],
+    [role='menuitemcheckbox'],
+    [role='option'],
+    [role='tab'],
+    [role='switch'],
+    [role='checkbox'],
+    [data-slot='button'],
+    [data-slot='tabs-trigger'],
+    [data-slot='switch'],
+    [data-slot='checkbox'],
+    [data-slot='select-trigger'] {
+        cursor: pointer;
+    }
     .xterm {
         user-select: text;
     }

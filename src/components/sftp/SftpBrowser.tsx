@@ -205,7 +205,7 @@ const FileRow = memo(function FileRow({
                     data-row-path={entry.path}
                     draggable
                     onDragStart={(e) => onDragStart(e, entry.path)}
-                    className={cn('cursor-default select-none', {
+                    className={cn('cursor-pointer select-none', {
                         'bg-primary/10': isSelected,
                     })}
                     onClick={(e) => onSelect(entry, index, e)}

@@ -172,11 +172,19 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
                                 color: tab.iconColor ?? undefined,
                             }}
                         />
-                        {tab.pinned && (
-                            <PinIcon className='text-muted-foreground size-3' />
-                        )}
                         <span>{tab.name}</span>
-                        {!tab.pinned && (
+                        {tab.pinned ? (
+                            <Button
+                                asChild
+                                variant='ghost'
+                                size='icon-xs'
+                                className='pointer-events-none ml-1'
+                            >
+                                <span>
+                                    <PinIcon className='size-3' />
+                                </span>
+                            </Button>
+                        ) : (
                             <Tooltip>
                                 <TooltipTrigger asChild>
                                     <Button
@@ -331,9 +339,19 @@ export function TabTriggerContent({ tab, onClose }: TabTriggerContentProps) {
                     color: tab.iconColor ?? undefined,
                 }}
             />
-            {tab.pinned && <PinIcon className='text-muted-foreground size-3' />}
             <span>{tab.name}</span>
-            {!tab.pinned && (
+            {tab.pinned ? (
+                <Button
+                    asChild
+                    variant='ghost'
+                    size='icon-xs'
+                    className='pointer-events-none ml-1'
+                >
+                    <span>
+                        <PinIcon className='size-3' />
+                    </span>
+                </Button>
+            ) : (
                 <Tooltip>
                     <TooltipTrigger asChild>
                         <Button

@@ -124,7 +124,7 @@ function FolderTreeItem({
                                     <Button
                                         variant='ghost'
                                         size='sm'
-                                        className='hover:bg-accent hover:text-accent-foreground active:bg-accent/50 data-[state=open]:bg-accent data-[state=open]:text-accent-foreground h-auto w-full justify-start py-1.5 transition-colors active:translate-y-0'
+                                        className='hover:bg-accent hover:text-accent-foreground active:bg-accent/50 data-[state=open]:bg-accent data-[state=open]:text-accent-foreground h-auto w-full justify-start py-1.5 transition-colors active:translate-y-0!'
                                     >
                                         {expanded ? (
                                             <FolderOpenIcon
