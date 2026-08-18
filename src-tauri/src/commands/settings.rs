@@ -193,6 +193,8 @@ pub async fn update_settings(app: AppHandle, settings: serde_json::Value) -> Res
 
     trigger_sync_push(&app);
 
+    crate::infrastructure::platform::set_titlebar_color(&app, &settings.appearance.theme);
+
     Ok(settings)
 }
 

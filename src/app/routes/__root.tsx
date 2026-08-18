@@ -15,6 +15,7 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { useSyncStore } from '@/stores/syncStore';
 import { useRefreshStore } from '@/stores/refreshStore';
 import { useTheme } from '@/components/theme-provider';
+import { TitleBarChrome } from '@/components/layout/TitleBarChrome';
 import type { AppRouterContext } from '../router';
 
 export const Route = createRootRouteWithContext<AppRouterContext>()({
@@ -56,6 +57,7 @@ function RootLayout() {
     return (
         <TooltipProvider>
             <div className='bg-background text-foreground flex h-screen w-screen flex-col overflow-hidden'>
+                <TitleBarChrome />
                 <Outlet />
                 <HostKeyDialog />
                 <HostKeyChangedDialog />

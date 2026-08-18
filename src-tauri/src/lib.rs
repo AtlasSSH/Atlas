@@ -125,6 +125,24 @@ pub fn run() {
 
             tracing::info!("Atlas application starting up");
 
+            #[cfg(target_os = "macos")]
+            {
+                let pool_opt = {
+                    let state_ref = app.state::<Mutex<AppState>>();
+                    state_ref.lock().ok().and_then(|s| s.db.clone())
+                };
+                if let Some(pool) = pool_opt {
+                    let theme = tauri::async_runtime::block_on(async {
+                        crate::infrastructure::database::settings_repo::get_setting(&pool, "appearance_theme")
+                            .await
+                            .ok()
+                            .flatten()
+                            .unwrap_or_else(|| "system".to_string())
+                    });
+                    crate::infrastructure::platform::set_titlebar_color(app.handle(), &theme);
+                }
+            }
+
             // Start sync pull if enabled
             {
                 let state_ref = app.state::<Mutex<AppState>>();
