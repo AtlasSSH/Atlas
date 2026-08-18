@@ -34,9 +34,15 @@ export interface ColumnWidths {
     permissions: number | null;
 }
 
+export interface PinnedPath {
+    path: string;
+    label: string;
+}
+
 export interface SftpPrefs {
     showHidden: boolean | null;
     columnWidths: ColumnWidths | null;
+    pinnedPaths?: PinnedPath[] | null;
 }
 
 export interface ConnectionPrefs {

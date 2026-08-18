@@ -55,6 +55,15 @@ pub struct ColumnWidths {
 pub struct SftpPrefs {
     pub show_hidden: Option<bool>,
     pub column_widths: Option<ColumnWidths>,
+    #[serde(default)]
+    pub pinned_paths: Option<Vec<PinnedPath>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PinnedPath {
+    pub path: String,
+    pub label: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
