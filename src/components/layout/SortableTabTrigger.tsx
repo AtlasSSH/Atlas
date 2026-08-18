@@ -1,4 +1,4 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,7 @@ import {
     CopyIcon,
     FolderTreeIcon,
     BotIcon,
+    PencilIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Tab, PaneNode } from '@/stores/tabStore';
@@ -29,6 +30,15 @@ import { useTabStore } from '@/stores/tabStore';
 import { useConnectionStore } from '@/stores/connectionStore';
 import { setSessionMcpAccess } from '@/lib/ipc';
 import type { SessionMeta } from '@/types/domain';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogFooter,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 
 interface SortableTabTriggerProps {
     tab: Tab;
@@ -62,6 +72,10 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
     const switchTab = useTabStore((s) => s.switchTab);
     const activeTabId = useTabStore((s) => s.activeTabId);
     const closeTab = useTabStore((s) => s.closeTab);
+    const renameTab = useTabStore((s) => s.renameTab);
+
+    const [renameOpen, setRenameOpen] = useState(false);
+    const [renameValue, setRenameValue] = useState('');
 
     const sshSession = findSshSession(tab, sessions);
     const isActive = tab.id === activeTabId;
@@ -117,93 +131,160 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
         transition: isDragging ? undefined : transition,
     };
 
+    const handleRename = useCallback(
+        (e: React.FormEvent) => {
+            e.preventDefault();
+            const trimmed = renameValue.trim();
+            if (!trimmed) return;
+            renameTab(tab.id, trimmed);
+            setRenameOpen(false);
+        },
+        [renameValue, renameTab, tab.id],
+    );
+
     return (
-        <ContextMenu>
-            <ContextMenuTrigger asChild>
-                <TabsTrigger
-                    ref={setNodeRef}
-                    style={style}
-                    value={tab.id}
-                    className={cn(
-                        'group text-muted-foreground relative -mb-px h-full flex-none gap-2 rounded-t-xl rounded-b-none border border-b-2 border-transparent pr-1 pl-3 transition-all duration-150',
-                        {
-                            'opacity-30': isDragging,
-                            'hover:bg-muted/50 hover:text-foreground':
-                                !isActive,
-                            'bg-background border-t-border border-l-border border-r-border text-foreground border-b-transparent shadow-sm':
-                                isActive,
-                        },
-                    )}
-                    {...attributes}
-                    {...listeners}
-                >
-                    <TerminalIcon
-                        className='size-3.5'
-                        style={{
-                            color: tab.iconColor ?? undefined,
-                        }}
-                    />
-                    <span>{tab.name}</span>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <Button
-                                asChild
-                                variant='ghost'
-                                size='icon-xs'
-                                className='ml-1'
-                            >
-                                <span
-                                    role='button'
-                                    tabIndex={0}
-                                    onPointerDown={(e) => e.stopPropagation()}
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        onClose(tab.id);
-                                    }}
+        <>
+            <ContextMenu>
+                <ContextMenuTrigger asChild>
+                    <TabsTrigger
+                        ref={setNodeRef}
+                        style={style}
+                        value={tab.id}
+                        className={cn(
+                            'group text-muted-foreground relative -mb-px h-full flex-none gap-2 rounded-t-xl rounded-b-none border border-b-2 border-transparent pr-1 pl-3 transition-all duration-150',
+                            {
+                                'opacity-30': isDragging,
+                                'hover:bg-muted/50 hover:text-foreground':
+                                    !isActive,
+                                'bg-background border-t-border border-l-border border-r-border text-foreground border-b-transparent shadow-sm':
+                                    isActive,
+                            },
+                        )}
+                        {...attributes}
+                        {...listeners}
+                    >
+                        <TerminalIcon
+                            className='size-3.5'
+                            style={{
+                                color: tab.iconColor ?? undefined,
+                            }}
+                        />
+                        <span>{tab.name}</span>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    asChild
+                                    variant='ghost'
+                                    size='icon-xs'
+                                    className='ml-1'
                                 >
-                                    <XIcon className='size-3' />
-                                </span>
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side='bottom'>Close Tab</TooltipContent>
-                    </Tooltip>
-                </TabsTrigger>
-            </ContextMenuTrigger>
-            <ContextMenuContent>
-                {canDuplicate && (
-                    <ContextMenuItem onSelect={handleDuplicate}>
-                        <CopyIcon /> Duplicate
-                    </ContextMenuItem>
-                )}
-                {sshSession && (
-                    <ContextMenuItem onSelect={handleSftp}>
-                        <FolderTreeIcon /> SFTP
-                    </ContextMenuItem>
-                )}
-                {sshSession && (
-                    <ContextMenuCheckboxItem
-                        checked={!sshSession.mcpExcluded}
-                        onCheckedChange={(checked) => {
-                            if (!sshSession) return;
-                            setMcpExcluded(sshSession.sessionId, !checked);
-                            void setSessionMcpAccess(
-                                sshSession.sessionId,
-                                checked,
-                            );
+                                    <span
+                                        role='button'
+                                        tabIndex={0}
+                                        onPointerDown={(e) =>
+                                            e.stopPropagation()
+                                        }
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            onClose(tab.id);
+                                        }}
+                                    >
+                                        <XIcon className='size-3' />
+                                    </span>
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side='bottom'>
+                                Close Tab
+                            </TooltipContent>
+                        </Tooltip>
+                    </TabsTrigger>
+                </ContextMenuTrigger>
+                <ContextMenuContent>
+                    {canDuplicate && (
+                        <ContextMenuItem onSelect={handleDuplicate}>
+                            <CopyIcon /> Duplicate
+                        </ContextMenuItem>
+                    )}
+                    {sshSession && (
+                        <ContextMenuItem onSelect={handleSftp}>
+                            <FolderTreeIcon /> SFTP
+                        </ContextMenuItem>
+                    )}
+                    {sshSession && (
+                        <ContextMenuCheckboxItem
+                            checked={!sshSession.mcpExcluded}
+                            onCheckedChange={(checked) => {
+                                if (!sshSession) return;
+                                setMcpExcluded(sshSession.sessionId, !checked);
+                                void setSessionMcpAccess(
+                                    sshSession.sessionId,
+                                    checked,
+                                );
+                            }}
+                        >
+                            <BotIcon /> MCP Access
+                        </ContextMenuCheckboxItem>
+                    )}
+                    <ContextMenuSeparator />
+                    <ContextMenuItem
+                        onSelect={() => {
+                            setRenameValue(tab.name);
+                            setRenameOpen(true);
                         }}
                     >
-                        <BotIcon /> MCP Access
-                    </ContextMenuCheckboxItem>
-                )}
-                <ContextMenuSeparator />
-                <ContextMenuItem
-                    variant='destructive'
-                    onSelect={() => onClose(tab.id)}
-                >
-                    <XIcon /> Close
-                </ContextMenuItem>
-            </ContextMenuContent>
-        </ContextMenu>
+                        <PencilIcon /> Rename
+                    </ContextMenuItem>
+                    <ContextMenuSeparator />
+                    <ContextMenuItem
+                        variant='destructive'
+                        onSelect={() => onClose(tab.id)}
+                    >
+                        <XIcon /> Close
+                    </ContextMenuItem>
+                </ContextMenuContent>
+            </ContextMenu>
+            <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
+                <DialogContent className='max-w-md'>
+                    <DialogHeader>
+                        <DialogTitle>Rename Tab</DialogTitle>
+                    </DialogHeader>
+                    <form onSubmit={handleRename}>
+                        <FieldGroup>
+                            <Field>
+                                <FieldLabel htmlFor='tab-name'>
+                                    Tab name
+                                </FieldLabel>
+                                <Input
+                                    id='tab-name'
+                                    value={renameValue}
+                                    onChange={(e) =>
+                                        setRenameValue(e.target.value)
+                                    }
+                                    placeholder='Tab name'
+                                    autoFocus
+                                    onFocus={(e) => e.target.select()}
+                                />
+                            </Field>
+                            <DialogFooter>
+                                <Button
+                                    type='button'
+                                    variant='outline'
+                                    onClick={() => setRenameOpen(false)}
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    type='submit'
+                                    disabled={!renameValue.trim()}
+                                >
+                                    Save
+                                </Button>
+                            </DialogFooter>
+                        </FieldGroup>
+                    </form>
+                </DialogContent>
+            </Dialog>
+        </>
     );
 }
 
