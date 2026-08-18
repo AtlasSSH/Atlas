@@ -111,8 +111,7 @@ export function PaneLayout() {
                         </EmptyMedia>
                         <EmptyTitle>No terminal open</EmptyTitle>
                         <EmptyDescription>
-                            Connect to a server or open a local terminal to get
-                            started.
+                            Connect to a server to get started.
                         </EmptyDescription>
                     </EmptyHeader>
                     <EmptyContent />
