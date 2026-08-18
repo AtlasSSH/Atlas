@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 use sqlx::SqlitePool;
 use tauri::AppHandle;
 use uuid::Uuid;
@@ -6,6 +7,7 @@ use uuid::Uuid;
 use crate::domain::connection::models::{AuthType, ServerProfile};
 use crate::error::domain::DomainError;
 use crate::events;
+use crate::infrastructure::database::settings_repo;
 use crate::infrastructure::ssh::client::SshClient;
 use crate::infrastructure::ssh::pty::SshPtySession;
 use crate::state::{SessionInfo, SessionManager};
@@ -35,6 +37,8 @@ impl ConnectionService {
         let host_key_handle = session_manager.host_key_handle();
         let passphrase_handle = session_manager.passphrase_handle();
 
+        let (keepalive_interval, keepalive_max) = resolve_keepalive(profile, pool).await;
+
         let client = SshClient::connect(
             app.clone(),
             pool.clone(),
@@ -47,6 +51,8 @@ impl ConnectionService {
             host_key_handle,
             &passphrase_handle,
             &session_manager.credential_cache,
+            keepalive_interval,
+            keepalive_max,
         )
         .await
         .map_err(|e| {
@@ -179,6 +185,7 @@ impl ConnectionService {
 
         let host_key_handle = session_manager.host_key_handle();
         let passphrase_handle = session_manager.passphrase_handle();
+        let (keepalive_interval, keepalive_max) = resolve_keepalive(profile, pool).await;
         let client = SshClient::connect(
             app.clone(),
             pool.clone(),
@@ -191,6 +198,8 @@ impl ConnectionService {
             host_key_handle,
             &passphrase_handle,
             &session_manager.credential_cache,
+            keepalive_interval,
+            keepalive_max,
         )
         .await
         .map_err(|e| {
@@ -222,6 +231,42 @@ async fn cleanup_session(sm: &SessionManager, sid: Uuid, code: i32, reason: &str
     sm.remove_pty_generation(sid).await;
     sm.set_session_exited(sid).await;
     tracing::info!("Session {} ended: {} (exit code {})", sid, reason, code);
+}
+
+async fn resolve_keepalive(
+    profile: &ServerProfile,
+    pool: &SqlitePool,
+) -> (Option<Duration>, usize) {
+    let prefs = &profile.connection_prefs;
+
+    let global_enabled = settings_repo::get_setting(pool, "ssh_keepalive_enabled")
+        .await
+        .ok()
+        .flatten()
+        .map(|v| v == "true")
+        .unwrap_or(true);
+    let global_interval = settings_repo::get_setting(pool, "ssh_keepalive_interval_secs")
+        .await
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(30u32);
+    let global_timeout = settings_repo::get_setting(pool, "ssh_keepalive_timeout_secs")
+        .await
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(600u32);
+
+    let enabled = prefs.keepalive_enabled.unwrap_or(global_enabled);
+    let interval = prefs.keepalive_interval_secs.unwrap_or(global_interval);
+    let timeout = prefs.keepalive_timeout_secs.unwrap_or(global_timeout);
+
+    if !enabled || interval == 0 {
+        return (None, 0);
+    }
+    let max = (timeout / interval) as usize;
+    (Some(Duration::from_secs(interval as u64)), max.max(1))
 }
 
 fn spawn_pty_read_loop(
@@ -290,6 +335,7 @@ fn spawn_pty_read_loop(
                             let host_key_handle = sm.host_key_handle();
                             let passphrase_handle = sm.passphrase_handle();
 
+                            let (ka_interval, ka_max) = resolve_keepalive(&profile, &pool).await;
                             let reconnect_result = SshClient::connect(
                                 app_handle.clone(),
                                 pool.clone(),
@@ -302,6 +348,8 @@ fn spawn_pty_read_loop(
                                 host_key_handle,
                                 &passphrase_handle,
                                 &sm.credential_cache,
+                                ka_interval,
+                                ka_max,
                             )
                             .await;
 

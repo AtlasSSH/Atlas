@@ -34,9 +34,12 @@ impl SshClient {
         host_key_resolver: HostKeyResolverHandle,
         passphrase_resolver: &PassphraseResolverHandle,
         credential_cache: &SessionCredentialCache,
+        keepalive_interval: Option<Duration>,
+        keepalive_max: usize,
     ) -> Result<Self, DomainError> {
         let config = Arc::new(client::Config {
-            keepalive_interval: Some(Duration::from_secs(30)),
+            keepalive_interval,
+            keepalive_max,
             maximum_packet_size: 32 * 1024,
             ..Default::default()
         });
