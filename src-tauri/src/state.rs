@@ -49,6 +49,7 @@ pub struct SessionManager {
     pub host_key_resolver: HostKeyResolver,
     pub passphrase_resolver: PassphraseResolver,
     pub credential_cache: SessionCredentialCache,
+    pub cached_passwords: Mutex<HashMap<Uuid, String>>,
 }
 
 impl SessionManager {
@@ -67,6 +68,7 @@ impl SessionManager {
             host_key_resolver: HostKeyResolver::new(),
             passphrase_resolver: PassphraseResolver::new(),
             credential_cache: SessionCredentialCache::new(),
+            cached_passwords: Mutex::new(HashMap::new()),
         }
     }
 
@@ -253,6 +255,18 @@ impl SessionManager {
 
     pub async fn cancel_command_capture(&self, session_id: Uuid, reason: &str) {
         self.command_captures.lock().await.cancel(session_id, reason);
+    }
+
+    pub async fn set_cached_password(&self, session_id: Uuid, password: String) {
+        self.cached_passwords.lock().await.insert(session_id, password);
+    }
+
+    pub async fn get_cached_password(&self, session_id: Uuid) -> Option<String> {
+        self.cached_passwords.lock().await.get(&session_id).cloned()
+    }
+
+    pub async fn remove_cached_password(&self, session_id: Uuid) {
+        self.cached_passwords.lock().await.remove(&session_id);
     }
 }
 

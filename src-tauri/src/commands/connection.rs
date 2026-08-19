@@ -21,15 +21,15 @@ fn get_session_manager(app: &AppHandle) -> Result<Arc<crate::state::SessionManag
 
 fn build_reconnect_config(profile: &ServerProfile) -> Option<ReconnectConfig> {
     let prefs = &profile.connection_prefs;
-    let auto_reconnect = prefs.auto_reconnect.unwrap_or(false);
+    let auto_reconnect = prefs.auto_reconnect.unwrap_or(true);
     if !auto_reconnect {
         return None;
     }
     Some(ReconnectConfig {
         auto_reconnect: true,
-        max_attempts: prefs.max_reconnect_attempts.unwrap_or(3),
+        max_attempts: prefs.max_reconnect_attempts.unwrap_or(5),
         backoff_initial_ms: prefs.reconnect_backoff_initial_ms.unwrap_or(1000),
-        backoff_max_ms: prefs.reconnect_backoff_max_ms.unwrap_or(30000),
+        backoff_max_ms: prefs.reconnect_backoff_max_ms.unwrap_or(60000),
     })
 }
 

@@ -4,7 +4,7 @@ use sqlx::SqlitePool;
 use tauri::AppHandle;
 use uuid::Uuid;
 
-use crate::domain::connection::models::{AuthType, ServerProfile};
+use crate::domain::connection::models::ServerProfile;
 use crate::error::domain::DomainError;
 use crate::events;
 use crate::infrastructure::database::settings_repo;
@@ -64,6 +64,10 @@ impl ConnectionService {
         })?;
 
         session_manager.insert_client(session_id, client).await;
+
+        if let Some(pw) = password {
+            session_manager.set_cached_password(session_id, pw.to_string()).await;
+        }
 
         let session_info = SessionInfo {
             session_id,
@@ -152,6 +156,7 @@ impl ConnectionService {
         session_manager.remove_scrollback(session_id).await;
         session_manager.remove_terminal_channel(session_id).await;
         session_manager.remove_pty_generation(session_id).await;
+        session_manager.remove_cached_password(session_id).await;
         session_manager.cancel_command_capture(session_id, "session disconnected").await;
 
         events::emit_connection_state(app, session_id, "disconnected");
@@ -213,6 +218,11 @@ impl ConnectionService {
 
         session_manager.insert_client(session_id, client).await;
         session_manager.set_session_active(session_id).await;
+
+        if let Some(pw) = password {
+            session_manager.set_cached_password(session_id, pw.to_string()).await;
+        }
+
         events::emit_connection_state(app, session_id, "connected");
 
         tracing::info!("Session {} reconnected", session_id);
@@ -229,6 +239,7 @@ async fn cleanup_session(sm: &SessionManager, sid: Uuid, code: i32, reason: &str
         let _ = client.disconnect().await;
     }
     sm.remove_pty_generation(sid).await;
+    sm.remove_cached_password(sid).await;
     sm.set_session_exited(sid).await;
     tracing::info!("Session {} ended: {} (exit code {})", sid, reason, code);
 }
@@ -250,23 +261,19 @@ async fn resolve_keepalive(
         .ok()
         .flatten()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(30u32);
-    let global_timeout = settings_repo::get_setting(pool, "ssh_keepalive_timeout_secs")
-        .await
-        .ok()
-        .flatten()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(600u32);
+        .unwrap_or(15u32);
 
     let enabled = prefs.keepalive_enabled.unwrap_or(global_enabled);
     let interval = prefs.keepalive_interval_secs.unwrap_or(global_interval);
-    let timeout = prefs.keepalive_timeout_secs.unwrap_or(global_timeout);
 
     if !enabled || interval == 0 {
         return (None, 0);
     }
-    let max = (timeout / interval) as usize;
-    (Some(Duration::from_secs(interval as u64)), max.max(1))
+    // keepalive_max = 0 disables the buggy keepalive timeout in russh 0.50
+    // where server-initiated keepalives (GLOBAL_REQUEST) clear received_data,
+    // preventing alive_timeouts from resetting and causing false KeepaliveTimeout
+    // disconnects on idle sessions. Keepalive packets are still sent every interval.
+    (Some(Duration::from_secs(interval as u64)), 0)
 }
 
 fn spawn_pty_read_loop(
@@ -279,7 +286,7 @@ fn spawn_pty_read_loop(
     pool: SqlitePool,
     profile: ServerProfile,
 ) {
-    let can_reconnect = reconnect_config.is_some() && profile.auth_type != AuthType::Password;
+    let can_reconnect = reconnect_config.is_some();
 
     tokio::spawn(async move {
         loop {
@@ -336,6 +343,7 @@ fn spawn_pty_read_loop(
                             let passphrase_handle = sm.passphrase_handle();
 
                             let (ka_interval, ka_max) = resolve_keepalive(&profile, &pool).await;
+                            let cached_password = sm.get_cached_password(sid).await;
                             let reconnect_result = SshClient::connect(
                                 app_handle.clone(),
                                 pool.clone(),
@@ -344,7 +352,7 @@ fn spawn_pty_read_loop(
                                 &profile.username,
                                 &profile.auth_type,
                                 profile.private_key_path.as_deref(),
-                                None,
+                                cached_password.as_deref(),
                                 host_key_handle,
                                 &passphrase_handle,
                                 &sm.credential_cache,
