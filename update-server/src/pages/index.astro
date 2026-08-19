@@ -1,0 +1,109 @@
+---
+import LandingLayout from '../layouts/LandingLayout.astro';
+import DownloadButton from '../components/DownloadButton.astro';
+import AppShowcase from '../components/AppShowcase.astro';
+import type { LatestManifest } from '../lib/shared';
+
+export const prerender = false;
+
+let manifest: LatestManifest | null = null;
+let manifestJson = 'null';
+
+const env = Astro.locals.runtime.env as Env;
+const manifestObj = await env.R2.get('releases/latest.json');
+if (manifestObj) {
+    manifest = (await manifestObj.json()) as LatestManifest;
+    manifestJson = JSON.stringify(manifest);
+}
+
+const version = manifest?.version ?? '';
+const pubDate = manifest?.pub_date ?? '';
+const notes = manifest?.notes ?? '';
+const platforms = manifest?.platforms ?? {};
+
+const platformNames: Record<string, string> = {
+    'windows-x86_64': 'Windows',
+    'darwin-aarch64': 'macOS (Apple Silicon)',
+    'darwin-x86_64': 'macOS (Intel)',
+};
+
+const noscriptDownloadLinks = Object.entries(platforms)
+    .map(
+        ([key, entry]) =>
+            `<a href="${entry.url}">${platformNames[key] ?? key}</a>`,
+    )
+    .join('<br>\n      ');
+
+const noscriptVersion = version
+    ? `<p><strong>Version:</strong> v${version}${pubDate ? ` (released ${pubDate})` : ''}</p>`
+    : '';
+const noscriptNotes = notes
+    ? `<div style="margin-top:16px;padding:16px;border:1px solid #333;border-radius:8px;background:#111"><strong>Release Notes:</strong><br>${notes}</div>`
+    : '';
+---
+
+<LandingLayout
+    version={version}
+    pubDate={pubDate}
+    notes={notes}
+    platforms={platforms}
+    manifestJson={manifestJson}
+>
+    <div class="grid-bg"></div>
+    <main class="container">
+        <div class="hero">
+            <div class="hero-left">
+                <div class="logo-wrap">
+                    <img src="/icon/128" alt="Server Atlas" class="logo" width="72" height="72" loading="eager" />
+                </div>
+                <h1>Server Atlas</h1>
+                <p class="subtitle">A modern SSH client with built-in terminal, SFTP, and multi-server management. Connect, manage, and monitor your servers from one app.</p>
+                <DownloadButton platforms={platforms} />
+                <div id="version-badge" class="version-badge hidden">
+                    <span class="dot"></span>
+                    <span><span class="version" id="version-text"></span> · <span id="version-date"></span></span>
+                </div>
+            </div>
+            <div class="hero-right">
+                <AppShowcase />
+            </div>
+        </div>
+        <footer>Built by <a href="https://snakestudios.net" target="_blank" rel="noopener">Snake Studios</a></footer>
+    </main>
+
+    <noscript>
+        <div style="max-width:680px;margin:0 auto;padding:40px 24px;color:#ececf4;background:#070710;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+            <h1>Server Atlas: SSH Client with Terminal & SFTP</h1>
+            <p style="margin-top:12px;font-size:1.1rem;color:#a0a0b8">A modern SSH client with built-in terminal, SFTP, and multi-server management. Connect to Linux and Unix servers from Windows or macOS.</p>
+            <Fragment set:html={noscriptVersion} />
+            {noscriptDownloadLinks && (
+                <div style="margin-top:16px">
+                    <strong>Downloads:</strong><br />
+                    <Fragment set:html={noscriptDownloadLinks} />
+                </div>
+            )}
+            <Fragment set:html={noscriptNotes} />
+        </div>
+    </noscript>
+
+    <script>
+    function formatDate(dateStr: string): string {
+        if (!dateStr) return '';
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return dateStr;
+        return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+
+    try {
+        const manifest = (window as any).MANIFEST;
+        if (manifest) {
+            const versionText = document.getElementById('version-text');
+            const versionDate = document.getElementById('version-date');
+            const versionBadge = document.getElementById('version-badge');
+            if (versionText) versionText.textContent = 'v' + manifest.version;
+            if (versionDate) versionDate.textContent = formatDate(manifest.pub_date);
+            versionBadge?.classList.remove('hidden');
+        }
+    } catch (e) {}
+    </script>
+</LandingLayout>

@@ -1,6 +1,6 @@
 {
     "name": "atlas-updates",
-    "main": "src/index.ts",
+    "main": "./dist/_worker.js",
     "compatibility_date": "2026-08-14",
     "compatibility_flags": ["nodejs_compat"],
     "observability": {
@@ -11,6 +11,12 @@
         {
             "binding": "R2",
             "bucket_name": "atlas-releases",
+        },
+    ],
+    "kv_namespaces": [
+        {
+            "binding": "SESSION",
+            "id": "SESSION_KV_ID",
         },
     ],
     "routes": [

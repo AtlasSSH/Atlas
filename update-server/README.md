@@ -1,10 +1,15 @@
 # Atlas Update Server
 
-Cloudflare Worker that serves the Tauri updater manifest and proxies installer downloads from R2.
+Astro + Cloudflare Worker that serves the Tauri updater manifest, proxies installer downloads from R2, and hosts the landing page at `atlas.snakestudios.net`.
 
 ## Architecture
 
-- **Worker** (`atlas.snakestudios.net`): Serves `/update/:target/:current_version` (manifest) and `/releases/:filename` (R2 proxy)
+- **Astro app** (deployed to Cloudflare Workers via `@astrojs/cloudflare`):
+    - `GET /` — Landing page (server-side rendered, reads manifest from R2)
+    - `GET /update/:target/:current_version` — Tauri update check
+    - `GET /releases/:filename` — R2 file proxy
+    - `GET /icon/:size` — App icons from R2
+    - `GET /robots.txt`, `GET /sitemap.xml` — SEO
 - **R2 bucket** (`atlas-releases`): Stores `latest.json` manifest + all installer files and signatures
 
 ## Setup
@@ -17,14 +22,28 @@ wrangler r2 bucket create atlas-releases
 
 ### 2. Configure custom domain
 
-Ensure `snakestudios.net` is a zone in your Cloudflare account. The `[[routes]]` entry in `wrangler.toml` maps `atlas.snakestudios.net` to this Worker. Deploy once to create the custom domain, then verify DNS in the Cloudflare dashboard.
+Ensure `snakestudios.net` is a zone in your Cloudflare account. The `routes` entry in `wrangler.jsonc` maps `atlas.snakestudios.net` to this Worker. Deploy once to create the custom domain, then verify DNS in the Cloudflare dashboard.
 
-### 3. Deploy the Worker
+### 3. Install dependencies
 
 ```bash
 cd update-server
 npm install
+```
+
+### 4. Deploy
+
+```bash
+npm run build
 npx wrangler deploy
+```
+
+### Local development
+
+```bash
+npm run dev        # Astro dev server (no R2 access)
+npm run build      # Build to dist/
+npm run preview    # wrangler dev against built output (with R2)
 ```
 
 ## Manual release (without CI)
