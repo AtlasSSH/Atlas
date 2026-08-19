@@ -484,6 +484,7 @@ export interface PinnedTab {
     sortOrder: number;
     createdAt: string;
     updatedAt: string;
+    username: string | null;
 }
 
 export const getPinnedTabs = (): Promise<PinnedTab[]> =>
