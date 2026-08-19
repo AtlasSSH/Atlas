@@ -1,0 +1,100 @@
+---
+import '../styles/landing.css';
+import { BASE_URL } from '../lib/shared';
+
+interface Props {
+    version?: string;
+    pubDate?: string;
+    notes?: string;
+    platforms?: Record<string, { signature: string; url: string }>;
+    manifestJson?: string;
+}
+
+const {
+    version = '',
+    pubDate = '',
+    notes = '',
+    platforms = {},
+    manifestJson = 'null',
+} = Astro.props;
+
+const platformNames: Record<string, string> = {
+    'windows-x86_64': 'Windows',
+    'darwin-aarch64': 'macOS (Apple Silicon)',
+    'darwin-x86_64': 'macOS (Intel)',
+};
+
+const downloadUrls = Object.values(platforms).map((p) => p.url);
+const firstDownloadUrl = downloadUrls[0] ?? `${BASE_URL}/`;
+const operatingSystems =
+    Object.keys(platforms).length > 0
+        ? Object.keys(platforms)
+              .map((k) => platformNames[k] ?? k)
+              .join(', ')
+        : 'Windows, macOS';
+
+const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'Server Atlas',
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: operatingSystems,
+    description:
+        'A modern SSH client with built-in terminal, SFTP, and multi-server management.',
+    url: `${BASE_URL}/`,
+    downloadUrl: firstDownloadUrl,
+    ...(version ? { softwareVersion: version } : {}),
+    offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'USD',
+    },
+    publisher: {
+        '@type': 'Organization',
+        name: 'Snake Studios',
+        url: 'https://snakestudios.net',
+    },
+};
+---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Server Atlas is a modern SSH client with built-in terminal, SFTP, and multi-server management. Connect to Linux and Unix servers from Windows or macOS.">
+    <meta name="keywords" content="ssh client, sftp, terminal emulator, remote server management, connect to linux, windows ssh client, macOS ssh client, multi-server management, Server Atlas, portable ssh, remote desktop, vnc, rdp, linux, unix, remote, sftp client, ssh terminal, devops tool">
+    <meta name="author" content="Snake Studios">
+    <meta name="robots" content="index, follow">
+    <meta name="theme-color" content="#070710">
+    <meta name="color-scheme" content="dark">
+    <meta name="application-name" content="Server Atlas">
+    <link rel="canonical" href={`${BASE_URL}/`}>
+    <link rel="icon" type="image/x-icon" href="/icon/ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="/icon/32">
+    <link rel="icon" type="image/png" sizes="128x128" href="/icon/128">
+    <link rel="apple-touch-icon" sizes="128x128" href="/icon/128">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Server Atlas">
+    <meta property="og:title" content="Server Atlas: SSH Client with Terminal & SFTP">
+    <meta property="og:description" content="A modern SSH client with built-in terminal, SFTP, and multi-server management. Connect to Linux and Unix servers from Windows or macOS.">
+    <meta property="og:url" content={`${BASE_URL}/`}>
+    <meta property="og:image" content={`${BASE_URL}/icon/310`}>
+    <meta property="og:image:alt" content="Server Atlas app icon">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="310">
+    <meta property="og:image:height" content="310">
+    <meta property="og:locale" content="en_US">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Server Atlas: SSH Client with Terminal & SFTP">
+    <meta name="twitter:description" content="A modern SSH client with built-in terminal, SFTP, and multi-server management.">
+    <meta name="twitter:image" content={`${BASE_URL}/icon/310`}>
+    <meta name="twitter:image:alt" content="Server Atlas app icon">
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <script set:html={`const MANIFEST = ${manifestJson};`} />
+    <title>Server Atlas: SSH Client with Terminal & SFTP | Download</title>
+</head>
+<body>
+    <slot />
+</body>
+</html>

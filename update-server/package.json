@@ -4,13 +4,18 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "dev": "wrangler dev",
+        "dev": "astro dev",
+        "build": "astro build",
+        "preview": "wrangler dev",
         "deploy": "wrangler deploy",
         "tail": "wrangler tail",
         "cf-typegen": "wrangler types"
     },
+    "dependencies": {
+        "astro": "^5.0.0",
+        "@astrojs/cloudflare": "^12.0.0"
+    },
     "devDependencies": {
-        "@cloudflare/workers-types": "^4.20250101.0",
         "typescript": "^7.0.2",
         "wrangler": "^3.99.0"
     }

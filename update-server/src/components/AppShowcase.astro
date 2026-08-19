@@ -1,0 +1,147 @@
+---
+---
+
+<div class="showcase">
+    <div class="mock-window">
+        <div class="mock-titlebar">
+            <span class="dot dot-r"></span>
+            <span class="dot dot-y"></span>
+            <span class="dot dot-g"></span>
+            <span class="title">Server Atlas</span>
+        </div>
+        <div class="mock-body">
+            <div class="mock-sidebar">
+                <div class="mock-sidebar-tabs">
+                    <div class="mock-sidebar-tab active">Profiles</div>
+                    <div class="mock-sidebar-tab">Files</div>
+                </div>
+                <div class="mock-server-list">
+                    <div class="mock-server active">
+                        <svg class="mock-server-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+                        <span class="mock-server-name">prod-web-01</span>
+                        <span class="mock-server-status online"></span>
+                    </div>
+                    <div class="mock-server">
+                        <svg class="mock-server-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+                        <span class="mock-server-name">prod-db-02</span>
+                        <span class="mock-server-status online"></span>
+                    </div>
+                    <div class="mock-server">
+                        <svg class="mock-server-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+                        <span class="mock-server-name">staging-api</span>
+                        <span class="mock-server-status online"></span>
+                    </div>
+                    <div class="mock-server">
+                        <svg class="mock-server-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+                        <span class="mock-server-name">dev-redis</span>
+                        <span class="mock-server-status offline"></span>
+                    </div>
+                    <div class="mock-server">
+                        <svg class="mock-server-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+                        <span class="mock-server-name">backup-sftp</span>
+                        <span class="mock-server-status offline"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="mock-main">
+                <div class="mock-tabs">
+                    <div class="mock-tab active">prod-web-01</div>
+                    <div class="mock-tab">prod-db-02</div>
+                </div>
+                <div class="mock-terminal" id="mock-terminal"></div>
+                <div class="mock-statusbar">
+                    <span class="badge">connected</span>
+                    <span>root@prod-web-01</span>
+                    <span class="spacer"></span>
+                    <svg class="icon-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                    <svg class="icon-btn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    var term = document.getElementById('mock-terminal');
+    if (!term) return;
+
+    var lines = [
+        { t: 'prompt', text: 'root@prod-web-01:~$ ' },
+        { t: 'cmd', text: 'systemctl status nginx' },
+        { t: 'output', text: '\u25cf nginx.service - high performance web server' },
+        { t: 'success', text: '   Active: active (running) since Mon 2025-08-14' },
+        { t: 'dim', text: '   Main PID: 12345 (nginx)' },
+        { t: 'prompt', text: '\nroot@prod-web-01:~$ ' },
+        { t: 'cmd', text: 'docker ps --format "table {{.Names}}\t{{.Status}}"' },
+        { t: 'output', text: 'NAMES               STATUS' },
+        { t: 'success', text: 'api-gateway         Up 3 days' },
+        { t: 'success', text: 'auth-service        Up 3 days' },
+        { t: 'warn', text: 'redis-cache         Restarting (1)' },
+        { t: 'prompt', text: '\nroot@prod-web-01:~$ ' },
+        { t: 'cmd', text: 'tail -f /var/log/app.log' },
+        { t: 'info', text: '[INFO]  Request: GET /api/users 200 12ms' },
+        { t: 'info', text: '[INFO]  Request: POST /api/auth 200 45ms' },
+        { t: 'warn', text: '[WARN]  Rate limit: 192.168.1.50' },
+        { t: 'info', text: '[INFO]  Request: GET /api/health 200 3ms' },
+        { t: 'err', text: '[ERROR] Connection timeout: db-secondary' },
+        { t: 'info', text: '[INFO]  Request: GET /api/metrics 200 8ms' },
+        { t: 'prompt', text: '\nroot@prod-web-01:~$ ' },
+        { t: 'cmd', text: '', cursor: true }
+    ];
+
+    var lineIdx = 0;
+    var charIdx = 0;
+    var currentLine: HTMLDivElement | null = null;
+
+    function nextLine() {
+        if (lineIdx >= lines.length) {
+            return;
+        }
+        var data = lines[lineIdx];
+        var text = data.text;
+        if (text.startsWith('\n')) {
+            term!.appendChild(document.createElement('br'));
+            text = text.substring(1);
+        }
+        currentLine = document.createElement('div');
+        currentLine.className = 'line';
+        var span = document.createElement('span');
+        span.className = data.t;
+        currentLine.appendChild(span);
+        term!.appendChild(currentLine);
+        (data as any)._text = text;
+        charIdx = 0;
+        typeChar();
+    }
+
+    function typeChar() {
+        if (!currentLine) { nextLine(); return; }
+        var data = lines[lineIdx];
+        var span = currentLine.querySelector('.' + data.t) as HTMLSpanElement;
+        var text = (data as any)._text !== undefined ? (data as any)._text : data.text;
+        if (charIdx < text.length) {
+            span.textContent += text[charIdx];
+            charIdx++;
+            term!.scrollTop = term!.scrollHeight;
+            setTimeout(typeChar, data.t === 'cmd' ? 45 : 12);
+        } else {
+            if ((data as any).cursor) {
+                var c = document.createElement('span');
+                c.className = 'mock-cursor';
+                currentLine.appendChild(c);
+            }
+            lineIdx++;
+            if (data.t === 'cmd' && text.length > 0) {
+                setTimeout(nextLine, 400);
+            } else if (data.t === 'prompt') {
+                setTimeout(nextLine, 200);
+            } else {
+                setTimeout(nextLine, 80);
+            }
+        }
+    }
+
+    setTimeout(nextLine, 1000);
+})();
+</script>
