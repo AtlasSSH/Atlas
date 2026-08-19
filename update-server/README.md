@@ -28,22 +28,22 @@ Ensure `snakestudios.net` is a zone in your Cloudflare account. The `routes` ent
 
 ```bash
 cd update-server
-npm install
+bun install
 ```
 
 ### 4. Deploy
 
 ```bash
-npm run build
-npx wrangler deploy
+bun run build
+bunx wrangler deploy
 ```
 
 ### Local development
 
 ```bash
-npm run dev        # Astro dev server (no R2 access)
-npm run build      # Build to dist/
-npm run preview    # wrangler dev against built output (with R2)
+bun run dev        # Astro dev server (no R2 access)
+bun run build      # Build to dist/
+bun run preview    # wrangler dev against built output (with R2)
 ```
 
 ## Manual release (without CI)
@@ -57,14 +57,14 @@ TAURI_SIGNING_PRIVATE_KEY=*** cargo tauri build
 2. Upload installers + signatures to R2:
 
 ```bash
-npx wrangler r2 object put atlas-releases/Atlas_0.2.0_x64-setup.exe --file=../src-tauri/target/release/bundle/nsis/Atlas_0.2.0_x64-setup.exe
-npx wrangler r2 object put atlas-releases/Atlas_0.2.0_x64-setup.exe.sig --file=../src-tauri/target/release/bundle/nsis/Atlas_0.2.0_x64-setup.exe.sig
+bunx wrangler r2 object put atlas-releases/Atlas_0.2.0_x64-setup.exe --file=../src-tauri/target/release/bundle/nsis/Atlas_0.2.0_x64-setup.exe
+bunx wrangler r2 object put atlas-releases/Atlas_0.2.0_x64-setup.exe.sig --file=../src-tauri/target/release/bundle/nsis/Atlas_0.2.0_x64-setup.exe.sig
 ```
 
 3. Create `latest.json` and upload:
 
 ```bash
-npx wrangler r2 object put atlas-releases/latest.json --file=latest.json
+bunx wrangler r2 object put atlas-releases/latest.json --file=latest.json
 ```
 
 ## CI/CD
