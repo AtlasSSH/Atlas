@@ -255,6 +255,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     sortOrder,
                     createdAt: now,
                     updatedAt: now,
+                    username: tab.username,
                 };
                 void upsertPinnedTab(pinnedTab).catch((e) => {
                     console.error(

@@ -109,6 +109,8 @@ export function useSessionRestore() {
                             const sessionId = await connect(
                                 pinnedTab.profileId,
                                 pinnedTab.name,
+                                undefined,
+                                pinnedTab.username ?? undefined,
                             );
                             const paneId = `pane-${sessionId}`;
                             setPaneLayout(pinnedTab.id, {

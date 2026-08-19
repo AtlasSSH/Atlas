@@ -30,6 +30,7 @@ export interface Tab {
     pinned: boolean;
     profileId: string | null;
     mcpExcluded: boolean;
+    username: string | null;
 }
 
 interface TabStore {
@@ -115,6 +116,7 @@ function persistPinnedTab(tab: Tab, sortOrder: number) {
         sortOrder,
         createdAt: now,
         updatedAt: now,
+        username: tab.username,
     };
     void upsertPinnedTab(pinnedTab).catch((e) => {
         console.error('[tabStore] Failed to persist pinned tab:', e);
@@ -156,6 +158,7 @@ export const useTabStore = create<TabStore>((set, get) => ({
                         pinned: false,
                         profileId: null,
                         mcpExcluded: false,
+                        username: null,
                     },
                 ],
                 activeTabId: id,
@@ -284,12 +287,14 @@ export const useTabStore = create<TabStore>((set, get) => ({
         const sessionIds = collectSessionIds(tab.paneLayout);
         let profileId: string | null = tab.profileId;
         let mcpExcluded = tab.mcpExcluded;
+        let username: string | null = tab.username;
         if (newPinned) {
             for (const sid of sessionIds) {
                 const s = sessions[sid];
                 if (s?.terminalType === 'ssh') {
                     profileId = s.profileId ?? null;
                     mcpExcluded = s.mcpExcluded;
+                    username = s.username ?? null;
                     break;
                 }
             }
@@ -297,7 +302,13 @@ export const useTabStore = create<TabStore>((set, get) => ({
         set((state) => {
             const tabs = state.tabs.map((t) =>
                 t.id === id
-                    ? { ...t, pinned: newPinned, profileId, mcpExcluded }
+                    ? {
+                          ...t,
+                          pinned: newPinned,
+                          profileId,
+                          mcpExcluded,
+                          username,
+                      }
                     : t,
             );
             const newState = { tabs };
@@ -307,7 +318,7 @@ export const useTabStore = create<TabStore>((set, get) => ({
         if (newPinned) {
             const sortOrder = get().tabs.findIndex((t) => t.id === id);
             persistPinnedTab(
-                { ...tab, pinned: true, profileId, mcpExcluded },
+                { ...tab, pinned: true, profileId, mcpExcluded, username },
                 sortOrder,
             );
         } else {
@@ -330,6 +341,7 @@ export const useTabStore = create<TabStore>((set, get) => ({
                 pinned: true,
                 profileId: pinnedTab.profileId,
                 mcpExcluded: pinnedTab.mcpExcluded,
+                username: pinnedTab.username,
             };
             let tabs: Tab[];
             if (existingIdx >= 0) {
@@ -377,6 +389,7 @@ export const useTabStore = create<TabStore>((set, get) => ({
                     pinned: tab.pinned ?? false,
                     profileId: tab.profileId ?? null,
                     mcpExcluded: tab.mcpExcluded ?? false,
+                    username: tab.username ?? null,
                 };
                 if (normalizedTab.pinned) {
                     return { ...normalizedTab, paneLayout: null };
