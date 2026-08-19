@@ -20,18 +20,27 @@ Astro + Cloudflare Worker that serves the Tauri updater manifest, proxies instal
 wrangler r2 bucket create atlas-releases
 ```
 
-### 2. Configure custom domain
+### 2. Create SESSION KV namespace
+
+The Astro Cloudflare adapter uses a KV namespace for sessions. Create it once and put the ID in `wrangler.jsonc`:
+
+```bash
+bunx wrangler kv namespace create SESSION
+# Copy the "id" from the output into wrangler.jsonc -> kv_namespaces[0].id
+```
+
+### 3. Configure custom domain
 
 Ensure `snakestudios.net` is a zone in your Cloudflare account. The `routes` entry in `wrangler.jsonc` maps `atlas.snakestudios.net` to this Worker. Deploy once to create the custom domain, then verify DNS in the Cloudflare dashboard.
 
-### 3. Install dependencies
+### 4. Install dependencies
 
 ```bash
 cd update-server
 bun install
 ```
 
-### 4. Deploy
+### 5. Deploy
 
 ```bash
 bun run build

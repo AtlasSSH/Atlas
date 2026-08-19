@@ -30,41 +30,6 @@ jobs:
             - name: Build
               run: bun run build
 
-            - name: Get or create SESSION KV namespace
-              env:
-                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-              run: |
-                  # Try to find existing SESSION namespace
-                  NAMESPACE_ID=""
-                  LIST_OUTPUT=$(npx wrangler kv namespace list --json 2>&1 || true)
-                  echo "KV namespace list output: $LIST_OUTPUT"
-                  if echo "$LIST_OUTPUT" | jq -e 'type == "array"' >/dev/null 2>&1; then
-                    NAMESPACE_ID=$(echo "$LIST_OUTPUT" | jq -r '.[] | select(.title | endswith("SESSION")) | .id' | head -1)
-                  fi
-
-                  if [ -z "$NAMESPACE_ID" ]; then
-                    echo "SESSION KV namespace not found, creating..."
-                    CREATE_OUTPUT=$(npx wrangler kv namespace create SESSION 2>&1 || true)
-                    echo "Create output: $CREATE_OUTPUT"
-                    # wrangler v3 create output: "Creating namespace with title \"SESSION\"\nSuccess! ID: abc123..."
-                    NAMESPACE_ID=$(echo "$CREATE_OUTPUT" | grep -oP 'ID: \K[a-f0-9]+' || true)
-                    if [ -z "$NAMESPACE_ID" ]; then
-                      echo "Failed to parse create output, trying to list again..."
-                      LIST_OUTPUT=$(npx wrangler kv namespace list --json 2>&1 || true)
-                      echo "KV namespace list output: $LIST_OUTPUT"
-                      NAMESPACE_ID=$(echo "$LIST_OUTPUT" | jq -r '.[] | select(.title | endswith("SESSION")) | .id' | head -1)
-                    fi
-                  fi
-
-                  if [ -z "$NAMESPACE_ID" ]; then
-                    echo "ERROR: Could not get or create SESSION KV namespace"
-                    exit 1
-                  fi
-
-                  echo "SESSION KV namespace ID: $NAMESPACE_ID"
-                  sed -i "s/SESSION_KV_ID/$NAMESPACE_ID/" wrangler.jsonc
-
             - name: Deploy to Cloudflare
               env:
                   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
