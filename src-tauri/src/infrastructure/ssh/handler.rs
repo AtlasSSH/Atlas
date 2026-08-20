@@ -1,4 +1,4 @@
-use russh::client::Handler;
+use russh::client::{DisconnectReason, Handler};
 use russh::keys::HashAlg;
 use sqlx::SqlitePool;
 use tauri::AppHandle;
@@ -50,6 +50,35 @@ impl Handler for SshHandler {
                 tracing::warn!("Host key verification failed: {}", e);
                 Ok(false)
             }
+        }
+    }
+
+    async fn disconnected(
+        &mut self,
+        reason: DisconnectReason<Self::Error>,
+    ) -> Result<(), Self::Error> {
+        match &reason {
+            DisconnectReason::ReceivedDisconnect(info) => {
+                tracing::warn!(
+                    hostname = %self.hostname,
+                    port = self.port,
+                    reason_code = ?info.reason_code,
+                    message = %info.message,
+                    "SSH server sent disconnect message"
+                );
+            }
+            DisconnectReason::Error(e) => {
+                tracing::warn!(
+                    hostname = %self.hostname,
+                    port = self.port,
+                    error = ?e,
+                    "SSH connection error"
+                );
+            }
+        }
+        match reason {
+            DisconnectReason::ReceivedDisconnect(_) => Ok(()),
+            DisconnectReason::Error(e) => Err(e),
         }
     }
 }

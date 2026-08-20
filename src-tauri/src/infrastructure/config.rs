@@ -12,6 +12,9 @@ pub struct AppConfig {
     pub db_path: Option<String>,
 
     #[serde(default)]
+    pub error_log_path: Option<String>,
+
+    #[serde(default)]
     pub sync: Option<SyncFileConfig>,
 }
 
@@ -58,6 +61,7 @@ impl Default for AppConfig {
         Self {
             version: 1,
             db_path: None,
+            error_log_path: None,
             sync: None,
         }
     }
@@ -138,6 +142,26 @@ pub fn set_db_path(app_data_dir: &Path, db_path: &Path) -> Result<(), String> {
 pub fn reset_db_path(app_data_dir: &Path) -> Result<(), String> {
     let mut config = load_config(app_data_dir);
     config.db_path = None;
+    save_config(app_data_dir, &config)
+}
+
+pub fn get_error_log_path(app_data_dir: &Path) -> PathBuf {
+    let config = load_config(app_data_dir);
+    match config.error_log_path {
+        Some(ref p) if !p.is_empty() => PathBuf::from(p),
+        _ => app_data_dir.join("atlas-error.log"),
+    }
+}
+
+pub fn set_error_log_path(app_data_dir: &Path, log_path: &Path) -> Result<(), String> {
+    let mut config = load_config(app_data_dir);
+    config.error_log_path = Some(log_path.to_string_lossy().into_owned());
+    save_config(app_data_dir, &config)
+}
+
+pub fn reset_error_log_path(app_data_dir: &Path) -> Result<(), String> {
+    let mut config = load_config(app_data_dir);
+    config.error_log_path = None;
     save_config(app_data_dir, &config)
 }
 

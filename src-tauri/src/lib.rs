@@ -15,8 +15,6 @@ use crate::domain::transfers::manager::TransferManager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    logging::init();
-
     let app_state = Mutex::new(AppState::new());
 
     tauri::Builder::default()
@@ -29,6 +27,9 @@ pub fn run() {
         .setup(|app| {
             let state = app.state::<Mutex<AppState>>();
             let app_data_dir = app.path().app_data_dir()?;
+
+            logging::init(&app_data_dir);
+
             if let Ok(mut s) = state.lock() {
                 let dir = app_data_dir.clone();
                 let init_result = tauri::async_runtime::block_on(async {
@@ -287,6 +288,10 @@ pub fn run() {
             commands::storage::migrate_database,
             commands::storage::reset_db_location,
             commands::storage::open_db_folder,
+            commands::storage::get_error_log_info,
+            commands::storage::set_error_log_location,
+            commands::storage::reset_error_log_location,
+            commands::storage::open_error_log_folder,
             // Sync
             commands::sync::get_sync_config,
             commands::sync::set_sync_config,

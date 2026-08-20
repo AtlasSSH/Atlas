@@ -217,3 +217,106 @@ pub async fn open_db_folder(app: AppHandle) -> Result<(), IpcError> {
 
     Ok(())
 }
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorLogInfo {
+    pub path: String,
+    pub size_bytes: u64,
+}
+
+#[tauri::command]
+pub async fn get_error_log_info(app: AppHandle) -> Result<ErrorLogInfo, IpcError> {
+    let state = app.state::<std::sync::Mutex<AppState>>();
+    let app_data_dir = get_app_data_dir(&state)?;
+
+    let log_path = config::get_error_log_path(&app_data_dir);
+    let path_str = log_path.to_string_lossy().into_owned();
+
+    let size_bytes = match std::fs::metadata(&log_path) {
+        Ok(meta) => meta.len(),
+        Err(_) => 0,
+    };
+
+    Ok(ErrorLogInfo {
+        path: path_str,
+        size_bytes,
+    })
+}
+
+#[tauri::command]
+pub async fn set_error_log_location(app: AppHandle, new_path: String) -> Result<MigrationResult, IpcError> {
+    let state = app.state::<std::sync::Mutex<AppState>>();
+    let app_data_dir = get_app_data_dir(&state)?;
+
+    let new_log_path = PathBuf::from(&new_path);
+
+    if new_log_path.extension().and_then(|e| e.to_str()) != Some("log") {
+        return Ok(MigrationResult {
+            success: false,
+            message: "The target path must end with a .log extension.".into(),
+        });
+    }
+
+    if let Some(parent) = new_log_path.parent() {
+        if let Err(e) = std::fs::create_dir_all(parent) {
+            return Ok(MigrationResult {
+                success: false,
+                message: format!("Failed to create target directory: {}", e),
+            });
+        }
+    }
+
+    if let Err(e) = config::set_error_log_path(&app_data_dir, &new_log_path) {
+        tracing::error!(error = %e, "Failed to update error log path in config");
+        return Ok(MigrationResult {
+            success: false,
+            message: format!("Failed to set error log location: {}", e),
+        });
+    }
+
+    tracing::info!(new_path = %new_log_path.display(), "Error log location updated");
+
+    Ok(MigrationResult {
+        success: true,
+        message: "Error log location updated. Restarting...".into(),
+    })
+}
+
+#[tauri::command]
+pub async fn reset_error_log_location(app: AppHandle) -> Result<MigrationResult, IpcError> {
+    let state = app.state::<std::sync::Mutex<AppState>>();
+    let app_data_dir = get_app_data_dir(&state)?;
+
+    if let Err(e) = config::reset_error_log_path(&app_data_dir) {
+        tracing::error!(error = %e, "Failed to reset error log path in config");
+        return Ok(MigrationResult {
+            success: false,
+            message: format!("Failed to reset error log location: {}", e),
+        });
+    }
+
+    tracing::info!("Error log location reset to default");
+
+    Ok(MigrationResult {
+        success: true,
+        message: "Error log location reset to default. Restarting...".into(),
+    })
+}
+
+#[tauri::command]
+pub async fn open_error_log_folder(app: AppHandle) -> Result<(), IpcError> {
+    let state = app.state::<std::sync::Mutex<AppState>>();
+    let app_data_dir = get_app_data_dir(&state)?;
+
+    let log_path = config::get_error_log_path(&app_data_dir);
+    let parent = log_path
+        .parent()
+        .ok_or_else(|| IpcError::new("INVALID_PATH", "Cannot determine parent directory of error log file"))?;
+
+    app.opener()
+        .open_path(parent.to_string_lossy().as_ref(), None::<&str>)
+        .map_err(|e| IpcError::new("OPEN_FOLDER_FAILED", format!("Failed to open folder: {}", e)))?;
+
+    Ok(())
+}
