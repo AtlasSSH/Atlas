@@ -31,7 +31,7 @@ bunx wrangler kv namespace create SESSION
 
 ### 3. Configure custom domain
 
-Ensure `snakestudios.net` is a zone in your Cloudflare account. The `routes` entry in `wrangler.jsonc` maps `atlas.snakestudios.net` to this Worker. Deploy once to create the custom domain, then verify DNS in the Cloudflare dashboard.
+In the Cloudflare dashboard, go to **Workers & Pages > atlas-updates > Settings > Domains & Routes** and add `atlas.snakestudios.net` as a custom domain. This is a one-time manual step — the route is not managed in `wrangler.jsonc` to avoid requiring zone-level API token permissions in CI.
 
 ### 4. Install dependencies
 
