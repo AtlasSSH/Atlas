@@ -166,7 +166,10 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         const onSelectionChangeDisposable = effectiveSettings.copyOnSelect
             ? term.onSelectionChange(() => {
                   const sel = term.getSelection();
-                  if (sel) void writeText(sel);
+                  if (sel) {
+                      void writeText(sel);
+                      term.clearSelection();
+                  }
               })
             : { dispose: () => {} };
 
@@ -214,6 +217,7 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
             const sel = term.getSelection();
             if (sel) {
                 void writeText(sel);
+                term.clearSelection();
             } else {
                 void readText()
                     .then((text) => {
