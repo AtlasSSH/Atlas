@@ -4,6 +4,7 @@ use std::sync::Arc;
 use crate::infrastructure::mcp::consent::ConsentManager;
 use crate::infrastructure::mcp::transport::{create_router, McpServerState};
 use crate::state::SessionManager;
+use sqlx::SqlitePool;
 use tauri::AppHandle;
 
 pub struct McpServer {
@@ -16,6 +17,7 @@ impl McpServer {
         app: AppHandle,
         session_manager: Arc<SessionManager>,
         consent_manager: Arc<ConsentManager>,
+        pool: SqlitePool,
         port: u16,
         yolo_mode: bool,
     ) -> Self {
@@ -26,6 +28,8 @@ impl McpServer {
             session_manager,
             consent_manager,
             sessions: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+            session_locks: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+            pool,
             yolo_mode: yolo_flag.clone(),
         });
 

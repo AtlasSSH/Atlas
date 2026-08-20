@@ -26,6 +26,7 @@ use crate::infrastructure::mcp::consent::ConsentManager;
 use crate::infrastructure::mcp::protocol::*;
 use crate::infrastructure::mcp::tools;
 use crate::state::SessionManager;
+use sqlx::SqlitePool;
 use tauri::AppHandle;
 
 pub struct McpServerState {
@@ -33,6 +34,8 @@ pub struct McpServerState {
     pub session_manager: Arc<SessionManager>,
     pub consent_manager: Arc<ConsentManager>,
     pub sessions: Mutex<HashMap<String, mpsc::Sender<String>>>,
+    pub session_locks: Mutex<HashMap<String, Arc<Mutex<()>>>>,
+    pub pool: SqlitePool,
     pub yolo_mode: Arc<AtomicBool>,
 }
 
@@ -196,18 +199,49 @@ async fn handle_request(
 
             tracing::info!(tool = %tool_name, "MCP tool call");
 
-            let result = tools::handle_tool_call(
-                &state.app,
-                &state.session_manager,
-                &state.consent_manager,
-                state.yolo_mode.load(Ordering::Relaxed),
-                tool_name,
-                &args,
-            )
-            .await;
+            let session_id = args
+                .get("sessionId")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
 
-            let result_val = serde_json::to_value(&result).unwrap_or(Value::Null);
-            JsonRpcResponse::success(request.id.clone(), result_val)
+            if let Some(sid) = session_id {
+                let lock = {
+                    let mut locks = state.session_locks.lock().await;
+                    locks
+                        .entry(sid)
+                        .or_insert_with(|| Arc::new(Mutex::new(())))
+                        .clone()
+                };
+                let _guard = lock.lock().await;
+
+                let result = tools::handle_tool_call(
+                    &state.app,
+                    &state.session_manager,
+                    &state.consent_manager,
+                    &state.pool,
+                    state.yolo_mode.load(Ordering::Relaxed),
+                    tool_name,
+                    &args,
+                )
+                .await;
+
+                let result_val = serde_json::to_value(&result).unwrap_or(Value::Null);
+                JsonRpcResponse::success(request.id.clone(), result_val)
+            } else {
+                let result = tools::handle_tool_call(
+                    &state.app,
+                    &state.session_manager,
+                    &state.consent_manager,
+                    &state.pool,
+                    state.yolo_mode.load(Ordering::Relaxed),
+                    tool_name,
+                    &args,
+                )
+                .await;
+
+                let result_val = serde_json::to_value(&result).unwrap_or(Value::Null);
+                JsonRpcResponse::success(request.id.clone(), result_val)
+            }
         }
 
         _ => {

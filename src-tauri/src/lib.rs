@@ -91,7 +91,7 @@ pub fn run() {
                                         .unwrap_or(false)
                                 });
 
-                                Some((s.session_manager.clone(), s.consent_manager.clone(), port, yolo_mode))
+                                Some((s.session_manager.clone(), s.consent_manager.clone(), pool, port, yolo_mode))
                             } else {
                                 None
                             }
@@ -103,13 +103,14 @@ pub fn run() {
                     }
                 };
 
-                if let Some((session_manager, consent_manager, port, yolo_mode)) = mcp_start_info {
+                if let Some((session_manager, consent_manager, pool, port, yolo_mode)) = mcp_start_info {
                     if let Some(cm) = consent_manager {
                         let app_handle = app.handle().clone();
                         let server = crate::infrastructure::mcp::server::McpServer::start(
                             app_handle,
                             session_manager,
                             cm,
+                            pool,
                             port,
                             yolo_mode,
                         );

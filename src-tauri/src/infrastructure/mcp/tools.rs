@@ -1,7 +1,9 @@
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::application::connection_service::{ConnectionService, build_reconnect_config};
 use crate::application::mcp_command_service::McpCommandService;
+use crate::application::profile_service::ProfileService;
 use crate::domain::files::provider::FileProvider;
 use crate::domain::mcp::command_capture::ExecResult;
 use crate::error::domain::DomainError;
@@ -9,6 +11,7 @@ use crate::infrastructure::mcp::consent::{ConsentManager, ConsentRequest, new_re
 use crate::infrastructure::mcp::protocol::{ContentBlock, ToolCallResult, ToolInfo};
 use crate::infrastructure::sftp::file_provider::SftpFileProvider;
 use crate::state::{SessionInfo, SessionManager};
+use sqlx::SqlitePool;
 use std::sync::Arc;
 use tauri::AppHandle;
 
@@ -190,6 +193,17 @@ pub fn tool_definitions() -> Vec<ToolInfo> {
                 "required": ["sessionId", "remotePath", "localPath"]
             }),
         },
+        ToolInfo {
+            name: "reconnect_session".to_string(),
+            description: "Reconnect a disconnected or exited SSH session using cached credentials. Requires user confirmation.".to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "sessionId": { "type": "string", "description": "Session ID from list_sessions" }
+                },
+                "required": ["sessionId"]
+            }),
+        },
     ]
 }
 
@@ -202,6 +216,7 @@ const DESTRUCTIVE_TOOLS: &[&str] = &[
     "rename_file",
     "upload_file",
     "download_file",
+    "reconnect_session",
 ];
 
 fn is_destructive(tool_name: &str) -> bool {
@@ -239,6 +254,7 @@ pub async fn handle_tool_call(
     app: &AppHandle,
     session_manager: &Arc<SessionManager>,
     consent_manager: &Arc<ConsentManager>,
+    pool: &SqlitePool,
     yolo_mode: bool,
     tool_name: &str,
     args: &Value,
@@ -304,7 +320,7 @@ pub async fn handle_tool_call(
         tracing::info!(tool = %tool_name, "MCP tool auto-approved (YOLO mode)");
     }
 
-    let result = execute_tool(app, session_manager, tool_name, args, &sessions).await;
+    let result = execute_tool(app, session_manager, pool, tool_name, args, &sessions).await;
 
     let (success, message) = match &result {
         Ok(text) => (true, text.clone()),
@@ -343,6 +359,7 @@ pub async fn handle_tool_call(
 async fn execute_tool(
     _app: &AppHandle,
     session_manager: &Arc<SessionManager>,
+    pool: &SqlitePool,
     tool_name: &str,
     args: &Value,
     sessions: &[SessionInfo],
@@ -611,6 +628,50 @@ async fn execute_tool(
                 .map_err(|e| domain_to_string(&e))?;
 
             Ok(json!({ "success": true, "message": format!("Downloaded {} to {}", remote_path, local_path) }).to_string())
+        }
+
+        "reconnect_session" => {
+            let session_id = args.get("sessionId").and_then(|v| v.as_str()).ok_or("Missing sessionId")?;
+            let sid = Uuid::parse_str(session_id).map_err(|e| e.to_string())?;
+
+            let session_info = session_manager.get_session_info(sid).await
+                .ok_or_else(|| format!("Session not found: {}", session_id))?;
+
+            let profile_id = session_info.profile_id
+                .ok_or("Cannot reconnect: session has no associated profile")?;
+
+            let profile = ProfileService::get_profile(pool, &profile_id.to_string())
+                .await
+                .map_err(|e| e.to_string())?;
+
+            let cached_password = session_manager.get_cached_password(sid).await;
+
+            ConnectionService::reconnect(
+                _app,
+                pool,
+                session_manager,
+                sid,
+                &profile,
+                cached_password.as_deref(),
+            )
+            .await
+            .map_err(|e| domain_to_string(&e))?;
+
+            ConnectionService::open_terminal(
+                session_manager,
+                sid,
+                _app,
+                80,
+                24,
+                profile.startup_command.as_deref(),
+                build_reconnect_config(&profile),
+                pool.clone(),
+                profile.clone(),
+            )
+            .await
+            .map_err(|e| domain_to_string(&e))?;
+
+            Ok(json!({ "success": true, "message": format!("Session {} reconnected", session_id) }).to_string())
         }
 
         _ => Err(format!("Unknown tool: {}", tool_name)),
