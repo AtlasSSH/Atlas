@@ -9,11 +9,20 @@ export const prerender = false;
 let manifest: LatestManifest | null = null;
 let manifestJson = 'null';
 
-const env = Astro.locals.runtime.env as Env;
-const manifestObj = await env.R2.get('releases/latest.json');
-if (manifestObj) {
-    manifest = (await manifestObj.json()) as LatestManifest;
-    manifestJson = JSON.stringify(manifest);
+try {
+    const runtime = Astro.locals.runtime;
+    if (!runtime || !runtime.env) {
+        console.error('No runtime available');
+    } else {
+        const env = runtime.env as Env;
+        const manifestObj = await env.R2.get('releases/latest.json');
+        if (manifestObj) {
+            manifest = (await manifestObj.json()) as LatestManifest;
+            manifestJson = JSON.stringify(manifest);
+        }
+    }
+} catch (err) {
+    console.error('Failed to load manifest from R2:', err);
 }
 
 const version = manifest?.version ?? '';
