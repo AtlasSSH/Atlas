@@ -19,6 +19,7 @@ import type {
     EditSessionInfo,
     McpStatus,
     DbInfo,
+    ErrorLogInfo,
     MigrationResult,
     SyncConfig,
     SyncFileConfig,
@@ -445,6 +446,20 @@ export const resetDbLocation = (): Promise<MigrationResult> =>
     invoke<MigrationResult>('reset_db_location');
 
 export const openDbFolder = (): Promise<void> => invoke<void>('open_db_folder');
+
+export const getErrorLogInfo = (): Promise<ErrorLogInfo> =>
+    invoke<ErrorLogInfo>('get_error_log_info');
+
+export const setErrorLogLocation = (
+    newPath: string,
+): Promise<MigrationResult> =>
+    invoke<MigrationResult>('set_error_log_location', { newPath });
+
+export const resetErrorLogLocation = (): Promise<MigrationResult> =>
+    invoke<MigrationResult>('reset_error_log_location');
+
+export const openErrorLogFolder = (): Promise<void> =>
+    invoke<void>('open_error_log_folder');
 
 // --- Sync commands ---
 

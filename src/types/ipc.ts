@@ -147,6 +147,11 @@ export interface DbInfo {
     sizeBytes: number;
 }
 
+export interface ErrorLogInfo {
+    path: string;
+    sizeBytes: number;
+}
+
 export interface MigrationResult {
     success: boolean;
     message: string;

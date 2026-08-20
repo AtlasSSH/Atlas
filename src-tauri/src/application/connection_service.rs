@@ -161,7 +161,9 @@ impl ConnectionService {
         }
 
         if let Some(client) = session_manager.remove_client(session_id).await {
-            let _ = client.disconnect().await;
+            if let Err(e) = client.disconnect().await {
+                tracing::warn!(session_id = %session_id, error = %e, "Failed to disconnect SSH client");
+            }
         }
 
         session_manager.remove_sftp_session(session_id).await;
@@ -195,7 +197,9 @@ impl ConnectionService {
             let _ = pty.close().await;
         }
         if let Some(client) = session_manager.remove_client(session_id).await {
-            let _ = client.disconnect().await;
+            if let Err(e) = client.disconnect().await {
+                tracing::warn!(session_id = %session_id, error = %e, "Failed to disconnect SSH client during reconnect");
+            }
         }
 
         session_manager.remove_sftp_session(session_id).await;
@@ -245,17 +249,32 @@ impl ConnectionService {
 }
 
 async fn cleanup_session(sm: &SessionManager, sid: Uuid, code: i32, reason: &str) {
+    let info = sm.get_session_info(sid).await;
+    let (hostname, username) = info
+        .as_ref()
+        .map(|i| (i.hostname.clone(), i.username.clone()))
+        .unwrap_or((None, None));
+
     sm.cancel_command_capture(sid, "session disconnected").await;
     sm.remove_pty(sid).await;
     sm.remove_sftp_session(sid).await;
     sm.remove_home_dir(sid).await;
     if let Some(client) = sm.remove_client(sid).await {
-        let _ = client.disconnect().await;
+        if let Err(e) = client.disconnect().await {
+            tracing::warn!(session_id = %sid, error = %e, "Failed to disconnect SSH client during cleanup");
+        }
     }
     sm.remove_pty_generation(sid).await;
     sm.remove_cached_password(sid).await;
     sm.set_session_exited(sid).await;
-    tracing::info!("Session {} ended: {} (exit code {})", sid, reason, code);
+    tracing::warn!(
+        session_id = %sid,
+        hostname = ?hostname,
+        username = ?username,
+        exit_code = code,
+        reason = %reason,
+        "Session ended"
+    );
 }
 
 async fn resolve_keepalive(
@@ -327,6 +346,13 @@ fn spawn_pty_read_loop(
                         && reason == "disconnected"
                         && !sm.peek_client(sid).await;
 
+                    tracing::warn!(
+                        session_id = %sid,
+                        exit_code = code,
+                        reason = %reason,
+                        will_reconnect = should_auto_reconnect,
+                        "PTY read loop ended"
+                    );
                     if should_auto_reconnect {
                         let cfg = reconnect_config.as_ref().unwrap();
                         let mut reconnected = false;
@@ -432,7 +458,7 @@ fn spawn_pty_read_loop(
                             events::emit_connection_state(&app_handle, sid, "failed");
                             events::emit_terminal_exit(&app_handle, sid, code, reason);
                             cleanup_session(&sm, sid, code, reason).await;
-                            tracing::info!("Session {} auto-reconnect exhausted", sid);
+                            tracing::warn!(session_id = %sid, "Auto-reconnect exhausted");
                             break;
                         }
                         break;
