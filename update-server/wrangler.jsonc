@@ -19,10 +19,4 @@
             "id": "734a74c1b0cb4578814278b7417a991f",
         },
     ],
-    "routes": [
-        {
-            "pattern": "atlas.snakestudios.net",
-            "custom_domain": true,
-        },
-    ],
 }
