@@ -91,7 +91,7 @@ const jsonLd = {
     <meta name="twitter:image" content={`${BASE_URL}/icon/310`}>
     <meta name="twitter:image:alt" content="Server Atlas app icon">
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
-    <script set:html={`const MANIFEST = ${manifestJson};`} />
+    <script set:html={`window.MANIFEST = ${manifestJson};`} />
     <title>Server Atlas: SSH Client with Terminal & SFTP | Download</title>
 </head>
 <body>
