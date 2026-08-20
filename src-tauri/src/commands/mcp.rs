@@ -88,7 +88,7 @@ pub async fn start_mcp_server(app: AppHandle) -> Result<(), IpcError> {
         return Err(IpcError::new("ALREADY_RUNNING", "MCP server is already running"));
     }
 
-    let server = McpServer::start(app.clone(), session_manager, consent_manager, port, yolo_mode);
+    let server = McpServer::start(app.clone(), session_manager, consent_manager, pool, port, yolo_mode);
     *mcp_guard = Some(server);
 
     tracing::info!("MCP server started on port {}", port);

@@ -23,6 +23,7 @@ const TOOL_LABELS: Record<string, string> = {
     rename_file: 'Rename File',
     upload_file: 'Upload File',
     download_file: 'Download File',
+    reconnect_session: 'Reconnect Session',
 };
 
 function formatParams(params: Record<string, unknown>): string {
@@ -71,7 +72,7 @@ export function ConsentDialog() {
     };
 
     const toolLabel = request
-        ? TOOL_LABELS[request.toolName] ?? request.toolName
+        ? (TOOL_LABELS[request.toolName] ?? request.toolName)
         : '';
     const paramsText = request ? formatParams(request.params) : '';
 
@@ -101,13 +102,13 @@ export function ConsentDialog() {
                             </p>
                             <pre
                                 className={cn(
-                                    'max-h-48 overflow-auto rounded-md bg-muted p-3 text-xs',
-                                    'whitespace-pre-wrap break-all',
+                                    'bg-muted max-h-48 overflow-auto rounded-md p-3 text-xs',
+                                    'break-all whitespace-pre-wrap',
                                 )}
                             >
                                 {paramsText}
                             </pre>
-                            <p className='text-xs text-muted-foreground'>
+                            <p className='text-muted-foreground text-xs'>
                                 Approve to allow this operation. Deny to reject
                                 it.
                             </p>
