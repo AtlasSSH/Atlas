@@ -679,10 +679,11 @@ async fn execute_tool(
 }
 
 fn validate_session(sessions: &[SessionInfo], session_id: &str) -> Result<(), String> {
-    if find_session_info(sessions, session_id).is_none() {
-        return Err(format!("Session not found or not connected: {}", session_id));
+    match find_session_info(sessions, session_id) {
+        Some(s) if !s.exited => Ok(()),
+        Some(_) => Err(format!("Session is disconnected: {}", session_id)),
+        None => Err(format!("Session not found or not connected: {}", session_id)),
     }
-    Ok(())
 }
 
 fn format_exec_result(result: &ExecResult) -> String {
