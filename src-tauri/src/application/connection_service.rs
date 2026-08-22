@@ -261,7 +261,7 @@ async fn cleanup_session(sm: &SessionManager, sid: Uuid, code: i32, reason: &str
     sm.remove_home_dir(sid).await;
     if let Some(client) = sm.remove_client(sid).await {
         if let Err(e) = client.disconnect().await {
-            tracing::warn!(session_id = %sid, error = %e, "Failed to disconnect SSH client during cleanup");
+            tracing::debug!(session_id = %sid, error = %e, "Failed to disconnect SSH client during cleanup");
         }
     }
     sm.remove_pty_generation(sid).await;
@@ -344,7 +344,7 @@ fn spawn_pty_read_loop(
 
                     let should_auto_reconnect = can_reconnect
                         && reason == "disconnected"
-                        && !sm.peek_client(sid).await;
+                        && sm.peek_client(sid).await;
 
                     tracing::warn!(
                         session_id = %sid,
@@ -354,6 +354,7 @@ fn spawn_pty_read_loop(
                         "PTY read loop ended"
                     );
                     if should_auto_reconnect {
+                        sm.remove_client(sid).await;
                         let cfg = reconnect_config.as_ref().unwrap();
                         let mut reconnected = false;
 

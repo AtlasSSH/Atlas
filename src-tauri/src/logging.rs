@@ -16,7 +16,7 @@ pub fn init(app_data_dir: &Path) {
         .open(&log_path)
     {
         Ok(file) => {
-            let file_filter = EnvFilter::new("warn");
+            let file_filter = EnvFilter::new("warn,russh_cryptovec=off");
             Some(
                 fmt::layer()
                     .with_writer(Mutex::new(file))
