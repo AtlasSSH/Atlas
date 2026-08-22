@@ -111,6 +111,7 @@ impl ConnectionService {
         pool: SqlitePool,
         profile: ServerProfile,
     ) -> Result<(), DomainError> {
+        let (keepalive_interval, _) = resolve_keepalive(&profile, &pool).await;
         let mut client = session_manager
             .get_client(session_id)
             .await
@@ -142,6 +143,7 @@ impl ConnectionService {
             pty,
             pty_generation,
             reconnect_config,
+            keepalive_interval,
             pool,
             profile,
         );
@@ -316,10 +318,27 @@ fn spawn_pty_read_loop(
     pty: Arc<SshPtySession>,
     pty_generation: u64,
     reconnect_config: Option<ReconnectConfig>,
+    keepalive_interval: Option<Duration>,
     pool: SqlitePool,
     profile: ServerProfile,
 ) {
     let can_reconnect = reconnect_config.is_some();
+
+    if let Some(interval) = keepalive_interval {
+        let sm_k = sm.clone();
+        let pty_k = pty.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(interval).await;
+                if sm_k.get_pty_generation(sid).await > pty_generation {
+                    break;
+                }
+                if pty_k.keepalive().await.is_err() {
+                    break;
+                }
+            }
+        });
+    }
 
     tokio::spawn(async move {
         loop {
@@ -441,6 +460,7 @@ fn spawn_pty_read_loop(
                                         new_pty,
                                         pty_generation,
                                         reconnect_config.clone(),
+                                        keepalive_interval,
                                         pool.clone(),
                                         profile.clone(),
                                     );
