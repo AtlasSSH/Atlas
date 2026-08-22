@@ -14,6 +14,7 @@ pub struct SshPtySession {
     read_rx: Mutex<mpsc::Receiver<Vec<u8>>>,
     close_tx: watch::Sender<bool>,
     exit_status: Arc<Mutex<Option<u32>>>,
+    last_size: Arc<Mutex<(u16, u16)>>,
     _task: JoinHandle<()>,
 }
 
@@ -25,6 +26,7 @@ impl SshPtySession {
         let (close_tx, mut close_rx) = watch::channel(false);
         let exit_status = Arc::new(Mutex::new(None::<u32>));
         let exit_status_clone = exit_status.clone();
+        let last_size = Arc::new(Mutex::new((80u16, 24u16)));
 
         let task = tokio::spawn(async move {
             let mut channel = channel;
@@ -76,6 +78,7 @@ impl SshPtySession {
             read_rx: Mutex::new(read_rx),
             close_tx,
             exit_status,
+            last_size,
             _task: task,
         }
     }
@@ -88,6 +91,15 @@ impl SshPtySession {
     }
 
     pub async fn resize(&self, cols: u16, rows: u16) -> Result<(), DomainError> {
+        *self.last_size.lock().await = (cols, rows);
+        self.resize_tx
+            .send((cols, rows))
+            .await
+            .map_err(|_| DomainError::Terminal("Channel closed".to_string()))
+    }
+
+    pub async fn keepalive(&self) -> Result<(), DomainError> {
+        let (cols, rows) = *self.last_size.lock().await;
         self.resize_tx
             .send((cols, rows))
             .await
