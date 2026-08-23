@@ -40,7 +40,7 @@ const jsonLd = {
     applicationCategory: 'DeveloperApplication',
     operatingSystem: operatingSystems,
     description:
-        'A modern SSH client with built-in terminal, SFTP, and multi-server management.',
+        'The SSH client for the AI era. Terminal, SFTP, and a built-in MCP server that lets AI agents operate on your servers. Free for personal use.',
     url: `${BASE_URL}/`,
     downloadUrl: firstDownloadUrl,
     ...(version ? { softwareVersion: version } : {}),
@@ -62,8 +62,8 @@ const jsonLd = {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Server Atlas is a modern SSH client with built-in terminal, SFTP, and multi-server management. Connect to Linux and Unix servers from Windows or macOS.">
-    <meta name="keywords" content="ssh client, sftp, terminal emulator, remote server management, connect to linux, windows ssh client, macOS ssh client, multi-server management, Server Atlas, portable ssh, remote desktop, vnc, rdp, linux, unix, remote, sftp client, ssh terminal, devops tool">
+    <meta name="description" content="Server Atlas is the SSH client for the AI era. Terminal, SFTP, and a built-in MCP server that lets Claude, Cursor, and other AI agents operate on your servers. Free for personal use.">
+    <meta name="keywords" content="ssh client, sftp, terminal emulator, remote server management, mcp server, ai ssh client, claude ssh, cursor ssh, ai remote server, mcp terminal, connect to linux, windows ssh client, macos ssh client, multi-server management, Server Atlas, devops tool, cross-platform ssh, rust ssh client">
     <meta name="author" content="Snake Studios">
     <meta name="robots" content="index, follow">
     <meta name="theme-color" content="#070710">
@@ -76,8 +76,8 @@ const jsonLd = {
     <link rel="apple-touch-icon" sizes="128x128" href="/icon/128">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Server Atlas">
-    <meta property="og:title" content="Server Atlas: SSH Client with Terminal & SFTP">
-    <meta property="og:description" content="A modern SSH client with built-in terminal, SFTP, and multi-server management. Connect to Linux and Unix servers from Windows or macOS.">
+    <meta property="og:title" content="Server Atlas: SSH Client with AI Integration">
+    <meta property="og:description" content="The SSH client for the AI era. Terminal, SFTP, and a built-in MCP server that lets AI agents operate on your servers. Free for personal use.">
     <meta property="og:url" content={`${BASE_URL}/`}>
     <meta property="og:image" content={`${BASE_URL}/icon/310`}>
     <meta property="og:image:alt" content="Server Atlas app icon">
@@ -86,13 +86,13 @@ const jsonLd = {
     <meta property="og:image:height" content="310">
     <meta property="og:locale" content="en_US">
     <meta name="twitter:card" content="summary">
-    <meta name="twitter:title" content="Server Atlas: SSH Client with Terminal & SFTP">
-    <meta name="twitter:description" content="A modern SSH client with built-in terminal, SFTP, and multi-server management.">
+    <meta name="twitter:title" content="Server Atlas: SSH Client with AI Integration">
+    <meta name="twitter:description" content="The SSH client for the AI era. Terminal, SFTP, and a built-in MCP server for AI agents. Free for personal use.">
     <meta name="twitter:image" content={`${BASE_URL}/icon/310`}>
     <meta name="twitter:image:alt" content="Server Atlas app icon">
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <script set:html={`window.MANIFEST = ${manifestJson};`} />
-    <title>Server Atlas: SSH Client with Terminal & SFTP | Download</title>
+    <title>Server Atlas: SSH Client with AI Integration | Download</title>
 </head>
 <body>
     <slot />
