@@ -9,7 +9,7 @@ mod state;
 
 use std::sync::{Arc, Mutex};
 use state::AppState;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 use crate::domain::transfers::manager::TransferManager;
 
@@ -17,7 +17,21 @@ use crate::domain::transfers::manager::TransferManager;
 pub fn run() {
     let app_state = Mutex::new(AppState::new());
 
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+
+    #[cfg(desktop)]
+    {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+            let _ = app.emit("single-instance", (argv, cwd));
+        }));
+    }
+
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
