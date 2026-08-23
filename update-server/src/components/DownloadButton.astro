@@ -6,13 +6,15 @@ interface PlatformEntry {
 
 interface Props {
     platforms: Record<string, PlatformEntry>;
+    id?: string;
 }
 
-const { platforms } = Astro.props;
+const { platforms, id = '' } = Astro.props;
 const platformKeys = Object.keys(platforms);
 const hasMultiple = platformKeys.length > 1;
 ---
 
+<div id={id}>
 <div class="download-wrap hidden" id="download-wrap">
     <div class="download-group">
         <a id="primary-download" class="download-btn" href="#">
@@ -28,6 +30,7 @@ const hasMultiple = platformKeys.length > 1;
 <div id="loading" class="loading-wrap">
     <div class="spinner"></div>
     <span class="loading-text">Loading latest release…</span>
+</div>
 </div>
 
 <script>

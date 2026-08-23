@@ -49,6 +49,20 @@
                     <div class="mock-tab">prod-db-02</div>
                 </div>
                 <div class="mock-terminal" id="mock-terminal"></div>
+                <div class="mock-consent" id="mock-consent">
+                    <div class="mc-header">
+                        <div class="mc-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        </div>
+                        <span class="mc-title">AI requests permission: Create File</span>
+                    </div>
+                    <div class="mc-body">An AI client is requesting to create a file on session <strong>prod-web-01</strong>.</div>
+                    <div class="mc-params" set:html="path: /etc/nginx/conf.d/api.conf\ncontent: server {\n  listen 80;\n  ..."></div>
+                    <div class="mc-actions">
+                        <button class="mc-btn mc-deny">Deny</button>
+                        <button class="mc-btn mc-approve">Approve</button>
+                    </div>
+                </div>
                 <div class="mock-statusbar">
                     <span class="badge">connected</span>
                     <span>root@prod-web-01</span>
@@ -143,5 +157,37 @@
     }
 
     setTimeout(nextLine, 1000);
+
+    // Show MCP consent dialog after terminal animation completes
+    var consent = document.getElementById('mock-consent');
+    if (consent) {
+        setTimeout(function() {
+            consent.classList.add('show');
+            // Auto-approve after 2.5s and show result in terminal
+            setTimeout(function() {
+                consent.classList.remove('show');
+                var term = document.getElementById('mock-terminal');
+                if (term) {
+                    var br = document.createElement('br');
+                    term.appendChild(br);
+                    var line = document.createElement('div');
+                    line.className = 'line';
+                    var span = document.createElement('span');
+                    span.className = 'info';
+                    span.textContent = '[MCP] AI agent created /etc/nginx/conf.d/api.conf';
+                    line.appendChild(span);
+                    term.appendChild(line);
+                    var line2 = document.createElement('div');
+                    line2.className = 'line';
+                    var span2 = document.createElement('span');
+                    span2.className = 'success';
+                    span2.textContent = '[MCP] nginx config updated successfully';
+                    line2.appendChild(span2);
+                    term.appendChild(line2);
+                    term.scrollTop = term.scrollHeight;
+                }
+            }, 2500);
+        }, 7500);
+    }
 })();
 </script>
