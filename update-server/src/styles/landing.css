@@ -4,23 +4,31 @@
     box-sizing: border-box;
 }
 :root {
-    --bg: #070710;
-    --surface: rgba(255, 255, 255, 0.035);
-    --surface-hover: rgba(255, 255, 255, 0.06);
-    --border: rgba(255, 255, 255, 0.07);
-    --border-hover: rgba(255, 255, 255, 0.12);
-    --text: #ececf4;
-    --muted: #7e7e96;
-    --muted-light: #a0a0b8;
-    --radius: 16px;
-    --radius-sm: 10px;
+    --bg: #0a0a0a;
+    --surface: oklch(0.269 0 0 / 0.5);
+    --surface-hover: oklch(0.269 0 0 / 0.8);
+    --border: oklch(1 0 0 / 10%);
+    --border-hover: oklch(1 0 0 / 15%);
+    --text: oklch(0.985 0 0);
+    --muted: oklch(0.708 0 0);
+    --muted-light: oklch(0.708 0 0);
+    --primary: oklch(0.541 0.281 293);
+    --primary-foreground: oklch(0.97 0.014 254.604);
+    --radius: 0.45rem;
+    --radius-sm: calc(0.45rem * 0.8);
 }
 html {
     scroll-behavior: smooth;
 }
 body {
     font-family:
-        -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
+        'Inter Variable',
+        -apple-system,
+        BlinkMacSystemFont,
+        'Segoe UI',
+        Roboto,
+        Helvetica,
+        Arial,
         sans-serif;
     background: var(--bg);
     color: var(--text);
@@ -114,10 +122,10 @@ body {
 .showcase {
     width: 100%;
     margin: 0;
-    border-radius: 14px;
+    border-radius: calc(var(--radius) * 1.4);
     overflow: hidden;
     border: 1px solid var(--border);
-    background: #0d0d18;
+    background: #0a0a0a;
 }
 .mock-window {
     display: flex;
@@ -129,8 +137,8 @@ body {
     align-items: center;
     gap: 8px;
     padding: 10px 16px;
-    background: #13131f;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    background: oklch(0.269 0 0 / 0.3);
+    border-bottom: 1px solid var(--border);
     flex-shrink: 0;
 }
 .mock-titlebar .dot {
@@ -160,8 +168,8 @@ body {
 }
 .mock-sidebar {
     width: 200px;
-    background: #0f0f1a;
-    border-right: 1px solid rgba(255, 255, 255, 0.06);
+    background: oklch(0.269 0 0 / 0.3);
+    border-right: 1px solid var(--border);
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -170,20 +178,20 @@ body {
     display: flex;
     padding: 8px;
     gap: 4px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    border-bottom: 1px solid oklch(1 0 0 / 7%);
 }
 .mock-sidebar-tab {
     flex: 1;
     padding: 6px 10px;
     font-size: 0.75rem;
     text-align: center;
-    border-radius: 6px;
+    border-radius: calc(var(--radius) * 0.6);
     color: var(--muted);
     font-weight: 500;
     white-space: nowrap;
 }
 .mock-sidebar-tab.active {
-    background: rgba(255, 255, 255, 0.08);
+    background: oklch(0.541 0.281 293 / 0.1);
     color: var(--text);
 }
 .mock-server-list {
@@ -196,15 +204,15 @@ body {
     align-items: center;
     gap: 10px;
     padding: 7px 10px;
-    border-radius: 6px;
+    border-radius: calc(var(--radius) * 0.6);
     margin-bottom: 2px;
     cursor: default;
 }
 .mock-server:hover {
-    background: rgba(255, 255, 255, 0.03);
+    background: oklch(0.269 0 0);
 }
 .mock-server.active {
-    background: rgba(255, 255, 255, 0.06);
+    background: oklch(0.541 0.281 293 / 0.1);
 }
 .mock-server-icon {
     width: 15px;
@@ -248,8 +256,8 @@ body {
     align-items: center;
     gap: 2px;
     padding: 0 8px;
-    background: #13131f;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    background: oklch(0.269 0 0 / 0.3);
+    border-bottom: 1px solid var(--border);
     height: 36px;
     flex-shrink: 0;
 }
@@ -260,20 +268,22 @@ body {
     padding: 6px 14px;
     font-size: 0.76rem;
     color: var(--muted);
-    border-radius: 6px 6px 0 0;
+    border-radius: calc(var(--radius) * 0.6) calc(var(--radius) * 0.6) 0 0;
     cursor: default;
     white-space: nowrap;
 }
 .mock-tab.active {
-    background: #0d0d18;
+    background: #0a0a0a;
     color: var(--text);
 }
 .mock-terminal {
     flex: 1;
-    background: #0a0a12;
+    background: #0a0a0a;
     padding: 14px 16px;
     overflow: hidden;
-    font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+    font-family:
+        'Geist Mono Variable', 'SF Mono', 'Fira Code', 'Cascadia Code',
+        Consolas, monospace;
     font-size: 0.82rem;
     line-height: 1.55;
 }
@@ -282,13 +292,13 @@ body {
     word-break: break-all;
 }
 .mock-terminal .prompt {
-    color: #a0a0b8;
+    color: oklch(0.708 0 0);
 }
 .mock-terminal .cmd {
-    color: #e8e8f0;
+    color: oklch(0.985 0 0);
 }
 .mock-terminal .output {
-    color: var(--muted-light);
+    color: oklch(0.708 0 0);
 }
 .mock-terminal .success {
     color: #4ade80;
@@ -309,7 +319,7 @@ body {
     display: inline-block;
     width: 8px;
     height: 14px;
-    background: #a0a0b8;
+    background: oklch(0.708 0 0);
     vertical-align: text-bottom;
     animation: blink 1s step-end infinite;
 }
@@ -328,17 +338,17 @@ body {
     align-items: center;
     gap: 10px;
     padding: 5px 14px;
-    background: #13131f;
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    background: oklch(0.269 0 0 / 0.3);
+    border-top: 1px solid var(--border);
     font-size: 0.72rem;
     color: var(--muted);
     flex-shrink: 0;
 }
 .mock-statusbar .badge {
     padding: 2px 8px;
-    border-radius: 4px;
-    background: rgba(74, 222, 128, 0.1);
-    color: #4ade80;
+    border-radius: calc(var(--radius) * 0.6);
+    background: oklch(0.541 0.281 293 / 0.1);
+    color: var(--primary);
     font-weight: 500;
 }
 .mock-statusbar .spacer {
@@ -1018,9 +1028,9 @@ footer a:hover {
     transform: translate(-50%, -50%);
     width: 84%;
     max-width: 340px;
-    background: #15151f;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 10px;
+    background: oklch(0.205 0 0);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
     padding: 14px 16px;
     z-index: 10;
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
@@ -1040,8 +1050,8 @@ footer a:hover {
 .mock-consent .mc-icon {
     width: 18px;
     height: 18px;
-    border-radius: 5px;
-    background: rgba(96, 165, 250, 0.15);
+    border-radius: calc(var(--radius) * 0.6);
+    background: oklch(0.541 0.281 293 / 0.15);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1050,7 +1060,7 @@ footer a:hover {
 .mock-consent .mc-icon svg {
     width: 12px;
     height: 12px;
-    color: #60a5fa;
+    color: var(--primary);
 }
 .mock-consent .mc-title {
     font-size: 0.78rem;
@@ -1064,10 +1074,12 @@ footer a:hover {
     line-height: 1.45;
 }
 .mock-consent .mc-params {
-    background: rgba(0, 0, 0, 0.3);
-    border-radius: 6px;
+    background: oklch(0.269 0 0);
+    border-radius: calc(var(--radius) * 0.6);
     padding: 8px 10px;
-    font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+    font-family:
+        'Geist Mono Variable', 'SF Mono', 'Fira Code', 'Cascadia Code',
+        Consolas, monospace;
     font-size: 0.68rem;
     color: var(--muted-light);
     margin-bottom: 10px;
@@ -1082,19 +1094,19 @@ footer a:hover {
 }
 .mock-consent .mc-btn {
     padding: 5px 14px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     font-size: 0.72rem;
     font-weight: 600;
     border: none;
     cursor: default;
 }
 .mock-consent .mc-deny {
-    background: rgba(255, 255, 255, 0.06);
+    background: oklch(0.269 0 0);
     color: var(--muted-light);
 }
 .mock-consent .mc-approve {
-    background: #4ade80;
-    color: #070710;
+    background: var(--primary);
+    color: var(--primary-foreground);
 }
 /* Responsive */
 @media (max-width: 1024px) {
