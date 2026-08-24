@@ -300,12 +300,8 @@ pub fn run() {
             commands::wsl::list_wsl_distributions,
             // Storage
             commands::storage::get_db_info,
-            commands::storage::migrate_database,
-            commands::storage::reset_db_location,
             commands::storage::open_db_folder,
             commands::storage::get_error_log_info,
-            commands::storage::set_error_log_location,
-            commands::storage::reset_error_log_location,
             commands::storage::open_error_log_folder,
             // Sync
             commands::sync::get_sync_config,

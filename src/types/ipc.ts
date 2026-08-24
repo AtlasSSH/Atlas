@@ -152,11 +152,6 @@ export interface ErrorLogInfo {
     sizeBytes: number;
 }
 
-export interface MigrationResult {
-    success: boolean;
-    message: string;
-}
-
 export interface SyncConfig {
     enabled: boolean;
     endpoint: string | null;
