@@ -33,6 +33,9 @@ const EXCLUDED_SETTING_KEYS: &[&str] = &[
     "last_import_folder",
     "device_id",
     "keys_directory",
+    "sftp_external_editor_path",
+    "sftp_default_download_dir",
+    "mcp_port",
 ];
 
 pub async fn serialize(pool: &SqlitePool) -> Result<SyncPayload, SyncError> {
