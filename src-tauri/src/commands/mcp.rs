@@ -5,6 +5,7 @@ use crate::infrastructure::database::settings_repo;
 use crate::state::AppState;
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager};
+use uuid::Uuid;
 
 fn get_pool(app: &AppHandle) -> Result<sqlx::SqlitePool, IpcError> {
     let state = app.state::<Mutex<AppState>>();
@@ -161,6 +162,23 @@ pub async fn set_session_mcp_access(app: AppHandle, session_id: String, enabled:
         enabled
     );
 
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_session_display_name(
+    app: AppHandle,
+    session_id: String,
+    display_name: String,
+) -> Result<(), IpcError> {
+    let sid = Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", format!("Invalid session ID: {}", e)))?;
+    let session_manager = {
+        let state = app.state::<Mutex<AppState>>();
+        let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+        s.session_manager.clone()
+    };
+    session_manager.set_session_display_name(sid, display_name).await;
     Ok(())
 }
 

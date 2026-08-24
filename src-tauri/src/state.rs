@@ -31,6 +31,7 @@ pub struct SessionInfo {
     pub hostname: Option<String>,
     pub username: Option<String>,
     pub exited: bool,
+    pub display_name: Option<String>,
 }
 
 const SCROLLBACK_MAX_BYTES: usize = 256 * 1024;
@@ -161,6 +162,13 @@ impl SessionManager {
         let mut sessions = self.sessions.lock().await;
         if let Some(info) = sessions.get_mut(&session_id) {
             info.exited = false;
+        }
+    }
+
+    pub async fn set_session_display_name(&self, session_id: Uuid, name: String) {
+        let mut sessions = self.sessions.lock().await;
+        if let Some(info) = sessions.get_mut(&session_id) {
+            info.display_name = Some(name);
         }
     }
 

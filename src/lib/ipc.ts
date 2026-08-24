@@ -435,6 +435,12 @@ export const setSessionMcpAccess = (
 ): Promise<void> =>
     invoke<void>('set_session_mcp_access', { sessionId, enabled });
 
+export const setSessionDisplayName = (
+    sessionId: string,
+    displayName: string,
+): Promise<void> =>
+    invoke<void>('set_session_display_name', { sessionId, displayName });
+
 // --- Storage commands ---
 
 export const getDbInfo = (): Promise<DbInfo> => invoke<DbInfo>('get_db_info');

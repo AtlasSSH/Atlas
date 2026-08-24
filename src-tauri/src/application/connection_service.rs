@@ -91,6 +91,7 @@ impl ConnectionService {
             hostname: Some(profile.hostname.clone()),
             username: Some(profile.username.clone()),
             exited: false,
+            display_name: None,
         };
         session_manager.insert_session_info(session_id, session_info).await;
 
