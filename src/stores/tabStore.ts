@@ -1,7 +1,12 @@
 import { create } from 'zustand';
 import { useConnectionStore } from '@/stores/connectionStore';
 import { useSftpStore } from '@/stores/sftpStore';
-import { upsertPinnedTab, deletePinnedTab, type PinnedTab } from '@/lib/ipc';
+import {
+    upsertPinnedTab,
+    deletePinnedTab,
+    setSessionDisplayName,
+    type PinnedTab,
+} from '@/lib/ipc';
 
 export type PaneContentType = 'terminal';
 
@@ -212,6 +217,17 @@ export const useTabStore = create<TabStore>((set, get) => ({
             const tab = tabs.find((t) => t.id === id);
             if (tab?.pinned) {
                 void persistPinnedTab(tab, state.tabs.indexOf(tab));
+            }
+            if (tab) {
+                const sessionIds = collectSessionIds(tab.paneLayout);
+                for (const sid of sessionIds) {
+                    void setSessionDisplayName(sid, name).catch((e) =>
+                        console.error(
+                            '[tabStore] Failed to update session display name:',
+                            e,
+                        ),
+                    );
+                }
             }
             return newState;
         }),

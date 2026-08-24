@@ -246,6 +246,10 @@ fn find_session_info(sessions: &[SessionInfo], session_id: &str) -> Option<Sessi
     sessions.iter().find(|s| s.session_id.to_string() == session_id).cloned()
 }
 
+fn session_display_name(s: &SessionInfo) -> String {
+    s.display_name.clone().or(s.profile_name.clone()).unwrap_or_else(|| "Unknown".to_string())
+}
+
 fn domain_to_string(e: &DomainError) -> String {
     e.to_string()
 }
@@ -286,7 +290,7 @@ pub async fn handle_tool_call(
         let session_info = find_session_info(&sessions, session_id);
         let session_name = session_info
             .as_ref()
-            .and_then(|s| s.profile_name.clone())
+            .map(|s| session_display_name(s))
             .unwrap_or_else(|| "Unknown".to_string());
 
         let consent_req = ConsentRequest {
@@ -332,7 +336,7 @@ pub async fn handle_tool_call(
         .and_then(|v| v.as_str())
         .unwrap_or("");
     let session_name = find_session_info(&sessions, session_id)
-        .and_then(|s| s.profile_name.clone())
+        .map(|s| session_display_name(&s))
         .unwrap_or_else(|| "Unknown".to_string());
 
     crate::infrastructure::mcp::consent::emit_activity(
@@ -371,7 +375,7 @@ async fn execute_tool(
                 .map(|s| {
                     json!({
                         "sessionId": s.session_id.to_string(),
-                        "profileName": s.profile_name,
+                        "profileName": session_display_name(s),
                         "hostname": s.hostname,
                         "username": s.username,
                         "terminalType": s.terminal_type,
