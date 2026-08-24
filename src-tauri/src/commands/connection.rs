@@ -82,32 +82,37 @@ pub async fn connect_ssh_inline(
         _ => return Err(IpcError::new("INVALID_INPUT", format!("Unknown auth type: {}", auth_type))),
     };
 
-    let id = profile_id
-        .as_deref()
-        .and_then(|pid| Uuid::parse_str(pid).ok())
-        .unwrap_or_else(Uuid::new_v4);
-    let now = chrono::Utc::now();
-    let profile = ServerProfile {
-        id,
-        name: format!("{}@{}", username, hostname),
-        hostname,
-        port,
-        username,
-        auth_type: auth,
-        credential_id: None,
-        private_key_path,
-        folder_id: None,
-        sort_order: 0,
-        startup_command: None,
-        terminal_prefs: Default::default(),
-        sftp_prefs: Default::default(),
-        connection_prefs: ConnectionPrefs::default(),
-        icon_color: None,
-        created_at: now,
-        updated_at: now,
-    };
-
     let session_manager = get_session_manager(&app)?;
+
+    let profile = if let Some(pid) = profile_id.as_deref() {
+        let mut p = ProfileService::get_profile(&pool, pid)
+            .await
+            .map_err(|e| IpcError::new("DB_ERROR", e.to_string()))?;
+        p.username = username;
+        p
+    } else {
+        let id = Uuid::new_v4();
+        let now = chrono::Utc::now();
+        ServerProfile {
+            id,
+            name: format!("{}@{}", username, hostname),
+            hostname,
+            port,
+            username,
+            auth_type: auth,
+            credential_id: None,
+            private_key_path,
+            folder_id: None,
+            sort_order: 0,
+            startup_command: None,
+            terminal_prefs: Default::default(),
+            sftp_prefs: Default::default(),
+            connection_prefs: ConnectionPrefs::default(),
+            icon_color: None,
+            created_at: now,
+            updated_at: now,
+        }
+    };
 
     let session_id = ConnectionService::connect(
         &app,
@@ -124,8 +129,8 @@ pub async fn connect_ssh_inline(
         &app,
         80,
         24,
-        None,
-        None,
+        profile.startup_command.as_deref(),
+        build_reconnect_config(&profile),
         pool.clone(),
         profile.clone(),
     )
