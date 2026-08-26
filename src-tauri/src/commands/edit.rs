@@ -21,6 +21,21 @@ use crate::infrastructure::database::settings_repo;
 use crate::infrastructure::sftp::file_provider::SftpFileProvider;
 use crate::state::AppState;
 
+fn launch_editor(editor_path: &str, file_path: &std::path::Path) -> std::io::Result<std::process::Child> {
+    #[cfg(target_os = "macos")]
+    if editor_path.ends_with(".app") {
+        return StdCommand::new("open")
+            .arg("-a")
+            .arg(editor_path)
+            .arg(file_path)
+            .spawn();
+    }
+
+    StdCommand::new(editor_path)
+        .arg(file_path)
+        .spawn()
+}
+
 fn get_pool(app: &AppHandle) -> Result<sqlx::SqlitePool, IpcError> {
     let state = app.state::<std::sync::Mutex<AppState>>();
     let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
@@ -219,10 +234,7 @@ pub async fn edit_remote_file(
 
         // Launch editor
         let child = if !editor_path_clone.is_empty() {
-            match StdCommand::new(&editor_path_clone)
-                .arg(&temp_path_clone)
-                .spawn()
-            {
+            match launch_editor(&editor_path_clone, &temp_path_clone) {
                 Ok(c) => Some(c),
                 Err(e) => {
                     tracing::error!(error = %e, editor = %editor_path_clone, "Failed to launch editor");
@@ -644,9 +656,7 @@ pub async fn reopen_edit_file(
         .unwrap_or_default();
 
     if !editor_path.is_empty() {
-        StdCommand::new(&editor_path)
-            .arg(&temp_path)
-            .spawn()
+        launch_editor(&editor_path, &temp_path)
             .map_err(|e| IpcError::new("EDITOR_LAUNCH_FAILED", format!("Failed to launch editor '{}': {}", editor_path, e)))?;
     } else {
         app.opener()
