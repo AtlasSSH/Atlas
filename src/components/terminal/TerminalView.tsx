@@ -160,6 +160,14 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         });
 
         const onResizeDisposable = term.onResize(({ cols, rows }) => {
+            const proposed = fit.proposeDimensions();
+            if (
+                proposed &&
+                (proposed.cols !== cols || proposed.rows !== rows)
+            ) {
+                requestAnimationFrame(() => fit.fit());
+                return;
+            }
             void resizeTerminal(sessionId, cols, rows).catch(() => {});
         });
 
