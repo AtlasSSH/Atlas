@@ -644,9 +644,15 @@ async fn execute_tool(
             let profile_id = session_info.profile_id
                 .ok_or("Cannot reconnect: session has no associated profile")?;
 
-            let profile = ProfileService::get_profile(pool, &profile_id.to_string())
+            let mut profile = ProfileService::get_profile(pool, &profile_id.to_string())
                 .await
                 .map_err(|e| e.to_string())?;
+
+            if let Some(ref stored_username) = session_info.username {
+                if stored_username != &profile.username {
+                    profile.username = stored_username.clone();
+                }
+            }
 
             let cached_password = session_manager.get_cached_password(sid).await;
 
