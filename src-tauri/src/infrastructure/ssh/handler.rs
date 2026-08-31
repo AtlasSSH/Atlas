@@ -2,11 +2,14 @@ use russh::client::{DisconnectReason, Handler};
 use russh::keys::HashAlg;
 use sqlx::SqlitePool;
 use tauri::AppHandle;
+use uuid::Uuid;
 
+use crate::events;
 use crate::infrastructure::ssh::host_keys::HostKeyResolverHandle;
 
 pub struct SshHandler {
     pub app_handle: AppHandle,
+    pub session_id: Uuid,
     pub hostname: String,
     pub port: u16,
     pub pool: SqlitePool,
@@ -76,6 +79,8 @@ impl Handler for SshHandler {
                 );
             }
         }
+        events::emit_connection_state(&self.app_handle, self.session_id, "disconnected");
+
         match reason {
             DisconnectReason::ReceivedDisconnect(_) => Ok(()),
             DisconnectReason::Error(e) => Err(e),

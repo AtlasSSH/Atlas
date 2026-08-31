@@ -1,6 +1,6 @@
 [package]
 name = "atlas"
-version = "0.6.3"
+version = "0.6.4"
 description = "Cross-platform desktop SSH/terminal client"
 authors = ["you"]
 edition = "2021"
@@ -46,6 +46,7 @@ s3 = { version = "0.1", features = ["async", "rustls"], default-features = false
 aes-gcm = "0.11"
 argon2 = "0.5"
 rand = "0.10"
+socket2 = "0.6"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = [

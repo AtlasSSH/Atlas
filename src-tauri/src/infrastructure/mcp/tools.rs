@@ -674,7 +674,7 @@ async fn execute_tool(
                 80,
                 24,
                 profile.startup_command.as_deref(),
-                build_reconnect_config(&profile),
+                build_reconnect_config(&profile, &pool).await,
                 pool.clone(),
                 profile.clone(),
             )
