@@ -295,7 +295,7 @@ pub async fn download_file(
 
     let tm = get_transfer_manager(&app)?;
     let transfer_id = tm
-        .start_transfer(sid, TransferDirection::Download, remote_path, local_path, None)
+        .start_transfer(sid, TransferDirection::Download, local_path, remote_path, None)
         .await
         .map_err(|e| IpcError::new("TRANSFER_FAILED", e.to_string()))?;
 
