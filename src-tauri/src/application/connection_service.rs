@@ -12,9 +12,15 @@ use crate::infrastructure::ssh::client::SshClient;
 use crate::infrastructure::ssh::pty::SshPtySession;
 use crate::state::{SessionInfo, SessionManager};
 
-pub fn build_reconnect_config(profile: &ServerProfile) -> Option<ReconnectConfig> {
+pub async fn build_reconnect_config(profile: &ServerProfile, pool: &SqlitePool) -> Option<ReconnectConfig> {
     let prefs = &profile.connection_prefs;
-    let auto_reconnect = prefs.auto_reconnect.unwrap_or(true);
+    let global_auto_reconnect = settings_repo::get_setting(pool, "ssh_auto_reconnect")
+        .await
+        .ok()
+        .flatten()
+        .map(|v| v == "true")
+        .unwrap_or(false);
+    let auto_reconnect = prefs.auto_reconnect.unwrap_or(global_auto_reconnect);
     if !auto_reconnect {
         return None;
     }
@@ -51,11 +57,12 @@ impl ConnectionService {
         let host_key_handle = session_manager.host_key_handle();
         let passphrase_handle = session_manager.passphrase_handle();
 
-        let (keepalive_interval, keepalive_max) = resolve_keepalive(profile, pool).await;
+        let (keepalive_interval, keepalive_max, connection_timeout) = resolve_keepalive(profile, pool).await;
 
         let client = SshClient::connect(
             app.clone(),
             pool.clone(),
+            session_id,
             &profile.hostname,
             profile.port,
             &profile.username,
@@ -67,6 +74,7 @@ impl ConnectionService {
             &session_manager.credential_cache,
             keepalive_interval,
             keepalive_max,
+            connection_timeout,
         )
         .await
         .map_err(|e| {
@@ -112,7 +120,7 @@ impl ConnectionService {
         pool: SqlitePool,
         profile: ServerProfile,
     ) -> Result<(), DomainError> {
-        let (keepalive_interval, _) = resolve_keepalive(&profile, &pool).await;
+        let (keepalive_interval, _, _) = resolve_keepalive(&profile, &pool).await;
         let mut client = session_manager
             .get_client(session_id)
             .await
@@ -211,10 +219,11 @@ impl ConnectionService {
 
         let host_key_handle = session_manager.host_key_handle();
         let passphrase_handle = session_manager.passphrase_handle();
-        let (keepalive_interval, keepalive_max) = resolve_keepalive(profile, pool).await;
+        let (keepalive_interval, keepalive_max, connection_timeout) = resolve_keepalive(profile, pool).await;
         let client = SshClient::connect(
             app.clone(),
             pool.clone(),
+            session_id,
             &profile.hostname,
             profile.port,
             &profile.username,
@@ -226,6 +235,7 @@ impl ConnectionService {
             &session_manager.credential_cache,
             keepalive_interval,
             keepalive_max,
+            connection_timeout,
         )
         .await
         .map_err(|e| {
@@ -283,7 +293,7 @@ async fn cleanup_session(sm: &SessionManager, sid: Uuid, code: i32, reason: &str
 async fn resolve_keepalive(
     profile: &ServerProfile,
     pool: &SqlitePool,
-) -> (Option<Duration>, usize) {
+) -> (Option<Duration>, usize, Option<Duration>) {
     let prefs = &profile.connection_prefs;
 
     let global_enabled = settings_repo::get_setting(pool, "ssh_keepalive_enabled")
@@ -298,18 +308,29 @@ async fn resolve_keepalive(
         .flatten()
         .and_then(|v| v.parse().ok())
         .unwrap_or(15u32);
+    let global_connect_timeout = settings_repo::get_setting(pool, "ssh_connection_timeout_secs")
+        .await
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse().ok())
+        .filter(|v: &u32| *v > 0);
 
     let enabled = prefs.keepalive_enabled.unwrap_or(global_enabled);
     let interval = prefs.keepalive_interval_secs.unwrap_or(global_interval);
+    let connect_timeout = prefs
+        .connection_timeout_secs
+        .filter(|v| *v > 0)
+        .or(global_connect_timeout)
+        .map(|v| Duration::from_secs(v as u64));
 
     if !enabled || interval == 0 {
-        return (None, 0);
+        return (None, 0, connect_timeout);
     }
     // keepalive_max = 0 disables the buggy keepalive timeout in russh 0.50
     // where server-initiated keepalives (GLOBAL_REQUEST) clear received_data,
     // preventing alive_timeouts from resetting and causing false KeepaliveTimeout
     // disconnects on idle sessions. Keepalive packets are still sent every interval.
-    (Some(Duration::from_secs(interval as u64)), 0)
+    (Some(Duration::from_secs(interval as u64)), 0, connect_timeout)
 }
 
 fn spawn_pty_read_loop(
@@ -403,11 +424,12 @@ fn spawn_pty_read_loop(
                             let host_key_handle = sm.host_key_handle();
                             let passphrase_handle = sm.passphrase_handle();
 
-                            let (ka_interval, ka_max) = resolve_keepalive(&profile, &pool).await;
+                            let (ka_interval, ka_max, ka_timeout) = resolve_keepalive(&profile, &pool).await;
                             let cached_password = sm.get_cached_password(sid).await;
                             let reconnect_result = SshClient::connect(
                                 app_handle.clone(),
                                 pool.clone(),
+                                sid,
                                 &profile.hostname,
                                 profile.port,
                                 &profile.username,
@@ -419,6 +441,7 @@ fn spawn_pty_read_loop(
                                 &sm.credential_cache,
                                 ka_interval,
                                 ka_max,
+                                ka_timeout,
                             )
                             .await;
 
@@ -437,6 +460,8 @@ fn spawn_pty_read_loop(
                                         }
                                     };
                                     sm.insert_client(sid, new_client).await;
+                                    sm.remove_sftp_session(sid).await;
+                                    sm.remove_home_dir(sid).await;
 
                                     let new_pty = Arc::new(SshPtySession::new(new_channel));
                                     sm.insert_pty(sid, new_pty.clone()).await;

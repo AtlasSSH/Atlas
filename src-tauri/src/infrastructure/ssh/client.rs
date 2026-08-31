@@ -6,8 +6,11 @@ use russh::keys::{self, Algorithm, HashAlg, PrivateKeyWithHashAlg};
 use russh::keys::agent::client::AgentClient;
 use russh::Channel;
 use russh_sftp::client::SftpSession;
+use socket2::{SockRef, TcpKeepalive};
 use sqlx::SqlitePool;
 use tauri::AppHandle;
+use tokio::net::TcpStream;
+use uuid::Uuid;
 
 use crate::domain::connection::models::AuthType;
 use crate::error::domain::DomainError;
@@ -25,6 +28,7 @@ impl SshClient {
     pub async fn connect(
         app_handle: AppHandle,
         pool: SqlitePool,
+        session_id: Uuid,
         hostname: &str,
         port: u16,
         username: &str,
@@ -36,6 +40,7 @@ impl SshClient {
         credential_cache: &SessionCredentialCache,
         keepalive_interval: Option<Duration>,
         keepalive_max: usize,
+        connection_timeout: Option<Duration>,
     ) -> Result<Self, DomainError> {
         let config = Arc::new(client::Config {
             keepalive_interval,
@@ -46,6 +51,7 @@ impl SshClient {
 
         let handler = SshHandler {
             app_handle: app_handle.clone(),
+            session_id,
             hostname: hostname.to_string(),
             port,
             pool: pool.clone(),
@@ -56,10 +62,39 @@ impl SshClient {
 
         tracing::info!("Connecting to {} as {} (auth: {:?})", addr, username, auth_type);
 
-        let mut handle = client::connect(config, &addr, handler)
+        let stream = if let Some(timeout) = connection_timeout {
+            tokio::time::timeout(timeout, TcpStream::connect(&addr))
+                .await
+                .map_err(|_| {
+                    tracing::error!("TCP connection timed out to {} after {:?}", addr, timeout);
+                    DomainError::ConnectionRefused(format!("Connection timed out after {:?}", timeout))
+                })?
+                .map_err(|e| {
+                    tracing::error!("TCP connection failed to {}: {}", addr, e);
+                    DomainError::ConnectionRefused(e.to_string())
+                })?
+        } else {
+            TcpStream::connect(&addr)
+                .await
+                .map_err(|e| {
+                    tracing::error!("TCP connection failed to {}: {}", addr, e);
+                    DomainError::ConnectionRefused(e.to_string())
+                })?
+        };
+
+        let keepalive = TcpKeepalive::new()
+            .with_time(Duration::from_secs(30))
+            .with_interval(Duration::from_secs(10))
+            .with_retries(3);
+        SockRef::from(&stream).set_tcp_keepalive(&keepalive).map_err(|e| {
+            tracing::warn!("Failed to set TCP keepalive on socket: {}", e);
+            DomainError::ConnectionRefused(format!("Failed to set TCP keepalive: {}", e))
+        })?;
+
+        let mut handle = client::connect_stream(config, stream, handler)
             .await
             .map_err(|e| {
-                tracing::error!("TCP connection failed to {}: {}", addr, e);
+                tracing::error!("SSH handshake failed to {}: {}", addr, e);
                 DomainError::ConnectionRefused(e.to_string())
             })?;
 

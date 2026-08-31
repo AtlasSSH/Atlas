@@ -2,10 +2,34 @@ use crate::error::ipc::IpcError;
 use crate::application::connection_service::{ConnectionService, build_reconnect_config};
 use crate::application::profile_service::ProfileService;
 use crate::domain::connection::models::{AuthType, ServerProfile, ConnectionPrefs};
+use crate::domain::credentials::store::CredentialStore;
 use crate::state::{AppState, SessionInfo};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager};
 use uuid::Uuid;
+
+async fn resolve_stored_password(
+    app: &AppHandle,
+    profile: &ServerProfile,
+    password: Option<&str>,
+) -> Result<Option<String>, IpcError> {
+    if password.is_some() || profile.auth_type != AuthType::Password {
+        return Ok(password.map(|s| s.to_string()));
+    }
+    let Some(ref cred_id) = profile.credential_id else {
+        return Ok(None);
+    };
+    let store = {
+        let state = app.state::<Mutex<AppState>>();
+        let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+        s.sync_credential_store.clone()
+    };
+    let stored = store
+        .get_credential(cred_id)
+        .await
+        .map_err(|e| IpcError::new("CREDENTIAL_STORE_ERROR", e.to_string()))?;
+    Ok(stored)
+}
 
 fn get_pool(app: &AppHandle) -> Result<sqlx::SqlitePool, IpcError> {
     let state = app.state::<Mutex<AppState>>();
@@ -37,6 +61,8 @@ pub async fn connect_ssh(
 
     let session_manager = get_session_manager(&app)?;
 
+    let password = resolve_stored_password(&app, &profile, password.as_deref()).await?;
+
     let session_id = ConnectionService::connect(
         &app,
         &pool,
@@ -53,7 +79,7 @@ pub async fn connect_ssh(
         80,
         24,
         profile.startup_command.as_deref(),
-        build_reconnect_config(&profile),
+        build_reconnect_config(&profile, &pool).await,
         pool.clone(),
         profile.clone(),
     )
@@ -114,6 +140,8 @@ pub async fn connect_ssh_inline(
         }
     };
 
+    let password = resolve_stored_password(&app, &profile, password.as_deref()).await?;
+
     let session_id = ConnectionService::connect(
         &app,
         &pool,
@@ -130,7 +158,7 @@ pub async fn connect_ssh_inline(
         80,
         24,
         profile.startup_command.as_deref(),
-        build_reconnect_config(&profile),
+        build_reconnect_config(&profile, &pool).await,
         pool.clone(),
         profile.clone(),
     )
@@ -178,6 +206,8 @@ pub async fn reconnect_session(
         }
     }
 
+    let password = resolve_stored_password(&app, &profile, password.as_deref()).await?;
+
     ConnectionService::reconnect(
         &app,
         &pool,
@@ -195,7 +225,7 @@ pub async fn reconnect_session(
         80,
         24,
         profile.startup_command.as_deref(),
-        build_reconnect_config(&profile),
+        build_reconnect_config(&profile, &pool).await,
         pool.clone(),
         profile.clone(),
     )
