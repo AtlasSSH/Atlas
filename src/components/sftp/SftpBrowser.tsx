@@ -126,6 +126,7 @@ import type {
     EditErrorEvent,
     EditStoppedEvent,
     EditTransferStartedEvent,
+    TransferCompleteEvent,
 } from '@/types/events';
 
 const EMPTY_PATHS: string[] = [];
@@ -733,8 +734,6 @@ export function SftpBrowser({
                     setError(extractErrorMessage(e));
                 }
             }
-            useSftpStore.getState().clearCachedDir(sessionId, currentPath);
-            fetchDir(currentPath);
         },
         [sessionId, currentPath, fetchDir],
     );
@@ -891,6 +890,38 @@ export function SftpBrowser({
             unlisteners.forEach((p) => p.then((un) => un()));
         };
     }, [sessionId]);
+
+    const uploadRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+        null,
+    );
+
+    useEffect(() => {
+        let cancelled = false;
+        const unlisten = listen<TransferCompleteEvent>(
+            EVENT_NAMES.TRANSFER_COMPLETE,
+            (e) => {
+                if (e.payload.sessionId !== sessionId) return;
+                const transfer =
+                    useTransferStore.getState().transfers[e.payload.transferId];
+                if (!transfer || transfer.direction !== 'upload') return;
+                if (uploadRefreshTimerRef.current)
+                    clearTimeout(uploadRefreshTimerRef.current);
+                uploadRefreshTimerRef.current = setTimeout(() => {
+                    if (cancelled) return;
+                    useSftpStore
+                        .getState()
+                        .clearCachedDir(sessionId, currentPath);
+                    fetchDir(currentPath);
+                }, 300);
+            },
+        );
+        return () => {
+            cancelled = true;
+            if (uploadRefreshTimerRef.current)
+                clearTimeout(uploadRefreshTimerRef.current);
+            unlisten.then((un) => un());
+        };
+    }, [sessionId, currentPath, fetchDir]);
 
     const handleMkdir = useCallback(async () => {
         if (!mkdirValue.trim()) return;
