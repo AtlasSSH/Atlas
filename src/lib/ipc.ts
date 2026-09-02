@@ -208,6 +208,19 @@ export const compressRemotePath = (
         format,
     });
 
+export const compressRemotePaths = (
+    sessionId: string,
+    paths: string[],
+    archiveName: string,
+    format: string,
+): Promise<ArchiveResult> =>
+    invoke<ArchiveResult>('compress_remote_paths', {
+        sessionId,
+        paths,
+        archiveName,
+        format,
+    });
+
 // --- Edit commands ---
 
 export const editRemoteFile = (

@@ -12,14 +12,96 @@ const VAULT_ACCOUNT: &str = "atlas-vault";
 
 const OLD_SYNC_KEYS: &[&str] = &["s3_sync_access_key", "s3_sync_secret_key", "s3_sync_passphrase"];
 
-pub struct KeyringStore;
+// --- macOS: security-framework with Touch ID ---
+#[cfg(target_os = "macos")]
+mod platform {
+    use super::{OLD_SYNC_KEYS, SERVICE_NAME, VAULT_ACCOUNT};
+    use crate::error::domain::DomainError;
+    use security_framework::access_control::{ProtectionMode, SecAccessControl};
+    use security_framework::passwords::{
+        delete_generic_password, generic_password, set_generic_password_options,
+        AccessControlOptions, PasswordOptions,
+    };
+    use std::collections::HashMap;
 
-impl KeyringStore {
-    pub fn new() -> Self {
-        Self
+    pub fn read_vault() -> Result<HashMap<String, String>, DomainError> {
+        let opts = PasswordOptions::new_generic_password(SERVICE_NAME, VAULT_ACCOUNT);
+        match generic_password(opts) {
+            Ok(data) => {
+                let json = String::from_utf8(data).unwrap_or_default();
+                let map: HashMap<String, String> =
+                    serde_json::from_str(&json).unwrap_or_default();
+                Ok(map)
+            }
+            Err(err) => {
+                if is_no_entry(&err) {
+                    Ok(HashMap::new())
+                } else {
+                    Err(DomainError::CredentialStore(err.to_string()))
+                }
+            }
+        }
     }
 
-    async fn read_vault(&self) -> Result<HashMap<String, String>, DomainError> {
+    pub fn write_vault(map: &HashMap<String, String>) -> Result<(), DomainError> {
+        let json = serde_json::to_string(map)
+            .map_err(|e| DomainError::CredentialStore(e.to_string()))?;
+
+        // Delete existing entry first — macOS can't update access control on an existing item.
+        let _ = delete_generic_password(SERVICE_NAME, VAULT_ACCOUNT);
+
+        let mut opts = PasswordOptions::new_generic_password(SERVICE_NAME, VAULT_ACCOUNT);
+        match SecAccessControl::create_with_protection(
+            Some(ProtectionMode::AccessibleWhenPasscodeSetThisDeviceOnly),
+            AccessControlOptions::USER_PRESENCE.bits(),
+        ) {
+            Ok(ac) => opts.set_access_control(ac),
+            Err(e) => tracing::warn!(
+                "Failed to create SecAccessControl (Touch ID unavailable): {}",
+                e
+            ),
+        }
+        set_generic_password_options(json.as_bytes(), opts)
+            .map_err(|e| DomainError::CredentialStore(e.to_string()))
+    }
+
+    pub fn read_old_key(id: &str) -> Option<String> {
+        let opts = PasswordOptions::new_generic_password(SERVICE_NAME, id);
+        match generic_password(opts) {
+            Ok(data) => Some(String::from_utf8(data).unwrap_or_default()),
+            Err(_) => None,
+        }
+    }
+
+    pub fn delete_old_key(id: &str) {
+        let _ = delete_generic_password(SERVICE_NAME, id);
+    }
+
+    pub fn migrate_old_keys() -> HashMap<String, String> {
+        let mut migrated = HashMap::new();
+        for key in OLD_SYNC_KEYS {
+            if let Some(secret) = read_old_key(key) {
+                migrated.insert((*key).to_string(), secret);
+            }
+            delete_old_key(key);
+        }
+        migrated
+    }
+
+    fn is_no_entry(err: &security_framework::base::Error) -> bool {
+        use security_framework_sys::base::errSecItemNotFound;
+        err.code() == errSecItemNotFound
+    }
+}
+
+// --- non-macOS: keyring crate fallback ---
+#[cfg(not(target_os = "macos"))]
+mod platform {
+    use super::{OLD_SYNC_KEYS, SERVICE_NAME, VAULT_ACCOUNT};
+    use crate::error::domain::DomainError;
+    use std::collections::HashMap;
+
+    pub fn read_vault() -> Result<HashMap<String, String>, DomainError> {
         let entry = keyring::Entry::new(SERVICE_NAME, VAULT_ACCOUNT)
             .map_err(|e| DomainError::CredentialStore(e.to_string()))?;
         match entry.get_password() {
@@ -33,7 +115,7 @@ impl KeyringStore {
         }
     }
 
-    async fn write_vault(&self, map: &HashMap<String, String>) -> Result<(), DomainError> {
+    pub fn write_vault(map: &HashMap<String, String>) -> Result<(), DomainError> {
         let entry = keyring::Entry::new(SERVICE_NAME, VAULT_ACCOUNT)
             .map_err(|e| DomainError::CredentialStore(e.to_string()))?;
         let json = serde_json::to_string(map)
@@ -43,7 +125,7 @@ impl KeyringStore {
             .map_err(|e| DomainError::CredentialStore(e.to_string()))
     }
 
-    async fn read_old_key(&self, id: &str) -> Option<String> {
+    pub fn read_old_key(id: &str) -> Option<String> {
         let entry = keyring::Entry::new(SERVICE_NAME, id).ok()?;
         match entry.get_password() {
             Ok(secret) => Some(secret),
@@ -51,21 +133,69 @@ impl KeyringStore {
         }
     }
 
-    async fn delete_old_key(&self, id: &str) {
+    pub fn delete_old_key(id: &str) {
         if let Ok(entry) = keyring::Entry::new(SERVICE_NAME, id) {
             let _ = entry.delete_credential();
         }
     }
 
-    async fn migrate_old_keys(&self) -> HashMap<String, String> {
+    pub fn migrate_old_keys() -> HashMap<String, String> {
         let mut migrated = HashMap::new();
         for key in OLD_SYNC_KEYS {
-            if let Some(secret) = self.read_old_key(key).await {
+            if let Some(secret) = read_old_key(key) {
                 migrated.insert((*key).to_string(), secret);
             }
-            self.delete_old_key(key).await;
+            delete_old_key(key);
         }
         migrated
+    }
+}
+
+pub struct KeyringStore;
+
+impl KeyringStore {
+    pub fn new() -> Self {
+        Self
+    }
+
+    async fn read_vault(&self) -> Result<HashMap<String, String>, DomainError> {
+        #[cfg(target_os = "macos")]
+        {
+            tokio::task::spawn_blocking(platform::read_vault)
+                .await
+                .map_err(|e| DomainError::CredentialStore(e.to_string()))?
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            platform::read_vault()
+        }
+    }
+
+    async fn write_vault(&self, map: &HashMap<String, String>) -> Result<(), DomainError> {
+        let map = map.clone();
+        #[cfg(target_os = "macos")]
+        {
+            tokio::task::spawn_blocking(move || platform::write_vault(&map))
+                .await
+                .map_err(|e| DomainError::CredentialStore(e.to_string()))?
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            platform::write_vault(&map)
+        }
+    }
+
+    async fn migrate_old_keys(&self) -> HashMap<String, String> {
+        #[cfg(target_os = "macos")]
+        {
+            tokio::task::spawn_blocking(platform::migrate_old_keys)
+                .await
+                .unwrap_or_default()
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            platform::migrate_old_keys()
+        }
     }
 }
 
@@ -92,6 +222,10 @@ impl CachedKeyringStore {
             loaded: AtomicBool::new(false),
             load_failed: AtomicBool::new(false),
         }
+    }
+
+    pub async fn preload(&self) -> Result<(), DomainError> {
+        self.ensure_loaded().await
     }
 
     async fn ensure_loaded(&self) -> Result<(), DomainError> {
@@ -130,6 +264,12 @@ impl CachedKeyringStore {
                 } else {
                     for (k, v) in &vault {
                         self.cache.set(k, v.clone());
+                    }
+                    // Re-write vault to apply Touch ID access control on entries
+                    // created by the old keyring crate (which had no SecAccessControl).
+                    // Write does not prompt, so this is invisible to the user.
+                    if let Err(e) = self.inner.write_vault(&vault).await {
+                        tracing::warn!("Failed to re-write vault with Touch ID: {}", e);
                     }
                 }
                 self.loaded.store(true, Ordering::Release);
