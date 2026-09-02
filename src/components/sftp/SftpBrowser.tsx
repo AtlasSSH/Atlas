@@ -7,6 +7,7 @@ import {
     useRef,
     Fragment,
 } from 'react';
+import { gsap } from 'gsap';
 import { useColumnResize } from '@/hooks/useColumnResize';
 import { useRubberBandSelect } from '@/hooks/useRubberBandSelect';
 import { useEditSessionEvents } from '@/hooks/useEditSessionEvents';
@@ -100,6 +101,7 @@ import {
     createRemoteDirectory,
     createRemoteFile,
     deleteRemotePaths,
+    cancelDeleteOperation,
     renameRemoteFile,
     uploadFile,
     downloadFile,
@@ -127,6 +129,7 @@ import { TransferPanel } from '@/components/sftp/TransferPanel';
 import { ResizeHandle } from '@/components/sftp/ResizeHandle';
 import { useDragDropUpload } from '@/hooks/useDragDropUpload';
 import { useDragOutDownload } from '@/hooks/useDragOutDownload';
+import { useDragInternalMove } from '@/hooks/useDragInternalMove';
 import { useTransferStore } from '@/stores/transferStore';
 import { listen } from '@tauri-apps/api/event';
 import { EVENT_NAMES } from '@/lib/events';
@@ -135,6 +138,7 @@ import type {
     EditStoppedEvent,
     EditTransferStartedEvent,
     TransferCompleteEvent,
+    SftpDragEndedItem,
 } from '@/types/events';
 
 const EMPTY_PATHS: string[] = [];
@@ -149,6 +153,12 @@ interface UploadItem {
 interface PendingUpload {
     items: UploadItem[];
     conflicts: UploadItem[];
+}
+
+interface PendingMove {
+    items: SftpDragEndedItem[];
+    targetFolder: string;
+    conflicts: SftpDragEndedItem[];
 }
 
 function formatBytes(bytes: number | null): string {
@@ -193,6 +203,7 @@ interface FileRowProps {
     entry: FileEntry;
     index: number;
     isSelected: boolean;
+    isDropTarget: boolean;
     selectedCount: number;
     onOpen: (entry: FileEntry) => void;
     onDownload: (entry: FileEntry) => void;
@@ -212,6 +223,7 @@ const FileRow = memo(function FileRow({
     entry,
     index,
     isSelected,
+    isDropTarget,
     selectedCount,
     onOpen,
     onDownload,
@@ -240,10 +252,12 @@ const FileRow = memo(function FileRow({
                 <TableRow
                     data-row-index={index}
                     data-row-path={entry.path}
+                    data-folder-path={entry.isDir ? entry.path : undefined}
                     draggable
                     onDragStart={(e) => onDragStart(e, entry.path)}
                     className={cn('cursor-pointer select-none', {
                         'bg-primary/10': isSelected,
+                        'bg-primary/20': isDropTarget,
                     })}
                     onClick={(e) => onSelect(entry, index, e)}
                     onDoubleClick={() => entry.isDir && onOpen(entry)}
@@ -521,10 +535,26 @@ export function SftpBrowser({
     const [pendingUpload, setPendingUpload] = useState<PendingUpload | null>(
         null,
     );
+    const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
 
     const sftpSettings = useSettingsStore((s) => s.settings.sftp);
     const inputRef = useRef<HTMLInputElement>(null);
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const conflictListRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!pendingUpload || !conflictListRef.current) return;
+        const ctx = gsap.context(() => {
+            gsap.from('.conflict-row', {
+                opacity: 0,
+                x: -12,
+                stagger: 0.05,
+                duration: 0.2,
+                ease: 'power2.out',
+            });
+        }, conflictListRef);
+        return () => ctx.revert();
+    }, [pendingUpload]);
 
     const fetchDir = useCallback(
         async (path: string) => {
@@ -1082,6 +1112,100 @@ export function SftpBrowser({
         onError: setError,
     });
 
+    const executeRemoteMove = useCallback(
+        async (
+            items: SftpDragEndedItem[],
+            targetFolder: string,
+            overwriteConflicts: boolean,
+            conflictItems?: SftpDragEndedItem[],
+        ) => {
+            const conflictSet = new Set(
+                (conflictItems ?? []).map((c) => c.remotePath),
+            );
+            for (const item of items) {
+                try {
+                    const destPath =
+                        targetFolder === '/'
+                            ? `/${item.name}`
+                            : `${targetFolder}/${item.name}`;
+
+                    if (
+                        overwriteConflicts &&
+                        conflictSet.has(item.remotePath)
+                    ) {
+                        await deleteRemotePaths(sessionId, [destPath]).catch(
+                            () => {},
+                        );
+                    }
+
+                    await renameRemoteFile(
+                        sessionId,
+                        item.remotePath,
+                        destPath,
+                    );
+                } catch (e) {
+                    setError(extractErrorMessage(e));
+                }
+            }
+
+            useSftpStore.getState().clearCachedDir(sessionId, currentPath);
+            useSftpStore.getState().clearCachedDir(sessionId, targetFolder);
+            await fetchDirRef.current(currentPath);
+        },
+        [sessionId, currentPath],
+    );
+
+    const handleInternalDrop = useCallback(
+        async (items: SftpDragEndedItem[], targetFolder: string) => {
+            const valid = items.filter((item) => {
+                const parentDir = item.remotePath.replace(/\/[^/]*$/, '');
+                if (parentDir === targetFolder) return false;
+                if (
+                    item.isDir &&
+                    (targetFolder === item.remotePath ||
+                        targetFolder.startsWith(`${item.remotePath}/`))
+                ) {
+                    return false;
+                }
+                return true;
+            });
+
+            if (valid.length === 0) return;
+
+            if (sftpSettings.confirmBeforeOverwrite) {
+                const conflictResults = await Promise.all(
+                    valid.map(async (item) => {
+                        const destPath =
+                            targetFolder === '/'
+                                ? `/${item.name}`
+                                : `${targetFolder}/${item.name}`;
+                        const existing = await statRemoteFile(
+                            sessionId,
+                            destPath,
+                        ).catch(() => null);
+                        return existing ? item : null;
+                    }),
+                );
+                const conflicts = conflictResults.filter(
+                    (c): c is SftpDragEndedItem => c !== null,
+                );
+                if (conflicts.length > 0) {
+                    setPendingMove({ items: valid, targetFolder, conflicts });
+                    return;
+                }
+            }
+
+            await executeRemoteMove(items, targetFolder, false);
+        },
+        [sessionId, sftpSettings.confirmBeforeOverwrite, executeRemoteMove],
+    );
+
+    const { dropTargetPath } = useDragInternalMove({
+        sessionId,
+        onInternalDrop: handleInternalDrop,
+        enabled: !!sessionId,
+    });
+
     useEffect(() => {
         const unlisteners: Promise<() => void>[] = [];
 
@@ -1247,6 +1371,14 @@ export function SftpBrowser({
         },
         [sessionId, deleteTargets, currentPath, fetchDir],
     );
+
+    const handleCancelDelete = useCallback(async () => {
+        try {
+            await cancelDeleteOperation(sessionId);
+        } catch {
+            // ignore — the delete loop will still finish
+        }
+    }, [sessionId]);
 
     const handleRowClick = useCallback(
         (entry: FileEntry, index: number, e: React.MouseEvent) => {
@@ -1704,6 +1836,9 @@ export function SftpBrowser({
                                             isSelected={selectedPaths.has(
                                                 entry.path,
                                             )}
+                                            isDropTarget={
+                                                dropTargetPath === entry.path
+                                            }
                                             selectedCount={selectedPaths.size}
                                             onOpen={handleOpen}
                                             onDownload={handleDownload}
@@ -1727,8 +1862,8 @@ export function SftpBrowser({
                             </Table>
                         )}
                         {isDragOver && (
-                            <div className='bg-background/40 pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 backdrop-blur-md'>
-                                <div className='bg-primary/10 text-primary flex size-10 items-center justify-center rounded-xl'>
+                            <div className='bg-background/40 animate-in fade-in zoom-in-95 pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 backdrop-blur-md duration-200'>
+                                <div className='bg-primary/10 text-primary animate-in fade-in scale-in-105 flex size-10 items-center justify-center rounded-xl duration-300'>
                                     <UploadIcon className='size-5' />
                                 </div>
                                 <span className='font-heading text-lg font-medium tracking-tight'>
@@ -1986,14 +2121,24 @@ export function SftpBrowser({
                         </div>
                     </ScrollArea>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                            variant='destructive'
-                            onClick={(e) => handleDeleteConfirm(e)}
-                            disabled={deleteLoading}
-                        >
-                            {deleteLoading ? 'Deleting...' : 'Delete'}
-                        </AlertDialogAction>
+                        <AlertDialogCancel disabled={deleteLoading}>
+                            Cancel
+                        </AlertDialogCancel>
+                        {deleteLoading ? (
+                            <Button
+                                variant='destructive'
+                                onClick={handleCancelDelete}
+                            >
+                                Cancel Delete
+                            </Button>
+                        ) : (
+                            <AlertDialogAction
+                                variant='destructive'
+                                onClick={(e) => handleDeleteConfirm(e)}
+                            >
+                                Delete
+                            </AlertDialogAction>
+                        )}
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
@@ -2012,11 +2157,14 @@ export function SftpBrowser({
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <ScrollArea className='max-h-48'>
-                        <div className='flex flex-col gap-1 py-1'>
+                        <div
+                            ref={conflictListRef}
+                            className='flex flex-col gap-1 py-1'
+                        >
                             {pendingUpload?.conflicts.map((item) => (
                                 <div
                                     key={item.remotePath}
-                                    className='flex items-center gap-2 text-xs'
+                                    className='conflict-row flex items-center gap-2 text-xs'
                                 >
                                     <FileIcon className='text-muted-foreground size-3.5 shrink-0' />
                                     <span className='truncate'>
@@ -2048,6 +2196,80 @@ export function SftpBrowser({
                                 const items = pendingUpload.items;
                                 setPendingUpload(null);
                                 executeUpload(items);
+                            }}
+                        >
+                            Overwrite All
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            {/* Move Conflict Confirmation */}
+            <AlertDialog
+                open={pendingMove !== null}
+                onOpenChange={(open) => !open && setPendingMove(null)}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Overwrite Files?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {pendingMove?.conflicts.length} file(s) already
+                            exist in {pendingMove?.targetFolder}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <ScrollArea className='max-h-48'>
+                        <div className='flex flex-col gap-1 py-1'>
+                            {pendingMove?.conflicts.map((item) => (
+                                <div
+                                    key={item.remotePath}
+                                    className='flex items-center gap-2 text-xs'
+                                >
+                                    <FileIcon className='text-muted-foreground size-3.5 shrink-0' />
+                                    <span className='truncate'>
+                                        {item.name}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    </ScrollArea>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            variant='outline'
+                            onClick={() => {
+                                if (!pendingMove) return;
+                                const { items, targetFolder, conflicts } =
+                                    pendingMove;
+                                const nonConflicts = items.filter(
+                                    (item) =>
+                                        !conflicts.some(
+                                            (c) =>
+                                                c.remotePath ===
+                                                item.remotePath,
+                                        ),
+                                );
+                                setPendingMove(null);
+                                executeRemoteMove(
+                                    nonConflicts,
+                                    targetFolder,
+                                    false,
+                                );
+                            }}
+                        >
+                            Skip All
+                        </AlertDialogAction>
+                        <AlertDialogAction
+                            onClick={() => {
+                                if (!pendingMove) return;
+                                const { items, targetFolder, conflicts } =
+                                    pendingMove;
+                                setPendingMove(null);
+                                executeRemoteMove(
+                                    items,
+                                    targetFolder,
+                                    true,
+                                    conflicts,
+                                );
                             }}
                         >
                             Overwrite All

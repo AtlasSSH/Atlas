@@ -1,7 +1,13 @@
-import { memo, useMemo, useCallback } from 'react';
+import { memo, useMemo, useCallback, useEffect, useRef, useState } from 'react';
+import { gsap } from 'gsap';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import {
     Collapsible,
     CollapsibleContent,
@@ -16,6 +22,10 @@ import {
     FileEditIcon,
     FolderOpenIcon,
     ArchiveIcon,
+    Trash2Icon,
+    CheckCircle2Icon,
+    XCircleIcon,
+    BanIcon,
 } from 'lucide-react';
 import { useTransferStore } from '@/stores/transferStore';
 import { useEditSessionStore } from '@/stores/editSessionStore';
@@ -48,6 +58,46 @@ function getProgressPercent(transferred: number, total: number | null): number {
     return Math.min(Math.round((transferred / total) * 100), 100);
 }
 
+function formatEta(secs: number | null): string {
+    if (!secs || secs <= 0) return '';
+    const m = Math.floor(secs / 60);
+    const s = Math.floor(secs % 60);
+    return m > 0 ? `${m}m ${s}s` : `${s}s`;
+}
+
+function AnimatedNumber({
+    value,
+    format,
+}: {
+    value: number;
+    format: (v: number) => string;
+}) {
+    const [display, setDisplay] = useState(value);
+    const displayRef = useRef(value);
+
+    useEffect(() => {
+        const obj = { val: displayRef.current };
+        const tween = gsap.to(obj, {
+            val: value,
+            duration: 0.4,
+            ease: 'power2.out',
+            overwrite: true,
+            onUpdate: () => {
+                displayRef.current = obj.val;
+                setDisplay(obj.val);
+            },
+        });
+        return () => {
+            tween.kill();
+        };
+    }, [value]);
+
+    return <>{format(display)}</>;
+}
+
+const RADIUS = 8;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
 const TransferItem = memo(function TransferItem({
     transfer,
     onCancel,
@@ -74,83 +124,209 @@ const TransferItem = memo(function TransferItem({
               ? UploadIcon
               : DownloadIcon;
 
+    const ringRef = useRef<SVGCircleElement>(null);
+
+    useEffect(() => {
+        if (!ringRef.current || isIndeterminate) return;
+        const ctx = gsap.context(() => {
+            gsap.to(ringRef.current, {
+                strokeDashoffset: CIRCUMFERENCE * (1 - percent / 100),
+                duration: 0.4,
+                ease: 'power2.out',
+            });
+        });
+        return () => ctx.revert();
+    }, [percent, isIndeterminate]);
+
+    useEffect(() => {
+        if (!isIndeterminate || !ringRef.current) return;
+        const ctx = gsap.context(() => {
+            const tl = gsap.timeline({ repeat: -1, yoyo: true });
+            tl.fromTo(
+                ringRef.current,
+                { strokeDashoffset: CIRCUMFERENCE * 0.75 },
+                {
+                    strokeDashoffset: CIRCUMFERENCE * 0.25,
+                    duration: 1,
+                    ease: 'power1.inOut',
+                },
+            );
+        });
+        return () => ctx.revert();
+    }, [isIndeterminate]);
+
+    const tooltipContent = (
+        <TooltipContent
+            side='top'
+            className='flex flex-col items-start gap-1.5 text-left'
+        >
+            <span className='font-medium'>{name}</span>
+            <div className='text-muted-foreground flex flex-col gap-0.5 whitespace-nowrap tabular-nums'>
+                {!isIndeterminate && (
+                    <span className='tabular-nums'>
+                        <AnimatedNumber
+                            value={percent}
+                            format={(v) => `${Math.round(v)}%`}
+                        />
+                        {' · '}
+                        <AnimatedNumber
+                            value={transfer.transferredBytes}
+                            format={formatBytes}
+                        />{' '}
+                        / {formatBytes(transfer.totalBytes)}
+                    </span>
+                )}
+                {isIndeterminate && (
+                    <span>{transfer.label || 'Working...'}</span>
+                )}
+                {transfer.speedBps ? (
+                    <span>
+                        <AnimatedNumber
+                            value={transfer.speedBps}
+                            format={formatSpeed}
+                        />
+                    </span>
+                ) : null}
+                {transfer.etaSecs ? (
+                    <span>
+                        ETA{' '}
+                        <AnimatedNumber
+                            value={transfer.etaSecs}
+                            format={formatEta}
+                        />
+                    </span>
+                ) : null}
+            </div>
+            {transfer.error ? (
+                <span className='text-destructive'>{transfer.error}</span>
+            ) : null}
+        </TooltipContent>
+    );
+
     return (
-        <div className='flex items-center gap-2 px-2 py-1.5'>
+        <div
+            className={cn(
+                'group animate-in fade-in slide-in-from-bottom-1 flex items-center gap-2 px-2 py-1.5 transition-colors duration-200',
+                'hover:bg-muted/40',
+            )}
+        >
             <Icon
-                className={cn('size-3.5 shrink-0', {
-                    'text-muted-foreground': isDone,
-                    'text-destructive': transfer.status === 'failed',
-                })}
+                className={cn(
+                    'size-3.5 shrink-0 transition-colors duration-200',
+                    {
+                        'text-muted-foreground': isDone,
+                        'text-destructive': transfer.status === 'failed',
+                        'text-primary': isRunning,
+                    },
+                )}
             />
-            <span className='max-w-30 min-w-0 shrink truncate text-xs font-medium'>
+            <span className='min-w-0 flex-1 shrink truncate text-xs font-medium'>
                 {name}
             </span>
+
             {isRunning && (
-                <>
-                    {isIndeterminate ? (
-                        <div className='bg-muted relative h-5 flex-1 overflow-hidden rounded-md'>
-                            <div className='bg-primary absolute inset-y-0 left-0 h-full w-full animate-pulse' />
-                            <span className='absolute inset-0 flex items-center justify-center text-[10px] font-medium mix-blend-difference'>
-                                {transfer.label || 'Working...'}
-                            </span>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <div className='relative size-5 shrink-0 cursor-default'>
+                            <svg
+                                className='size-5 -rotate-90'
+                                viewBox='0 0 20 20'
+                            >
+                                <circle
+                                    cx='10'
+                                    cy='10'
+                                    r={RADIUS}
+                                    fill='none'
+                                    strokeWidth='2'
+                                    className='text-muted stroke-current'
+                                />
+                                <circle
+                                    ref={ringRef}
+                                    cx='10'
+                                    cy='10'
+                                    r={RADIUS}
+                                    fill='none'
+                                    strokeWidth='2'
+                                    strokeLinecap='round'
+                                    className='text-primary stroke-current'
+                                    strokeDasharray={CIRCUMFERENCE}
+                                    strokeDashoffset={
+                                        isIndeterminate
+                                            ? CIRCUMFERENCE * 0.75
+                                            : CIRCUMFERENCE *
+                                              (1 - percent / 100)
+                                    }
+                                />
+                            </svg>
+                            {!isIndeterminate && (
+                                <span className='absolute inset-0 flex items-center justify-center text-[8px] font-medium tabular-nums'>
+                                    <AnimatedNumber
+                                        value={percent}
+                                        format={(v) => `${Math.round(v)}`}
+                                    />
+                                </span>
+                            )}
                         </div>
-                    ) : (
-                        <div className='bg-muted relative h-5 flex-1 overflow-hidden rounded-md'>
-                            <div
-                                className='bg-primary absolute inset-y-0 left-0 transition-[width] duration-300'
-                                style={{ width: `${percent}%` }}
-                            />
-                            <span className='absolute inset-0 flex items-center justify-center text-[10px] font-medium mix-blend-difference'>
-                                {percent}%
-                            </span>
-                        </div>
-                    )}
-                    {!isIndeterminate && (
-                        <span className='text-muted-foreground shrink-0 text-[10px]'>
-                            {formatBytes(transfer.transferredBytes)} /{' '}
-                            {formatBytes(transfer.totalBytes)}
-                            {transfer.speedBps
-                                ? ` · ${formatSpeed(transfer.speedBps)}`
-                                : ''}
-                        </span>
-                    )}
-                </>
+                    </TooltipTrigger>
+                    {tooltipContent}
+                </Tooltip>
             )}
-            {isDone && !isIndeterminate && (
-                <span className='text-muted-foreground ml-auto shrink-0 text-[10px]'>
-                    {formatBytes(transfer.totalBytes)}
-                </span>
-            )}
-            {isFailed && (
-                <span className='text-muted-foreground ml-auto shrink-0 text-[10px]'>
-                    {formatBytes(transfer.transferredBytes)}
-                    {transfer.error ? ` · ${transfer.error}` : ''}
-                </span>
-            )}
-            <div className='flex shrink-0 items-center gap-1'>
-                {isDone && (
-                    <Badge variant='default' className='h-5 px-1 text-[10px]'>
-                        Done
-                    </Badge>
-                )}
-                {transfer.status === 'failed' && (
-                    <Badge
-                        variant='destructive'
-                        className='h-5 px-1 text-[10px]'
+
+            {isDone && (
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <CheckCircle2Icon
+                            data-icon
+                            className={cn(
+                                'animate-in fade-in zoom-in-95 size-3.5 shrink-0 text-emerald-500 duration-200',
+                            )}
+                        />
+                    </TooltipTrigger>
+                    <TooltipContent
+                        side='top'
+                        className='flex flex-col items-start gap-0.5 text-left'
                     >
-                        Failed
-                    </Badge>
-                )}
-                {transfer.status === 'cancelled' && (
-                    <Badge variant='outline' className='h-5 px-1 text-[10px]'>
-                        Cancelled
-                    </Badge>
-                )}
-                {transfer.status === 'queued' && (
-                    <Badge variant='secondary' className='h-5 px-1 text-[10px]'>
-                        Queued
-                    </Badge>
-                )}
+                        <span className='font-medium'>{name}</span>
+                        <span>{formatBytes(transfer.totalBytes)}</span>
+                    </TooltipContent>
+                </Tooltip>
+            )}
+
+            {transfer.status === 'failed' && (
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <XCircleIcon
+                            data-icon
+                            className={cn(
+                                'animate-in fade-in slide-in-from-right-1 text-destructive size-3.5 shrink-0 duration-200',
+                            )}
+                        />
+                    </TooltipTrigger>
+                    <TooltipContent
+                        side='top'
+                        className='flex flex-col gap-0.5'
+                    >
+                        <span className='font-medium'>{name}</span>
+                        <span>{formatBytes(transfer.transferredBytes)}</span>
+                        {transfer.error ? (
+                            <span className='text-destructive'>
+                                {transfer.error}
+                            </span>
+                        ) : null}
+                    </TooltipContent>
+                </Tooltip>
+            )}
+
+            {transfer.status === 'cancelled' && (
+                <BanIcon
+                    data-icon
+                    className={cn(
+                        'animate-in fade-in text-muted-foreground size-3.5 shrink-0 duration-150',
+                    )}
+                />
+            )}
+
+            <div className='flex shrink-0 items-center gap-1'>
                 {isRunning && (
                     <Button
                         variant='ghost'
@@ -165,7 +341,7 @@ const TransferItem = memo(function TransferItem({
                     <Button
                         variant='ghost'
                         size='icon'
-                        className='size-5'
+                        className='size-5 opacity-0 transition-opacity duration-150 group-hover:opacity-100'
                         onClick={() => onRetry(transfer.id)}
                     >
                         <RotateCcwIcon className='size-3' />
@@ -190,18 +366,32 @@ const EditSessionItem = memo(function EditSessionItem({
     const name = session.remotePath.split('/').pop() || session.remotePath;
 
     return (
-        <div className='flex items-center gap-2 px-2 py-1.5'>
+        <div
+            className={cn(
+                'group animate-in fade-in slide-in-from-bottom-1 flex items-center gap-2 px-2 py-1.5 transition-colors duration-200',
+                'hover:bg-muted/40',
+            )}
+        >
             <FileEditIcon
-                className={cn('size-3.5 shrink-0', {
-                    'text-muted-foreground': !session.editorRunning,
-                })}
+                className={cn(
+                    'size-3.5 shrink-0 transition-colors duration-200',
+                    {
+                        'text-muted-foreground': !session.editorRunning,
+                        'text-primary': session.editorRunning,
+                    },
+                )}
             />
             <span className='max-w-40 min-w-0 shrink truncate text-xs font-medium'>
                 {name}
             </span>
             <Badge
                 variant={session.editorRunning ? 'default' : 'outline'}
-                className='h-5 px-1 text-[10px]'
+                className={cn(
+                    'h-5 px-1 text-[10px]',
+                    session.editorRunning
+                        ? 'animate-in fade-in zoom-in-95 duration-200'
+                        : 'animate-in fade-in duration-150',
+                )}
             >
                 {session.editorRunning ? 'Running' : 'Stopped'}
             </Badge>
@@ -209,7 +399,7 @@ const EditSessionItem = memo(function EditSessionItem({
                 <Button
                     variant='ghost'
                     size='icon'
-                    className='size-5'
+                    className='size-5 opacity-0 transition-opacity duration-150 group-hover:opacity-100'
                     onClick={() => onReopen(session.editId)}
                 >
                     <FolderOpenIcon className='size-3' />
@@ -217,7 +407,7 @@ const EditSessionItem = memo(function EditSessionItem({
                 <Button
                     variant='ghost'
                     size='icon'
-                    className='size-5'
+                    className='size-5 opacity-0 transition-opacity duration-150 group-hover:opacity-100'
                     onClick={() => onCancel(session.editId)}
                 >
                     <XIcon className='size-3' />
@@ -255,6 +445,27 @@ export function TransferPanel({ sessionId }: TransferPanelProps) {
         (t) => t.status === 'running' || t.status === 'queued',
     ).length;
 
+    const activeTransfers = useMemo(
+        () =>
+            sessionTransfers.filter(
+                (t) => t.status === 'running' || t.status === 'queued',
+            ),
+        [sessionTransfers],
+    );
+
+    const finishedTransfers = useMemo(
+        () =>
+            sessionTransfers.filter(
+                (t) =>
+                    t.status === 'completed' ||
+                    t.status === 'failed' ||
+                    t.status === 'cancelled',
+            ),
+        [sessionTransfers],
+    );
+
+    const hasCompleted = finishedTransfers.length > 0;
+
     const handleCancelEdit = useCallback(
         async (editId: string) => {
             const { stopEditFile } = await import('@/lib/ipc');
@@ -273,7 +484,7 @@ export function TransferPanel({ sessionId }: TransferPanelProps) {
         return null;
 
     return (
-        <div className='bg-muted/30 max-h-48 overflow-y-auto'>
+        <div className='bg-muted/30 max-h-48 overflow-y-auto border-t'>
             {sessionTransfers.length > 0 && (
                 <Collapsible defaultOpen>
                     <div className='flex items-center gap-2 px-2 py-1'>
@@ -283,23 +494,43 @@ export function TransferPanel({ sessionId }: TransferPanelProps) {
                                 size='icon'
                                 className='size-6'
                             >
-                                <ChevronDownIcon data-icon className='size-3' />
+                                <ChevronDownIcon
+                                    data-icon
+                                    className='size-3 transition-transform duration-200 data-[state=closed]:-rotate-90'
+                                />
                             </Button>
                         </CollapsibleTrigger>
                         <span className='text-xs font-medium'>
                             Transfers ({activeCount} active)
                         </span>
-                        <Button
-                            variant='ghost'
-                            size='sm'
-                            className='ml-auto h-6 text-xs'
-                            onClick={() => clearCompleted()}
-                        >
-                            Clear done
-                        </Button>
+                        {hasCompleted && (
+                            <Button
+                                variant='ghost'
+                                size='sm'
+                                className='ml-auto h-6 text-xs'
+                                onClick={() => clearCompleted()}
+                            >
+                                <Trash2Icon data-icon='inline-start' />
+                                Clear done
+                            </Button>
+                        )}
                     </div>
-                    <CollapsibleContent>
-                        {sessionTransfers.map((transfer, i) => (
+                    <CollapsibleContent className='data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:slide-in-from-top-2 data-[state=closed]:animate-out data-[state=closed]:fade-out data-[state=closed]:slide-out-to-top-2 duration-200'>
+                        {activeTransfers.map((transfer, i) => (
+                            <div key={transfer.id}>
+                                {i > 0 && <Separator />}
+                                <TransferItem
+                                    transfer={transfer}
+                                    onCancel={cancelTransfer}
+                                    onRetry={retryTransfer}
+                                />
+                            </div>
+                        ))}
+                        {activeTransfers.length > 0 &&
+                            finishedTransfers.length > 0 && (
+                                <Separator className='bg-border/50 my-0.5' />
+                            )}
+                        {finishedTransfers.map((transfer, i) => (
                             <div key={transfer.id}>
                                 {i > 0 && <Separator />}
                                 <TransferItem
@@ -321,14 +552,17 @@ export function TransferPanel({ sessionId }: TransferPanelProps) {
                                 size='icon'
                                 className='size-6'
                             >
-                                <ChevronDownIcon data-icon className='size-3' />
+                                <ChevronDownIcon
+                                    data-icon
+                                    className='size-3 transition-transform duration-200 data-[state=closed]:-rotate-90'
+                                />
                             </Button>
                         </CollapsibleTrigger>
                         <span className='text-xs font-medium'>
                             Edit Sessions ({sessionEditSessions.length})
                         </span>
                     </div>
-                    <CollapsibleContent>
+                    <CollapsibleContent className='data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:slide-in-from-top-2 data-[state=closed]:animate-out data-[state=closed]:fade-out data-[state=closed]:slide-out-to-top-2 duration-200'>
                         {sessionEditSessions.map((session, i) => (
                             <div key={session.editId}>
                                 {i > 0 && <Separator />}

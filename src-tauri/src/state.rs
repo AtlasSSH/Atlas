@@ -3,6 +3,7 @@ use std::sync::Arc;
 use sqlx::SqlitePool;
 use tauri::ipc::Channel;
 use tokio::sync::Mutex;
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use russh_sftp::client::SftpSession;
@@ -51,6 +52,7 @@ pub struct SessionManager {
     pub passphrase_resolver: PassphraseResolver,
     pub credential_cache: SessionCredentialCache,
     pub cached_passwords: Mutex<HashMap<Uuid, String>>,
+    pub delete_cancel_tokens: Mutex<HashMap<Uuid, CancellationToken>>,
 }
 
 impl SessionManager {
@@ -70,6 +72,7 @@ impl SessionManager {
             passphrase_resolver: PassphraseResolver::new(),
             credential_cache: SessionCredentialCache::new(),
             cached_passwords: Mutex::new(HashMap::new()),
+            delete_cancel_tokens: Mutex::new(HashMap::new()),
         }
     }
 
@@ -282,6 +285,20 @@ impl SessionManager {
 
     pub async fn remove_cached_password(&self, session_id: Uuid) {
         self.cached_passwords.lock().await.remove(&session_id);
+    }
+
+    pub async fn register_delete_cancel(&self, session_id: Uuid, token: CancellationToken) {
+        self.delete_cancel_tokens.lock().await.insert(session_id, token);
+    }
+
+    pub async fn cancel_delete(&self, session_id: Uuid) {
+        if let Some(token) = self.delete_cancel_tokens.lock().await.get(&session_id) {
+            token.cancel();
+        }
+    }
+
+    pub async fn remove_delete_cancel(&self, session_id: Uuid) {
+        self.delete_cancel_tokens.lock().await.remove(&session_id);
     }
 }
 

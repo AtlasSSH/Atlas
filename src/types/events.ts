@@ -120,6 +120,26 @@ export interface SyncStartedEvent {
     direction: string;
 }
 
+export interface SftpDragMovedEvent {
+    sessionId: string;
+    x: number;
+    y: number;
+}
+
+export interface SftpDragEndedItem {
+    remotePath: string;
+    name: string;
+    isDir: boolean;
+}
+
+export interface SftpDragEndedEvent {
+    sessionId: string;
+    operation: 'copy' | 'none';
+    x: number;
+    y: number;
+    items: SftpDragEndedItem[];
+}
+
 export const EVENT_NAMES = {
     TERMINAL_EXIT: 'terminal:exit',
     CONNECTION_STATE: 'connection:state',
@@ -141,6 +161,8 @@ export const EVENT_NAMES = {
     SYNC_PUSH_COMPLETE: 'sync:push-complete',
     SYNC_ERROR: 'sync:error',
     SYNC_STARTED: 'sync:started',
+    SFTP_DRAG_MOVED: 'sftp-drag:moved',
+    SFTP_DRAG_ENDED: 'sftp-drag:ended',
 } as const;
 
 export type EventName = (typeof EVENT_NAMES)[keyof typeof EVENT_NAMES];

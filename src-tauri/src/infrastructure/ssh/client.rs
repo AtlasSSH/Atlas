@@ -53,8 +53,81 @@ impl SshClient {
 
         tracing::info!("Connecting to {} as {} (auth: {:?})", addr, username, auth_type);
 
+        let pre_decoded_key: Option<russh::keys::PrivateKey> = if matches!(auth_type, AuthType::PrivateKey) {
+            let key_path = private_key_path.ok_or_else(|| DomainError::PrivateKeyNotFound("No key path".to_string()))?;
+            tracing::info!("Pre-decoding private key {} for {}", key_path, addr);
+
+            let key_content = std::fs::read_to_string(key_path)
+                .map_err(|e| {
+                    tracing::error!("Failed to read key file {}: {}", key_path, e);
+                    DomainError::PrivateKeyNotFound(e.to_string())
+                })?;
+
+            let is_encrypted = crate::infrastructure::ssh::key_parser::is_encrypted_key(std::path::Path::new(key_path))
+                .map_err(|e| {
+                    tracing::error!("Failed to check if key is encrypted: {}", e);
+                    DomainError::InvalidPrivateKey(e)
+                })?;
+
+            tracing::info!("Key {} encrypted: {}", key_path, is_encrypted);
+
+            let key = if is_encrypted {
+                let identity = KeyIdentity {
+                    key_path: key_path.to_string(),
+                    fingerprint: None,
+                };
+                let mut error: Option<String> = None;
+
+                loop {
+                    if let Some(cached) = credential_cache.get(&identity) {
+                        match keys::decode_secret_key(&key_content, Some(&cached)) {
+                            Ok(key) => break key,
+                            Err(_) => {
+                                tracing::warn!("Cached passphrase invalid for {}, removing", key_path);
+                                credential_cache.remove(&identity);
+                                error = Some("Incorrect passphrase, please try again".to_string());
+                                continue;
+                            }
+                        }
+                    }
+
+                    tracing::info!("Requesting passphrase from user for {}", key_path);
+                    let (pass, remember) = passphrase_resolver
+                        .request_passphrase(&app_handle, key_path, None, error.as_deref())
+                        .await
+                        .map_err(|e| {
+                            tracing::error!("Passphrase request failed: {}", e);
+                            DomainError::InvalidPrivateKey(e)
+                        })?;
+
+                    match keys::decode_secret_key(&key_content, Some(&pass)) {
+                        Ok(key) => {
+                            if remember {
+                                credential_cache.set(&identity, pass);
+                            }
+                            break key;
+                        }
+                        Err(e) => {
+                            tracing::warn!("Failed to decrypt key {}: {:?}", key_path, e);
+                            error = Some("Incorrect passphrase, please try again".to_string());
+                        }
+                    }
+                }
+            } else {
+                keys::decode_secret_key(&key_content, None)
+                    .map_err(|e| {
+                        tracing::error!("Failed to parse key: {:?}", e);
+                        DomainError::InvalidPrivateKey(format!("{:?}", e))
+                    })?
+            };
+
+            Some(key)
+        } else {
+            None
+        };
+
         let backoff = [Duration::from_millis(500), Duration::from_millis(1000), Duration::from_millis(2000)];
-        let mut last_err: Option<DomainError> = None;
+        let mut last_err: Option<DomainError>;
         let mut attempt: usize = 0;
 
         let mut handle = loop {
@@ -136,73 +209,8 @@ impl SshClient {
                     })?
             }
             AuthType::PrivateKey => {
-                let key_path = private_key_path.ok_or_else(|| DomainError::PrivateKeyNotFound("No key path".to_string()))?;
-                tracing::info!("Authenticating with private key {} to {}", key_path, addr);
-
-                let key_content = std::fs::read_to_string(key_path)
-                    .map_err(|e| {
-                        tracing::error!("Failed to read key file {}: {}", key_path, e);
-                        DomainError::PrivateKeyNotFound(e.to_string())
-                    })?;
-
-                let is_encrypted = crate::infrastructure::ssh::key_parser::is_encrypted_key(std::path::Path::new(key_path))
-                    .map_err(|e| {
-                        tracing::error!("Failed to check if key is encrypted: {}", e);
-                        DomainError::InvalidPrivateKey(e)
-                    })?;
-
-                tracing::info!("Key {} encrypted: {}", key_path, is_encrypted);
-
-                let key = if is_encrypted {
-                    let identity = KeyIdentity {
-                        key_path: key_path.to_string(),
-                        fingerprint: None,
-                    };
-                    let mut error: Option<String> = None;
-
-                    loop {
-                        if let Some(cached) = credential_cache.get(&identity) {
-                            match keys::decode_secret_key(&key_content, Some(&cached)) {
-                                Ok(key) => break key,
-                                Err(_) => {
-                                    tracing::warn!("Cached passphrase invalid for {}, removing", key_path);
-                                    credential_cache.remove(&identity);
-                                    error = Some("Incorrect passphrase, please try again".to_string());
-                                    continue;
-                                }
-                            }
-                        }
-
-                        tracing::info!("Requesting passphrase from user for {}", key_path);
-                        let (pass, remember) = passphrase_resolver
-                            .request_passphrase(&app_handle, key_path, None, error.as_deref())
-                            .await
-                            .map_err(|e| {
-                                tracing::error!("Passphrase request failed: {}", e);
-                                DomainError::InvalidPrivateKey(e)
-                            })?;
-
-                        match keys::decode_secret_key(&key_content, Some(&pass)) {
-                            Ok(key) => {
-                                if remember {
-                                    credential_cache.set(&identity, pass);
-                                }
-                                break key;
-                            }
-                            Err(e) => {
-                                tracing::warn!("Failed to decrypt key {}: {:?}", key_path, e);
-                                error = Some("Incorrect passphrase, please try again".to_string());
-                            }
-                        }
-                    }
-                } else {
-                    keys::decode_secret_key(&key_content, None)
-                        .map_err(|e| {
-                            tracing::error!("Failed to parse key: {:?}", e);
-                            DomainError::InvalidPrivateKey(format!("{:?}", e))
-                        })?
-                };
-
+                tracing::info!("Authenticating with private key to {}", addr);
+                let key = pre_decoded_key.expect("key pre-decoded for PrivateKey auth");
                 let key_with_hash = PrivateKeyWithHashAlg::new(
                     Arc::new(key),
                     Some(HashAlg::Sha256),

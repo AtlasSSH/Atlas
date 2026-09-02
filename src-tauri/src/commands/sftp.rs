@@ -33,6 +33,10 @@ fn get_transfer_manager(app: &AppHandle) -> Result<Arc<TransferManager>, IpcErro
         .ok_or_else(|| IpcError::new("NOT_INITIALIZED", "Transfer manager not initialized"))
 }
 
+fn shell_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
 fn validate_remote_path(path: &str) -> Result<(), IpcError> {
     if path.contains('\0') {
         return Err(IpcError::new(
@@ -188,13 +192,44 @@ pub async fn delete_remote_paths(
     paths: Vec<String>,
 ) -> Result<(), IpcError> {
     let sm = get_session_manager(&app)?;
-    let provider = ensure_provider(&sm, &session_id).await?;
 
     tracing::info!(session_id = %session_id, count = paths.len(), "Batch deleting remote paths");
+
+    // Fast path: try rm -rf via SSH exec (single round-trip, server-side).
+    // Falls back to SFTP per-path deletion if exec fails (e.g. Windows OpenSSH).
+    let sid = Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?;
+
+    let quoted: Vec<String> = paths.iter().map(|p| shell_quote(p)).collect();
+    let command = format!("rm -rf {}", quoted.join(" "));
+
+    match sm.exec_for_session(sid, &command).await {
+        Ok((_stdout, _stderr, exit_code)) if exit_code == 0 => {
+            tracing::info!(session_id = %session_id, "Batch delete via rm -rf succeeded");
+            return Ok(());
+        }
+        Ok((_, stderr, exit_code)) => {
+            tracing::warn!(session_id = %session_id, exit_code, stderr = %stderr, "rm -rf failed, falling back to SFTP per-path deletion");
+        }
+        Err(e) => {
+            tracing::warn!(session_id = %session_id, error = %e, "SSH exec failed, falling back to SFTP per-path deletion");
+        }
+    }
+
+    // Fallback: SFTP per-path deletion with cancellation support.
+    let provider = ensure_provider(&sm, &session_id).await?;
+
+    let cancel_token = tokio_util::sync::CancellationToken::new();
+    sm.register_delete_cancel(sid, cancel_token.clone()).await;
 
     let mut first_error: Option<IpcError> = None;
 
     for path in &paths {
+        if cancel_token.is_cancelled() {
+            tracing::info!(session_id = %session_id, "Delete operation cancelled by user");
+            break;
+        }
+
         if let Err(e) = validate_remote_path(path) {
             if first_error.is_none() {
                 first_error = Some(e);
@@ -214,7 +249,7 @@ pub async fn delete_remote_paths(
         };
 
         let result = if is_dir {
-            provider.remove_dir_recursive(path).await
+            provider.remove_dir_recursive_cancellable(path, &cancel_token).await
         } else {
             provider.remove_file(path).await
         };
@@ -227,11 +262,25 @@ pub async fn delete_remote_paths(
         }
     }
 
+    sm.remove_delete_cancel(sid).await;
+
     if let Some(e) = first_error {
         Err(e)
     } else {
         Ok(())
     }
+}
+
+#[tauri::command]
+pub async fn cancel_delete_operation(
+    app: AppHandle,
+    session_id: String,
+) -> Result<(), IpcError> {
+    let sid = Uuid::parse_str(&session_id)
+        .map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?;
+    let sm = get_session_manager(&app)?;
+    sm.cancel_delete(sid).await;
+    Ok(())
 }
 
 #[tauri::command]
