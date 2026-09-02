@@ -2,7 +2,7 @@
 
 use std::ffi::c_void;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use block2::DynBlock;
@@ -24,6 +24,7 @@ use tauri::AppHandle;
 use uuid::Uuid;
 
 use super::{sanitize_relative, DragDownloadItem, DragPrefetch};
+use crate::events::{emit_sftp_drag_ended, emit_sftp_drag_moved, DragEndedItem};
 
 enum DragState {
     FileDrag {
@@ -53,7 +54,10 @@ struct PromiseDelegateIvars {
     app_handle: AppHandle,
     session_id: Uuid,
     pending_writes: Arc<AtomicUsize>,
+    all_items: Arc<Vec<DragEndedItem>>,
 }
+
+static LAST_MOVED_EMIT_MS: AtomicU64 = AtomicU64::new(0);
 
 fn drag_image() -> Retained<NSImage> {
     let size = NSSize::new(64.0, 64.0);
@@ -519,14 +523,49 @@ define_class!(
             tracing::info!(?point, "promise draggingSession:willBeginAtPoint:");
         }
 
+        #[unsafe(method(draggingSession:movedToPoint:))]
+        fn dragging_session_moved(
+            &self,
+            _session: &NSDraggingSession,
+            point: NSPoint,
+        ) {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0);
+            let last = LAST_MOVED_EMIT_MS.load(Ordering::Relaxed);
+            if now.wrapping_sub(last) < 33 {
+                return;
+            }
+            LAST_MOVED_EMIT_MS.store(now, Ordering::Relaxed);
+
+            let ivars = self.ivars();
+            emit_sftp_drag_moved(&ivars.app_handle, ivars.session_id, point.x, point.y);
+        }
+
         #[unsafe(method(draggingSession:endedAtPoint:operation:))]
         fn dragging_session_ended(
             &self,
             _session: &NSDraggingSession,
-            _point: NSPoint,
+            point: NSPoint,
             operation: NSDragOperation,
         ) {
             tracing::info!(?operation, "Promise drag session ended");
+
+            let ivars = self.ivars();
+            let op_str = if operation == NSDragOperation::None {
+                "none"
+            } else {
+                "copy"
+            };
+            emit_sftp_drag_ended(
+                &ivars.app_handle,
+                ivars.session_id,
+                op_str,
+                point.x,
+                point.y,
+                &ivars.all_items,
+            );
 
             {
                 let mut guard = match DRAG_STATE.lock() {
@@ -595,6 +634,21 @@ pub fn run_promises_drag_on_main_thread(
 
     let pending_writes = Arc::new(AtomicUsize::new(0));
 
+    let all_items: Arc<Vec<DragEndedItem>> = Arc::new(
+        items
+            .iter()
+            .map(|it| DragEndedItem {
+                remote_path: it
+                    .files
+                    .first()
+                    .map(|f| f.remote_path.clone())
+                    .unwrap_or_default(),
+                name: it.display_name.clone(),
+                is_dir: it.is_dir,
+            })
+            .collect(),
+    );
+
     let mut delegates: Vec<Retained<PromiseDragDelegate>> = Vec::with_capacity(file_count);
     let mut providers: Vec<Retained<NSFilePromiseProvider>> = Vec::with_capacity(file_count);
     let mut dragging_items: Vec<Retained<NSDraggingItem>> = Vec::with_capacity(file_count);
@@ -606,6 +660,7 @@ pub fn run_promises_drag_on_main_thread(
             app_handle: app_handle.clone(),
             session_id,
             pending_writes: pending_writes.clone(),
+            all_items: all_items.clone(),
         });
         let delegate: Retained<PromiseDragDelegate> = unsafe { msg_send![super(delegate), init] };
 

@@ -199,6 +199,25 @@
     background: var(--terminal-scrollbar-thumb-hover);
 }
 
+/* Shimmer animation for indeterminate progress bars */
+@keyframes shimmer {
+    0% {
+        transform: translateX(-100%);
+    }
+    100% {
+        transform: translateX(100%);
+    }
+}
+
+.shimmer-bar {
+    background: linear-gradient(
+        90deg,
+        transparent,
+        var(--color-primary),
+        transparent
+    );
+}
+
 /* xterm.js v6 custom scrollbar override */
 .xterm .xterm-scrollable-element > .scrollbar {
     width: 4px !important;

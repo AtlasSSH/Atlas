@@ -21,6 +21,8 @@ pub const SYNC_PULL_COMPLETE: &str = "sync:pull-complete";
 pub const SYNC_PUSH_COMPLETE: &str = "sync:push-complete";
 pub const SYNC_ERROR: &str = "sync:error";
 pub const SYNC_STARTED: &str = "sync:started";
+pub const SFTP_DRAG_MOVED: &str = "sftp-drag:moved";
+pub const SFTP_DRAG_ENDED: &str = "sftp-drag:ended";
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -404,4 +406,55 @@ pub struct SyncStartedPayload {
 
 pub fn emit_sync_started(app: &AppHandle, direction: &str) {
     let _ = app.emit(SYNC_STARTED, SyncStartedPayload { direction: direction.to_string() });
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SftpDragMovedPayload {
+    pub session_id: String,
+    pub x: f64,
+    pub y: f64,
+}
+
+pub fn emit_sftp_drag_moved(app: &AppHandle, session_id: Uuid, x: f64, y: f64) {
+    let _ = app.emit(SFTP_DRAG_MOVED, SftpDragMovedPayload {
+        session_id: session_id.to_string(),
+        x,
+        y,
+    });
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DragEndedItem {
+    pub remote_path: String,
+    pub name: String,
+    pub is_dir: bool,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SftpDragEndedPayload {
+    pub session_id: String,
+    pub operation: String,
+    pub x: f64,
+    pub y: f64,
+    pub items: Vec<DragEndedItem>,
+}
+
+pub fn emit_sftp_drag_ended(
+    app: &AppHandle,
+    session_id: Uuid,
+    operation: &str,
+    x: f64,
+    y: f64,
+    items: &[DragEndedItem],
+) {
+    let _ = app.emit(SFTP_DRAG_ENDED, SftpDragEndedPayload {
+        session_id: session_id.to_string(),
+        operation: operation.to_string(),
+        x,
+        y,
+        items: items.to_vec(),
+    });
 }

@@ -156,6 +156,9 @@ export const deleteRemotePaths = (
     paths: string[],
 ): Promise<void> => invoke<void>('delete_remote_paths', { sessionId, paths });
 
+export const cancelDeleteOperation = (sessionId: string): Promise<void> =>
+    invoke<void>('cancel_delete_operation', { sessionId });
+
 export const renameRemoteFile = (
     sessionId: string,
     from: string,

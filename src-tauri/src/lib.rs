@@ -232,6 +232,7 @@ pub fn run() {
             commands::sftp::delete_remote_file,
             commands::sftp::delete_remote_directory,
             commands::sftp::delete_remote_paths,
+            commands::sftp::cancel_delete_operation,
             commands::sftp::rename_remote_file,
             commands::sftp::upload_file,
             commands::sftp::download_file,

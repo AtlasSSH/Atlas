@@ -4,6 +4,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use russh_sftp::client::SftpSession;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio_util::sync::CancellationToken;
 
 use crate::domain::files::models::FileEntry;
 use crate::domain::files::provider::FileProvider;
@@ -16,6 +17,42 @@ pub struct SftpFileProvider {
 impl SftpFileProvider {
     pub fn new(session: Arc<SftpSession>) -> Self {
         Self { session }
+    }
+
+    pub async fn remove_dir_recursive_cancellable(
+        &self,
+        path: &str,
+        cancel: &CancellationToken,
+    ) -> Result<(), DomainError> {
+        if cancel.is_cancelled() {
+            return Ok(());
+        }
+
+        let entries = self.list_dir(path).await?;
+
+        for entry in &entries {
+            if cancel.is_cancelled() {
+                return Ok(());
+            }
+
+            if entry.is_symlink {
+                if let Err(e) = self.remove_file(&entry.path).await {
+                    tracing::warn!(path = %entry.path, error = %e, "Failed to remove symlink during recursive delete");
+                    return Err(e);
+                }
+            } else if entry.is_dir {
+                Box::pin(self.remove_dir_recursive_cancellable(&entry.path, cancel)).await?;
+            } else {
+                if let Err(e) = self.remove_file(&entry.path).await {
+                    tracing::warn!(path = %entry.path, error = %e, "Failed to remove file during recursive delete");
+                    return Err(e);
+                }
+            }
+        }
+
+        self.remove_dir(path).await?;
+        tracing::info!(path = %path, "Recursively removed SFTP directory");
+        Ok(())
     }
 }
 

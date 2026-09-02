@@ -48,5 +48,6 @@ pub fn set_titlebar_color(app: &tauri::AppHandle, theme: &str) {
     });
 }
 
+
 #[cfg(not(target_os = "macos"))]
 pub fn set_titlebar_color(_app: &tauri::AppHandle, _theme: &str) {}
