@@ -24,6 +24,7 @@ const DEFAULT_SETTINGS: AppSettings = {
         defaultAuthMethod: 'private_key',
         defaultUsername: '',
         keysDirectory: '',
+        rememberPassphrase: false,
     },
     sftp: {
         showHiddenFiles: false,

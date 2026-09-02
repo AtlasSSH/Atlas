@@ -82,6 +82,9 @@ pub async fn get_settings(app: AppHandle) -> Result<AppSettings, IpcError> {
     if let Ok(Some(val)) = settings_repo::get_setting(pool, "ssh_default_username").await {
         settings.ssh.default_username = val;
     }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "ssh_remember_passphrase").await {
+        settings.ssh.remember_passphrase = val == "true";
+    }
     if let Ok(Some(dir)) = settings_repo::get_setting(pool, "keys_directory").await {
         settings.ssh.keys_directory = dir;
     } else {
@@ -166,6 +169,7 @@ pub async fn update_settings(app: AppHandle, settings: serde_json::Value) -> Res
         ("ssh_reconnect_backoff_max_ms", &settings.ssh.reconnect_backoff_max_ms.to_string()),
         ("ssh_default_auth_method", settings.ssh.default_auth_method.as_str()),
         ("ssh_default_username", settings.ssh.default_username.as_str()),
+        ("ssh_remember_passphrase", if settings.ssh.remember_passphrase { "true" } else { "false" }),
         ("sftp_show_hidden_files", if settings.sftp.show_hidden_files { "true" } else { "false" }),
         ("sftp_default_download_dir", settings.sftp.default_download_dir.as_str()),
         ("sftp_transfer_concurrency", &settings.sftp.transfer_concurrency.to_string()),
@@ -270,6 +274,7 @@ pub struct SshSettings {
     pub default_auth_method: String,
     pub default_username: String,
     pub keys_directory: String,
+    pub remember_passphrase: bool,
 }
 
 impl Default for SshSettings {
@@ -286,6 +291,7 @@ impl Default for SshSettings {
             default_auth_method: "private_key".to_string(),
             default_username: String::new(),
             keys_directory: String::new(),
+            remember_passphrase: false,
         }
     }
 }

@@ -91,6 +91,7 @@ export interface SshSettings {
     defaultAuthMethod: string;
     defaultUsername: string;
     keysDirectory: string;
+    rememberPassphrase: boolean;
 }
 
 export interface SftpSettings {
