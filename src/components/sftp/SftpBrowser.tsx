@@ -284,11 +284,6 @@ const FileRow = memo(function FileRow({
                                 className='truncate text-xs'
                                 role='button'
                                 tabIndex={0}
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (entry.isDir) onOpen(entry);
-                                    else onEdit(entry);
-                                }}
                                 onKeyDown={(e) => {
                                     if (e.key !== 'Enter') return;
                                     if (entry.isDir) onOpen(entry);
