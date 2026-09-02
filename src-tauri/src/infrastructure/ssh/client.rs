@@ -308,6 +308,53 @@ impl SshClient {
         Ok(Arc::new(session))
     }
 
+    pub async fn exec(&self, command: &str) -> Result<(String, String, i32), DomainError> {
+        tracing::debug!(command = %command, "Executing remote command");
+
+        let mut channel = self.handle.channel_open_session()
+            .await
+            .map_err(|e| DomainError::Terminal(format!("exec channel open failed: {}", e)))?;
+
+        channel.exec(true, command)
+            .await
+            .map_err(|e| DomainError::Terminal(format!("exec request failed: {}", e)))?;
+
+        let mut stdout = Vec::new();
+        let mut stderr = Vec::new();
+
+        loop {
+            let Some(msg) = channel.wait().await else {
+                break;
+            };
+
+            match msg {
+                russh::ChannelMsg::Data { ref data } => {
+                    stdout.extend_from_slice(data);
+                }
+                russh::ChannelMsg::ExtendedData { ref data, ext } => {
+                    if ext == 1 {
+                        stderr.extend_from_slice(data);
+                    }
+                }
+                russh::ChannelMsg::ExitStatus { exit_status } => {
+                    let stdout_str = String::from_utf8_lossy(&stdout).into_owned();
+                    let stderr_str = String::from_utf8_lossy(&stderr).into_owned();
+                    tracing::debug!(exit_status, "Remote command finished");
+                    return Ok((stdout_str, stderr_str, exit_status as i32));
+                }
+                russh::ChannelMsg::Eof | russh::ChannelMsg::Close => {
+                    break;
+                }
+                _ => {}
+            }
+        }
+
+        let stdout_str = String::from_utf8_lossy(&stdout).into_owned();
+        let stderr_str = String::from_utf8_lossy(&stderr).into_owned();
+        tracing::debug!("Remote command finished (no exit status received)");
+        Ok((stdout_str, stderr_str, -1))
+    }
+
     pub async fn disconnect(self) -> Result<(), DomainError> {
         self.handle
             .disconnect(russh::Disconnect::ByApplication, "", "en")

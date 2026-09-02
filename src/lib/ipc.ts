@@ -22,6 +22,7 @@ import type {
     ErrorLogInfo,
     SyncConfig,
     SyncFileConfig,
+    ArchiveResult,
 } from '@/types/ipc';
 export type { McpConsentRequest, McpActivityEvent } from '@/types/ipc';
 import type { TerminalSearchResult } from '@/types/terminal';
@@ -187,6 +188,25 @@ export const startSftpDrag = (
     transferIds: string[],
 ): Promise<void> =>
     invoke<void>('start_sftp_drag', { sessionId, items, transferIds });
+
+// --- Archive commands ---
+
+export const extractRemoteArchive = (
+    sessionId: string,
+    path: string,
+): Promise<ArchiveResult> =>
+    invoke<ArchiveResult>('extract_remote_archive', { sessionId, path });
+
+export const compressRemotePath = (
+    sessionId: string,
+    path: string,
+    format: string,
+): Promise<ArchiveResult> =>
+    invoke<ArchiveResult>('compress_remote_path', {
+        sessionId,
+        path,
+        format,
+    });
 
 // --- Edit commands ---
 

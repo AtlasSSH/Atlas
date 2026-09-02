@@ -173,6 +173,13 @@ export interface SyncFileConfig {
     pullIntervalSecs: number | null;
 }
 
+export interface ArchiveResult {
+    success: boolean;
+    stdout: string;
+    stderr: string;
+    exitCode: number;
+}
+
 export type {
     ServerProfile,
     Folder,

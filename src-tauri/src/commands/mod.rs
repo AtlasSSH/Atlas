@@ -1,3 +1,4 @@
+pub mod archive;
 pub mod connection;
 pub mod credentials;
 pub mod edit;
