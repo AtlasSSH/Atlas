@@ -30,6 +30,7 @@ import {
 import { useTransferStore } from '@/stores/transferStore';
 import { useEditSessionStore } from '@/stores/editSessionStore';
 import { cn } from '@/lib/utils';
+import { Spinner } from '@/components/ui/spinner';
 import type { TransferMeta } from '@/types/domain';
 import type { EditSessionInfo } from '@/types/ipc';
 
@@ -224,7 +225,13 @@ const TransferItem = memo(function TransferItem({
                 {name}
             </span>
 
-            {isRunning && (
+            {isRunning && transfer.direction === 'compress' && (
+                <div className='flex size-5 shrink-0 items-center justify-center'>
+                    <Spinner className='text-primary size-3.5' />
+                </div>
+            )}
+
+            {isRunning && transfer.direction !== 'compress' && (
                 <Tooltip>
                     <TooltipTrigger asChild>
                         <div className='relative size-5 shrink-0 cursor-default'>

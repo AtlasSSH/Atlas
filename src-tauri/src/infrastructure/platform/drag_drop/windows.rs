@@ -32,7 +32,8 @@ use windows::Win32::System::Ole::{
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use windows::Win32::UI::Shell::FILEDESCRIPTORW;
-use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowThreadProcessId, POINT};
+use windows::Win32::Foundation::POINT;
+use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowThreadProcessId};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -632,7 +633,7 @@ pub fn start_sftp_drag(
         &drag_ended_items,
     );
 
-    Ok()
+    Ok(())
 }
 
 struct DragContext {
