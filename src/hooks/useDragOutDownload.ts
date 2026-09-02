@@ -159,6 +159,7 @@ export function useDragOutDownload({
                 remotePath: entry.path,
                 name: entry.name,
                 isDir: entry.isDir,
+                size: entry.size,
             }));
 
             const transferIds = items.map(() => crypto.randomUUID());

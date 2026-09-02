@@ -210,6 +210,16 @@
     }
 }
 
+/* Animated dash flow for dropzone border */
+@keyframes dash-flow {
+    to {
+        stroke-dashoffset: -24;
+    }
+}
+.dash-flow-border {
+    animation: dash-flow 1.2s linear infinite;
+}
+
 .shimmer-bar {
     background: linear-gradient(
         90deg,
