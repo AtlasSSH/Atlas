@@ -42,6 +42,9 @@ import {
     ContextMenuGroup,
     ContextMenuItem,
     ContextMenuSeparator,
+    ContextMenuSub,
+    ContextMenuSubContent,
+    ContextMenuSubTrigger,
     ContextMenuTrigger,
 } from '@/components/ui/context-menu';
 import {
@@ -87,6 +90,8 @@ import {
     PinIcon,
     PlusIcon,
     XIcon,
+    FileArchiveIcon,
+    ArchiveIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -103,6 +108,8 @@ import {
     pickLocalFile,
     pickLocalFolder,
     walkLocalDirectory,
+    extractRemoteArchive,
+    compressRemotePath,
 } from '@/lib/ipc';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useSftpStore } from '@/stores/sftpStore';
@@ -165,6 +172,22 @@ function shortenPath(path: string): string {
     return `/${segments[0]}/.../${segments.slice(-2).join('/')}`;
 }
 
+const ARCHIVE_EXTENSIONS = [
+    '.zip',
+    '.tar',
+    '.tar.gz',
+    '.tgz',
+    '.tar.bz2',
+    '.tbz2',
+    '.tar.xz',
+    '.txz',
+];
+
+function isArchiveFile(name: string): boolean {
+    const lower = name.toLowerCase();
+    return ARCHIVE_EXTENSIONS.some((ext) => lower.endsWith(ext));
+}
+
 interface FileRowProps {
     entry: FileEntry;
     index: number;
@@ -173,6 +196,8 @@ interface FileRowProps {
     onOpen: (entry: FileEntry) => void;
     onDownload: (entry: FileEntry) => void;
     onEdit: (entry: FileEntry) => void;
+    onExtract: (entry: FileEntry) => void;
+    onCompress: (entry: FileEntry, format: string) => void;
     onBatchDownload: () => void;
     onRename: (entry: FileEntry) => void;
     onDelete: (entry: FileEntry) => void;
@@ -189,6 +214,8 @@ const FileRow = memo(function FileRow({
     onOpen,
     onDownload,
     onEdit,
+    onExtract,
+    onCompress,
     onBatchDownload,
     onRename,
     onDelete,
@@ -294,6 +321,39 @@ const FileRow = memo(function FileRow({
                                     Edit
                                 </ContextMenuItem>
                             )}
+                            {!entry.isDir && isArchiveFile(entry.name) && (
+                                <ContextMenuItem
+                                    onClick={() => onExtract(entry)}
+                                >
+                                    <FileArchiveIcon data-icon='inline-start' />
+                                    Extract Here
+                                </ContextMenuItem>
+                            )}
+                            <ContextMenuSub>
+                                <ContextMenuSubTrigger>
+                                    <ArchiveIcon data-icon='inline-start' />
+                                    Compress
+                                </ContextMenuSubTrigger>
+                                <ContextMenuSubContent>
+                                    <ContextMenuItem
+                                        onClick={() => onCompress(entry, 'zip')}
+                                    >
+                                        ZIP (.zip)
+                                    </ContextMenuItem>
+                                    <ContextMenuItem
+                                        onClick={() =>
+                                            onCompress(entry, 'tar.gz')
+                                        }
+                                    >
+                                        Tar.gz (.tar.gz)
+                                    </ContextMenuItem>
+                                    <ContextMenuItem
+                                        onClick={() => onCompress(entry, 'tar')}
+                                    >
+                                        Tar (.tar)
+                                    </ContextMenuItem>
+                                </ContextMenuSubContent>
+                            </ContextMenuSub>
                             <ContextMenuItem onClick={() => onRename(entry)}>
                                 <PencilIcon data-icon='inline-start' />
                                 Rename
@@ -691,6 +751,51 @@ export function SftpBrowser({
         [sessionId],
     );
 
+    const handleExtract = useCallback(
+        async (entry: FileEntry) => {
+            try {
+                const result = await extractRemoteArchive(
+                    sessionId,
+                    entry.path,
+                );
+                if (!result.success) {
+                    setError(
+                        result.stderr ||
+                            `Extraction failed with exit code ${result.exitCode}`,
+                    );
+                } else {
+                    handleRefresh();
+                }
+            } catch (e) {
+                setError(extractErrorMessage(e));
+            }
+        },
+        [sessionId, handleRefresh],
+    );
+
+    const handleCompress = useCallback(
+        async (entry: FileEntry, format: string) => {
+            try {
+                const result = await compressRemotePath(
+                    sessionId,
+                    entry.path,
+                    format,
+                );
+                if (!result.success) {
+                    setError(
+                        result.stderr ||
+                            `Compression failed with exit code ${result.exitCode}`,
+                    );
+                } else {
+                    handleRefresh();
+                }
+            } catch (e) {
+                setError(extractErrorMessage(e));
+            }
+        },
+        [sessionId, handleRefresh],
+    );
+
     const executeUpload = useCallback(
         async (items: UploadItem[]) => {
             if (items.length === 0) return;
@@ -923,21 +1028,25 @@ export function SftpBrowser({
         };
     }, [sessionId, currentPath, fetchDir]);
 
-    const handleMkdir = useCallback(async () => {
-        if (!mkdirValue.trim()) return;
-        const path = currentPath.endsWith('/')
-            ? `${currentPath}${mkdirValue.trim()}`
-            : `${currentPath}/${mkdirValue.trim()}`;
-        try {
-            await createRemoteDirectory(sessionId, path);
-            setMkdirValue('');
-            setMkdirDialogOpen(false);
-            useSftpStore.getState().clearCachedDir(sessionId, currentPath);
-            fetchDir(currentPath);
-        } catch (e) {
-            setError(extractErrorMessage(e));
-        }
-    }, [sessionId, currentPath, mkdirValue, fetchDir]);
+    const handleMkdir = useCallback(
+        async (e?: React.SyntheticEvent) => {
+            if (!mkdirValue.trim()) return;
+            e?.preventDefault();
+            const path = currentPath.endsWith('/')
+                ? `${currentPath}${mkdirValue.trim()}`
+                : `${currentPath}/${mkdirValue.trim()}`;
+            try {
+                await createRemoteDirectory(sessionId, path);
+                setMkdirValue('');
+                setMkdirDialogOpen(false);
+                useSftpStore.getState().clearCachedDir(sessionId, currentPath);
+                fetchDir(currentPath);
+            } catch (e) {
+                setError(extractErrorMessage(e));
+            }
+        },
+        [sessionId, currentPath, mkdirValue, fetchDir],
+    );
 
     const openNewFileDialog = useCallback(() => {
         setNewFileValue('');
@@ -948,6 +1057,7 @@ export function SftpBrowser({
     const handleNewFile = useCallback(
         async (e?: React.SyntheticEvent) => {
             if (!newFileValue.trim()) return;
+            e?.preventDefault();
             const path = currentPath.endsWith('/')
                 ? `${currentPath}${newFileValue.trim()}`
                 : `${currentPath}/${newFileValue.trim()}`;
@@ -963,6 +1073,7 @@ export function SftpBrowser({
                 await createRemoteFile(sessionId, path);
                 setNewFileValue('');
                 setNewFileError(null);
+                setNewFileDialogOpen(false);
                 useSftpStore.getState().clearCachedDir(sessionId, currentPath);
                 fetchDir(currentPath);
             } catch (err) {
@@ -983,25 +1094,29 @@ export function SftpBrowser({
         setDeleteTargets(selected);
     }, [entries, selectedPaths]);
 
-    const handleDeleteConfirm = useCallback(async () => {
-        if (deleteTargets.length === 0) return;
-        setDeleteLoading(true);
-        try {
-            const paths = deleteTargets.map((t) => t.path);
-            await deleteRemotePaths(sessionId, paths);
-            setDeleteTargets([]);
-            setSelectedPaths(new Set());
-            useSftpStore.getState().clearCachedDir(sessionId, currentPath);
-            fetchDir(currentPath);
-        } catch (e) {
-            setError(extractErrorMessage(e));
-            setDeleteTargets([]);
-            useSftpStore.getState().clearCachedDir(sessionId, currentPath);
-            fetchDir(currentPath);
-        } finally {
-            setDeleteLoading(false);
-        }
-    }, [sessionId, deleteTargets, currentPath, fetchDir]);
+    const handleDeleteConfirm = useCallback(
+        async (e?: React.SyntheticEvent) => {
+            if (deleteTargets.length === 0) return;
+            e?.preventDefault();
+            setDeleteLoading(true);
+            try {
+                const paths = deleteTargets.map((t) => t.path);
+                await deleteRemotePaths(sessionId, paths);
+                setDeleteTargets([]);
+                setSelectedPaths(new Set());
+                useSftpStore.getState().clearCachedDir(sessionId, currentPath);
+                fetchDir(currentPath);
+            } catch (e) {
+                setError(extractErrorMessage(e));
+                setDeleteTargets([]);
+                useSftpStore.getState().clearCachedDir(sessionId, currentPath);
+                fetchDir(currentPath);
+            } finally {
+                setDeleteLoading(false);
+            }
+        },
+        [sessionId, deleteTargets, currentPath, fetchDir],
+    );
 
     const handleRowClick = useCallback(
         (entry: FileEntry, index: number, e: React.MouseEvent) => {
@@ -1463,6 +1578,8 @@ export function SftpBrowser({
                                             onOpen={handleOpen}
                                             onDownload={handleDownload}
                                             onEdit={handleEdit}
+                                            onExtract={handleExtract}
+                                            onCompress={handleCompress}
                                             onBatchDownload={
                                                 handleBatchDownload
                                             }
@@ -1594,7 +1711,7 @@ export function SftpBrowser({
                     />
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleMkdir}>
+                        <AlertDialogAction onClick={(e) => handleMkdir(e)}>
                             Create
                         </AlertDialogAction>
                     </AlertDialogFooter>
@@ -1708,7 +1825,7 @@ export function SftpBrowser({
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction
                             variant='destructive'
-                            onClick={handleDeleteConfirm}
+                            onClick={(e) => handleDeleteConfirm(e)}
                             disabled={deleteLoading}
                         >
                             {deleteLoading ? 'Deleting...' : 'Delete'}

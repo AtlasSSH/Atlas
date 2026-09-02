@@ -228,6 +228,9 @@ pub fn run() {
             commands::sftp::upload_file,
             commands::sftp::download_file,
             commands::sftp::start_sftp_drag,
+            // Archive
+            commands::archive::extract_remote_archive,
+            commands::archive::compress_remote_path,
             // Edit
             commands::edit::edit_remote_file,
             commands::edit::stop_edit_file,
