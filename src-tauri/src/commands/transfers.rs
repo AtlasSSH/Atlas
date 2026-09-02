@@ -24,6 +24,15 @@ fn get_transfer_manager(app: &AppHandle) -> Result<Arc<TransferManager>, IpcErro
 pub async fn cancel_transfer(app: AppHandle, transfer_id: String) -> Result<(), IpcError> {
     let tid = Uuid::parse_str(&transfer_id)
         .map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?;
+
+    #[cfg(target_os = "macos")]
+    {
+        use crate::infrastructure::platform::drag_drop::cancel_drag_transfer;
+        if cancel_drag_transfer(&app, tid) {
+            return Ok(());
+        }
+    }
+
     let tm = get_transfer_manager(&app)?;
     tm.cancel_transfer(tid).await.map_err(|e| IpcError::new("TRANSFER_FAILED", e.to_string()))
 }

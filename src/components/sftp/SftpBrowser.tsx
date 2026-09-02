@@ -536,6 +536,7 @@ export function SftpBrowser({
         null,
     );
     const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
+    const internalDragInProgress = useRef(false);
 
     const sftpSettings = useSettingsStore((s) => s.settings.sftp);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -1005,6 +1006,7 @@ export function SftpBrowser({
 
     const handleDropUpload = useCallback(
         async (paths: string[]) => {
+            if (internalDragInProgress.current) return;
             if (paths.length === 0) return;
             try {
                 const allEntries = await Promise.all(
@@ -1105,12 +1107,20 @@ export function SftpBrowser({
         enabled: !!sessionId,
     });
 
-    const { handleDragStart } = useDragOutDownload({
+    const { handleDragStart: dragOutDragStart } = useDragOutDownload({
         sessionId,
         selectedPaths,
         entries,
         onError: setError,
     });
+
+    const handleDragStart = useCallback(
+        (e: React.DragEvent, entryPath: string) => {
+            internalDragInProgress.current = true;
+            dragOutDragStart(e, entryPath);
+        },
+        [dragOutDragStart],
+    );
 
     const executeRemoteMove = useCallback(
         async (
@@ -1203,6 +1213,9 @@ export function SftpBrowser({
     const { dropTargetPath } = useDragInternalMove({
         sessionId,
         onInternalDrop: handleInternalDrop,
+        onDragEnd: () => {
+            internalDragInProgress.current = false;
+        },
         enabled: !!sessionId,
     });
 

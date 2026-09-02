@@ -276,6 +276,9 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
         if (!term || !fit) return;
         requestAnimationFrame(() => {
             fit.fit();
+            void resizeTerminal(sessionId, term.cols, term.rows).catch(
+                () => {},
+            );
             if (!buffer?.exited) term.focus();
         });
     }, [isActive, buffer?.exited]);

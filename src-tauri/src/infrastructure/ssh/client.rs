@@ -92,7 +92,7 @@ impl SshClient {
                     }
 
                     tracing::info!("Requesting passphrase from user for {}", key_path);
-                    let (pass, remember) = passphrase_resolver
+                    let (pass, _remember) = passphrase_resolver
                         .request_passphrase(&app_handle, key_path, None, error.as_deref())
                         .await
                         .map_err(|e| {
@@ -102,9 +102,7 @@ impl SshClient {
 
                     match keys::decode_secret_key(&key_content, Some(&pass)) {
                         Ok(key) => {
-                            if remember {
-                                credential_cache.set(&identity, pass);
-                            }
+                            credential_cache.set(&identity, pass);
                             break key;
                         }
                         Err(e) => {

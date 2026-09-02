@@ -451,6 +451,15 @@ pub async fn start_sftp_drag(
 
         let runtime = tokio::runtime::Handle::current();
 
+        let drag_ended_items: Vec<crate::events::DragEndedItem> = items
+            .iter()
+            .map(|item| crate::events::DragEndedItem {
+                remote_path: item.remote_path.clone(),
+                name: item.name.clone(),
+                is_dir: item.is_dir,
+            })
+            .collect();
+
         crate::infrastructure::platform::drag_drop::run_drag_on_sta_thread(
             hwnd.0 as *mut std::ffi::c_void,
             drag_files,
@@ -458,6 +467,7 @@ pub async fn start_sftp_drag(
             runtime,
             app.clone(),
             sid,
+            drag_ended_items,
         )
         .map_err(|e| IpcError::new("DRAG_FAILED", e))?;
     }

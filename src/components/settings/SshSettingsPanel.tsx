@@ -278,8 +278,7 @@ export function SshSettingsPanel() {
                             <FieldTitle>Auto reconnect</FieldTitle>
                             <FieldDescription>
                                 Automatically reconnect when a session drops
-                                unexpectedly. Only applies to key-based
-                                authentication.
+                                unexpectedly.
                             </FieldDescription>
                         </FieldContent>
                         <Switch

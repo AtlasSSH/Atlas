@@ -13,7 +13,7 @@ use objc2_app_kit::{
     NSApplication, NSColor, NSCompositingOperation, NSDragOperation, NSDraggingContext,
     NSDraggingItem, NSDraggingSession, NSDraggingSource, NSEvent, NSEventModifierFlags,
     NSEventType, NSFilePromiseProvider, NSFilePromiseProviderDelegate, NSImage, NSPasteboard,
-    NSPasteboardWriting, NSRectFillUsingOperation, NSView,
+    NSPasteboardWriting, NSRectFillUsingOperation, NSView, NSWindow,
 };
 use objc2_foundation::{
     NSArray, NSError, NSInteger, NSOperationQueue, NSObject, NSObjectProtocol, NSPoint,
@@ -55,9 +55,25 @@ struct PromiseDelegateIvars {
     session_id: Uuid,
     pending_writes: Arc<AtomicUsize>,
     all_items: Arc<Vec<DragEndedItem>>,
+    ns_window_ptr: usize,
 }
 
 static LAST_MOVED_EMIT_MS: AtomicU64 = AtomicU64::new(0);
+
+fn screen_to_view_coords(ns_window: &NSWindow, screen_point: NSPoint) -> NSPoint {
+    let window_point: NSPoint =
+        unsafe { msg_send![ns_window, convertPointFromScreen: screen_point] };
+    if let Some(cv) = ns_window.contentView() {
+        let mut view_point = cv.convertPoint_fromView(window_point, None);
+        let is_flipped: Bool = unsafe { msg_send![&cv, isFlipped] };
+        if !is_flipped.as_bool() {
+            view_point.y = cv.bounds().size.height - view_point.y;
+        }
+        view_point
+    } else {
+        window_point
+    }
+}
 
 fn drag_image() -> Retained<NSImage> {
     let size = NSSize::new(64.0, 64.0);
@@ -540,7 +556,10 @@ define_class!(
             LAST_MOVED_EMIT_MS.store(now, Ordering::Relaxed);
 
             let ivars = self.ivars();
-            emit_sftp_drag_moved(&ivars.app_handle, ivars.session_id, point.x, point.y);
+            let ns_window: &NSWindow =
+                unsafe { &*(ivars.ns_window_ptr as *mut NSWindow) };
+            let view_point = screen_to_view_coords(ns_window, point);
+            emit_sftp_drag_moved(&ivars.app_handle, ivars.session_id, view_point.x, view_point.y);
         }
 
         #[unsafe(method(draggingSession:endedAtPoint:operation:))]
@@ -553,17 +572,26 @@ define_class!(
             tracing::info!(?operation, "Promise drag session ended");
 
             let ivars = self.ivars();
+            let ns_window: &NSWindow =
+                unsafe { &*(ivars.ns_window_ptr as *mut NSWindow) };
+            let view_point = screen_to_view_coords(ns_window, point);
             let op_str = if operation == NSDragOperation::None {
                 "none"
             } else {
                 "copy"
             };
+            if operation != NSDragOperation::None {
+                ivars.prefetch.confirm_and_emit_catchup(
+                    &ivars.app_handle,
+                    ivars.session_id,
+                );
+            }
             emit_sftp_drag_ended(
                 &ivars.app_handle,
                 ivars.session_id,
                 op_str,
-                point.x,
-                point.y,
+                view_point.x,
+                view_point.y,
                 &ivars.all_items,
             );
 
@@ -583,7 +611,6 @@ define_class!(
                     *ended = true;
                     if operation == NSDragOperation::None {
                         prefetch.cancel.cancel();
-                        let _ = std::fs::remove_dir_all(&prefetch.temp_dir);
                         prefetch.fail_unfinished_groups(
                             app_handle,
                             *session_id,
@@ -653,6 +680,8 @@ pub fn run_promises_drag_on_main_thread(
     let mut providers: Vec<Retained<NSFilePromiseProvider>> = Vec::with_capacity(file_count);
     let mut dragging_items: Vec<Retained<NSDraggingItem>> = Vec::with_capacity(file_count);
 
+    let ns_window_ptr_usize = ns_window_ptr as usize;
+
     for item in items {
         let delegate = PromiseDragDelegate::alloc(mtm).set_ivars(PromiseDelegateIvars {
             item,
@@ -661,6 +690,7 @@ pub fn run_promises_drag_on_main_thread(
             session_id,
             pending_writes: pending_writes.clone(),
             all_items: all_items.clone(),
+            ns_window_ptr: ns_window_ptr_usize,
         });
         let delegate: Retained<PromiseDragDelegate> = unsafe { msg_send![super(delegate), init] };
 
@@ -768,4 +798,18 @@ pub fn run_promises_drag_on_main_thread(
     }
 
     Ok(())
+}
+
+pub fn cancel_drag_transfer(app: &AppHandle, _transfer_id: Uuid) -> bool {
+    let guard = match DRAG_STATE.lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+    if let Some(DragState::PromiseDrag { prefetch, session_id, .. }) = guard.as_ref() {
+        prefetch.cancel.cancel();
+        prefetch.fail_unfinished_groups(app, *session_id, "Cancelled by user");
+        true
+    } else {
+        false
+    }
 }
