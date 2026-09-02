@@ -34,6 +34,7 @@ impl HostKeyResolver {
 
 }
 
+#[derive(Clone)]
 pub struct HostKeyResolverHandle {
     pending: Arc<RwLock<HashMap<String, oneshot::Sender<HostKeyAction>>>>,
 }

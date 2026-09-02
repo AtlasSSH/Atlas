@@ -332,7 +332,7 @@ dependencies = [
 
 [[package]]
 name = "atlas"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "aes-gcm 0.11.0",
  "anyhow",
@@ -356,6 +356,8 @@ dependencies = [
  "russh",
  "russh-sftp",
  "s3",
+ "security-framework 3.7.0",
+ "security-framework-sys",
  "serde",
  "serde_json",
  "socket2",

@@ -110,6 +110,7 @@ import {
     walkLocalDirectory,
     extractRemoteArchive,
     compressRemotePath,
+    compressRemotePaths,
 } from '@/lib/ipc';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useSftpStore } from '@/stores/sftpStore';
@@ -198,6 +199,7 @@ interface FileRowProps {
     onEdit: (entry: FileEntry) => void;
     onExtract: (entry: FileEntry) => void;
     onCompress: (entry: FileEntry, format: string) => void;
+    onBatchCompress: (format: string) => void;
     onBatchDownload: () => void;
     onRename: (entry: FileEntry) => void;
     onDelete: (entry: FileEntry) => void;
@@ -216,6 +218,7 @@ const FileRow = memo(function FileRow({
     onEdit,
     onExtract,
     onCompress,
+    onBatchCompress,
     onBatchDownload,
     onRename,
     onDelete,
@@ -290,6 +293,31 @@ const FileRow = memo(function FileRow({
                                 <DownloadIcon data-icon='inline-start' />
                                 Download {selectedCount} selected
                             </ContextMenuItem>
+                            <ContextMenuSub>
+                                <ContextMenuSubTrigger>
+                                    <ArchiveIcon data-icon='inline-start' />
+                                    Compress {selectedCount} selected
+                                </ContextMenuSubTrigger>
+                                <ContextMenuSubContent>
+                                    <ContextMenuItem
+                                        onClick={() => onBatchCompress('zip')}
+                                    >
+                                        ZIP (.zip)
+                                    </ContextMenuItem>
+                                    <ContextMenuItem
+                                        onClick={() =>
+                                            onBatchCompress('tar.gz')
+                                        }
+                                    >
+                                        Tar.gz (.tar.gz)
+                                    </ContextMenuItem>
+                                    <ContextMenuItem
+                                        onClick={() => onBatchCompress('tar')}
+                                    >
+                                        Tar (.tar)
+                                    </ContextMenuItem>
+                                </ContextMenuSubContent>
+                            </ContextMenuSub>
                         </ContextMenuGroup>
                         <ContextMenuSeparator />
                         <ContextMenuGroup>
@@ -471,6 +499,9 @@ export function SftpBrowser({
 
     const [renameTarget, setRenameTarget] = useState<FileEntry | null>(null);
     const [renameValue, setRenameValue] = useState('');
+
+    const [compressFormat, setCompressFormat] = useState<string | null>(null);
+    const [compressArchiveName, setCompressArchiveName] = useState('');
 
     const [deleteTargets, setDeleteTargets] = useState<FileEntry[]>([]);
     const [deleteLoading, setDeleteLoading] = useState(false);
@@ -775,6 +806,21 @@ export function SftpBrowser({
 
     const handleCompress = useCallback(
         async (entry: FileEntry, format: string) => {
+            const transferId = crypto.randomUUID();
+            useTransferStore.getState().addTransfer({
+                id: transferId,
+                sessionId,
+                direction: 'compress',
+                localPath: '',
+                remotePath: entry.path,
+                totalBytes: null,
+                transferredBytes: 0,
+                speedBps: null,
+                etaSecs: null,
+                status: 'running',
+                error: null,
+                label: `Compressing ${entry.name}`,
+            });
             try {
                 const result = await compressRemotePath(
                     sessionId,
@@ -786,15 +832,99 @@ export function SftpBrowser({
                         result.stderr ||
                             `Compression failed with exit code ${result.exitCode}`,
                     );
+                    useTransferStore.getState().updateProgress(transferId, {
+                        status: 'failed',
+                        error: result.stderr || `Exit code ${result.exitCode}`,
+                    });
                 } else {
+                    useTransferStore.getState().updateProgress(transferId, {
+                        status: 'completed',
+                    });
                     handleRefresh();
                 }
             } catch (e) {
                 setError(extractErrorMessage(e));
+                useTransferStore.getState().updateProgress(transferId, {
+                    status: 'failed',
+                    error: extractErrorMessage(e),
+                });
             }
         },
         [sessionId, handleRefresh],
     );
+
+    const handleBatchCompress = useCallback(
+        (format: string) => {
+            const dirName = currentPath.split('/').pop() || 'archive';
+            setCompressArchiveName(dirName);
+            setCompressFormat(format);
+        },
+        [currentPath],
+    );
+
+    const handleBatchCompressSubmit = useCallback(async () => {
+        if (!compressFormat || !compressArchiveName.trim()) return;
+        const paths = entries
+            .filter((e) => selectedPaths.has(e.path))
+            .map((e) => e.path);
+        if (paths.length === 0) return;
+        const transferId = crypto.randomUUID();
+        const archiveName = compressArchiveName.trim();
+        useTransferStore.getState().addTransfer({
+            id: transferId,
+            sessionId,
+            direction: 'compress',
+            localPath: '',
+            remotePath: `${currentPath}/${archiveName}`,
+            totalBytes: null,
+            transferredBytes: 0,
+            speedBps: null,
+            etaSecs: null,
+            status: 'running',
+            error: null,
+            label: `Compressing ${archiveName}`,
+        });
+        setCompressFormat(null);
+        setSelectedPaths(new Set());
+        try {
+            const result = await compressRemotePaths(
+                sessionId,
+                paths,
+                archiveName,
+                compressFormat,
+            );
+            if (!result.success) {
+                setError(
+                    result.stderr ||
+                        `Compression failed with exit code ${result.exitCode}`,
+                );
+                useTransferStore.getState().updateProgress(transferId, {
+                    status: 'failed',
+                    error: result.stderr || `Exit code ${result.exitCode}`,
+                });
+            } else {
+                useTransferStore.getState().updateProgress(transferId, {
+                    status: 'completed',
+                });
+                useSftpStore.getState().clearCachedDir(sessionId, currentPath);
+                fetchDir(currentPath);
+            }
+        } catch (e) {
+            setError(extractErrorMessage(e));
+            useTransferStore.getState().updateProgress(transferId, {
+                status: 'failed',
+                error: extractErrorMessage(e),
+            });
+        }
+    }, [
+        compressFormat,
+        compressArchiveName,
+        entries,
+        selectedPaths,
+        sessionId,
+        currentPath,
+        fetchDir,
+    ]);
 
     const executeUpload = useCallback(
         async (items: UploadItem[]) => {
@@ -1580,6 +1710,9 @@ export function SftpBrowser({
                                             onEdit={handleEdit}
                                             onExtract={handleExtract}
                                             onCompress={handleCompress}
+                                            onBatchCompress={
+                                                handleBatchCompress
+                                            }
                                             onBatchDownload={
                                                 handleBatchDownload
                                             }
@@ -1745,6 +1878,37 @@ export function SftpBrowser({
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={handleRenameSubmit}>
                             Rename
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            {/* Batch Compress Dialog */}
+            <AlertDialog
+                open={compressFormat !== null}
+                onOpenChange={(open) => !open && setCompressFormat(null)}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            Compress {selectedPaths.size} selected
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Enter archive name
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <Input
+                        value={compressArchiveName}
+                        onChange={(e) => setCompressArchiveName(e.target.value)}
+                        onKeyDown={(e) =>
+                            e.key === 'Enter' && handleBatchCompressSubmit()
+                        }
+                        autoFocus
+                    />
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleBatchCompressSubmit}>
+                            Compress
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

@@ -169,6 +169,14 @@ pub fn run() {
                             let app_data_dir = app_data_dir.clone();
                             let app_handle = app.handle().clone();
                             let sync_store = s.sync_credential_store.clone();
+
+                            // Pre-load the credential vault before spawning sync tasks.
+                            // This ensures a single keychain prompt (Touch ID) at startup
+                            // instead of multiple prompts from concurrent callers.
+                            let _ = tauri::async_runtime::block_on(async {
+                                sync_store.preload().await
+                            });
+
                             tauri::async_runtime::spawn(async move {
                                 let sync_service = crate::application::sync_service::SyncService::new(
                                     pool, &app_data_dir, sync_store,
@@ -231,6 +239,7 @@ pub fn run() {
             // Archive
             commands::archive::extract_remote_archive,
             commands::archive::compress_remote_path,
+            commands::archive::compress_remote_paths,
             // Edit
             commands::edit::edit_remote_file,
             commands::edit::stop_edit_file,

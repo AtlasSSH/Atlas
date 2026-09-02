@@ -15,6 +15,7 @@ import {
     DownloadIcon,
     FileEditIcon,
     FolderOpenIcon,
+    ArchiveIcon,
 } from 'lucide-react';
 import { useTransferStore } from '@/stores/transferStore';
 import { useEditSessionStore } from '@/stores/editSessionStore';
@@ -65,7 +66,13 @@ const TransferItem = memo(function TransferItem({
         transfer.label ||
         transfer.remotePath.split('/').pop() ||
         transfer.remotePath;
-    const Icon = transfer.direction === 'upload' ? UploadIcon : DownloadIcon;
+    const isIndeterminate = transfer.totalBytes === null;
+    const Icon =
+        transfer.direction === 'compress'
+            ? ArchiveIcon
+            : transfer.direction === 'upload'
+              ? UploadIcon
+              : DownloadIcon;
 
     return (
         <div className='flex items-center gap-2 px-2 py-1.5'>
@@ -80,25 +87,36 @@ const TransferItem = memo(function TransferItem({
             </span>
             {isRunning && (
                 <>
-                    <div className='bg-muted relative h-5 flex-1 overflow-hidden rounded-md'>
-                        <div
-                            className='bg-primary absolute inset-y-0 left-0 transition-[width] duration-300'
-                            style={{ width: `${percent}%` }}
-                        />
-                        <span className='absolute inset-0 flex items-center justify-center text-[10px] font-medium mix-blend-difference'>
-                            {percent}%
+                    {isIndeterminate ? (
+                        <div className='bg-muted relative h-5 flex-1 overflow-hidden rounded-md'>
+                            <div className='bg-primary absolute inset-y-0 left-0 h-full w-full animate-pulse' />
+                            <span className='absolute inset-0 flex items-center justify-center text-[10px] font-medium mix-blend-difference'>
+                                {transfer.label || 'Working...'}
+                            </span>
+                        </div>
+                    ) : (
+                        <div className='bg-muted relative h-5 flex-1 overflow-hidden rounded-md'>
+                            <div
+                                className='bg-primary absolute inset-y-0 left-0 transition-[width] duration-300'
+                                style={{ width: `${percent}%` }}
+                            />
+                            <span className='absolute inset-0 flex items-center justify-center text-[10px] font-medium mix-blend-difference'>
+                                {percent}%
+                            </span>
+                        </div>
+                    )}
+                    {!isIndeterminate && (
+                        <span className='text-muted-foreground shrink-0 text-[10px]'>
+                            {formatBytes(transfer.transferredBytes)} /{' '}
+                            {formatBytes(transfer.totalBytes)}
+                            {transfer.speedBps
+                                ? ` · ${formatSpeed(transfer.speedBps)}`
+                                : ''}
                         </span>
-                    </div>
-                    <span className='text-muted-foreground shrink-0 text-[10px]'>
-                        {formatBytes(transfer.transferredBytes)} /{' '}
-                        {formatBytes(transfer.totalBytes)}
-                        {transfer.speedBps
-                            ? ` · ${formatSpeed(transfer.speedBps)}`
-                            : ''}
-                    </span>
+                    )}
                 </>
             )}
-            {isDone && (
+            {isDone && !isIndeterminate && (
                 <span className='text-muted-foreground ml-auto shrink-0 text-[10px]'>
                     {formatBytes(transfer.totalBytes)}
                 </span>

@@ -108,7 +108,7 @@ export interface LocalFileEntry {
     size: number | null;
 }
 
-export type TransferDirection = 'upload' | 'download';
+export type TransferDirection = 'upload' | 'download' | 'compress';
 export type TransferStatus =
     'queued' | 'running' | 'paused' | 'completed' | 'failed' | 'cancelled';
 

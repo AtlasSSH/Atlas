@@ -146,3 +146,57 @@ pub async fn compress_remote_path(
 
     run_remote_command(&session_manager, &session_id, &command).await
 }
+
+#[tauri::command]
+pub async fn compress_remote_paths(
+    app: AppHandle,
+    session_id: String,
+    paths: Vec<String>,
+    archive_name: String,
+    format: String,
+) -> Result<ArchiveResult, IpcError> {
+    if paths.is_empty() {
+        return Err(IpcError::new(
+            "INVALID_INPUT",
+            "No paths provided for compression",
+        ));
+    }
+
+    let session_manager = get_session_manager(&app)?;
+
+    let parent = parent_dir(&paths[0]);
+    let names: Vec<String> = paths.iter().map(|p| shell_quote(&basename(p))).collect();
+    let joined_names = names.join(" ");
+    let quoted_archive_name = shell_quote(&archive_name);
+
+    let command = match format.as_str() {
+        "zip" => format!(
+            "cd {} && zip -r {}.zip {}",
+            shell_quote(&parent),
+            quoted_archive_name,
+            joined_names
+        ),
+        "tar.gz" | "targz" => format!(
+            "cd {} && tar czf {}.tar.gz {}",
+            shell_quote(&parent),
+            quoted_archive_name,
+            joined_names
+        ),
+        "tar" => format!(
+            "cd {} && tar cf {}.tar {}",
+            shell_quote(&parent),
+            quoted_archive_name,
+            joined_names
+        ),
+        _ => {
+            return Err(IpcError::new(
+                "UNSUPPORTED_FORMAT",
+                format!("Unsupported compression format: {}", format),
+            ));
+        }
+    };
+
+    tracing::info!(paths = ?paths, format = %format, command = %command, "Compressing remote paths");
+
+    run_remote_command(&session_manager, &session_id, &command).await
+}

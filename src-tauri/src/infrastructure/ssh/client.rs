@@ -49,54 +49,80 @@ impl SshClient {
             ..Default::default()
         });
 
-        let handler = SshHandler {
-            app_handle: app_handle.clone(),
-            session_id,
-            hostname: hostname.to_string(),
-            port,
-            pool: pool.clone(),
-            host_key_resolver,
-        };
-
         let addr = format!("{}:{}", hostname, port);
 
         tracing::info!("Connecting to {} as {} (auth: {:?})", addr, username, auth_type);
 
-        let stream = if let Some(timeout) = connection_timeout {
-            tokio::time::timeout(timeout, TcpStream::connect(&addr))
-                .await
-                .map_err(|_| {
-                    tracing::error!("TCP connection timed out to {} after {:?}", addr, timeout);
-                    DomainError::ConnectionRefused(format!("Connection timed out after {:?}", timeout))
-                })?
-                .map_err(|e| {
-                    tracing::error!("TCP connection failed to {}: {}", addr, e);
-                    DomainError::ConnectionRefused(e.to_string())
-                })?
-        } else {
-            TcpStream::connect(&addr)
-                .await
-                .map_err(|e| {
-                    tracing::error!("TCP connection failed to {}: {}", addr, e);
-                    DomainError::ConnectionRefused(e.to_string())
-                })?
-        };
+        let backoff = [Duration::from_millis(500), Duration::from_millis(1000), Duration::from_millis(2000)];
+        let mut last_err: Option<DomainError> = None;
+        let mut attempt: usize = 0;
 
-        let keepalive = TcpKeepalive::new()
-            .with_time(Duration::from_secs(30))
-            .with_interval(Duration::from_secs(10))
-            .with_retries(3);
-        SockRef::from(&stream).set_tcp_keepalive(&keepalive).map_err(|e| {
-            tracing::warn!("Failed to set TCP keepalive on socket: {}", e);
-            DomainError::ConnectionRefused(format!("Failed to set TCP keepalive: {}", e))
-        })?;
+        let mut handle = loop {
+            attempt += 1;
+            if attempt > 1 {
+                let delay = backoff[attempt - 2];
+                tracing::warn!("Retrying connection to {} attempt {}/3 in {:?}", addr, attempt, delay);
+                tokio::time::sleep(delay).await;
+            }
 
-        let mut handle = client::connect_stream(config, stream, handler)
-            .await
-            .map_err(|e| {
-                tracing::error!("SSH handshake failed to {}: {}", addr, e);
-                DomainError::ConnectionRefused(e.to_string())
-            })?;
+            let handler = SshHandler {
+                app_handle: app_handle.clone(),
+                session_id,
+                hostname: hostname.to_string(),
+                port,
+                pool: pool.clone(),
+                host_key_resolver: host_key_resolver.clone(),
+            };
+
+            let connect_fut = TcpStream::connect(&addr);
+            let stream = if let Some(timeout) = connection_timeout {
+                match tokio::time::timeout(timeout, connect_fut).await {
+                    Ok(Ok(s)) => s,
+                    Ok(Err(e)) => {
+                        tracing::error!("TCP connection failed to {}: {}", addr, e);
+                        last_err = Some(DomainError::ConnectionRefused(e.to_string()));
+                        if attempt >= 3 { break Err(last_err.unwrap()); }
+                        continue;
+                    }
+                    Err(_) => {
+                        tracing::error!("TCP connection timed out to {} after {:?}", addr, timeout);
+                        last_err = Some(DomainError::ConnectionRefused(format!("Connection timed out after {:?}", timeout)));
+                        if attempt >= 3 { break Err(last_err.unwrap()); }
+                        continue;
+                    }
+                }
+            } else {
+                match connect_fut.await {
+                    Ok(s) => s,
+                    Err(e) => {
+                        tracing::error!("TCP connection failed to {}: {}", addr, e);
+                        last_err = Some(DomainError::ConnectionRefused(e.to_string()));
+                        if attempt >= 3 { break Err(last_err.unwrap()); }
+                        continue;
+                    }
+                }
+            };
+
+            let keepalive = TcpKeepalive::new()
+                .with_time(Duration::from_secs(30))
+                .with_interval(Duration::from_secs(10))
+                .with_retries(3);
+            if let Err(e) = SockRef::from(&stream).set_tcp_keepalive(&keepalive) {
+                tracing::warn!("Failed to set TCP keepalive on socket: {}", e);
+                last_err = Some(DomainError::ConnectionRefused(format!("Failed to set TCP keepalive: {}", e)));
+                if attempt >= 3 { break Err(last_err.unwrap()); }
+                continue;
+            }
+
+            match client::connect_stream(config.clone(), stream, handler).await {
+                Ok(h) => break Ok(h),
+                Err(e) => {
+                    tracing::error!("SSH handshake failed to {}: {}", addr, e);
+                    last_err = Some(DomainError::ConnectionRefused(e.to_string()));
+                    if attempt >= 3 { break Err(last_err.unwrap()); }
+                }
+            }
+        }?;
 
         let auth_result = match auth_type {
             AuthType::Password => {
@@ -342,7 +368,10 @@ impl SshClient {
                     tracing::debug!(exit_status, "Remote command finished");
                     return Ok((stdout_str, stderr_str, exit_status as i32));
                 }
-                russh::ChannelMsg::Eof | russh::ChannelMsg::Close => {
+                russh::ChannelMsg::Eof => {
+                    continue;
+                }
+                russh::ChannelMsg::Close => {
                     break;
                 }
                 _ => {}
