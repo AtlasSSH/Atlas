@@ -590,7 +590,7 @@ pub fn start_sftp_drag(
         files,
         sftp,
         runtime,
-        app_handle,
+        app_handle: app_handle.clone(),
         session_id,
     }
     .into();
