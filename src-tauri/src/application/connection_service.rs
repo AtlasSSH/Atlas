@@ -19,7 +19,7 @@ pub async fn build_reconnect_config(profile: &ServerProfile, pool: &SqlitePool) 
         .ok()
         .flatten()
         .map(|v| v == "true")
-        .unwrap_or(false);
+        .unwrap_or(true);
     let auto_reconnect = prefs.auto_reconnect.unwrap_or(global_auto_reconnect);
     if !auto_reconnect {
         return None;
@@ -355,7 +355,8 @@ fn spawn_pty_read_loop(
                 if sm_k.get_pty_generation(sid).await > pty_generation {
                     break;
                 }
-                if pty_k.keepalive().await.is_err() {
+                if let Err(e) = pty_k.keepalive().await {
+                    tracing::warn!(session_id = %sid, error = %e, "keepalive failed");
                     break;
                 }
             }
@@ -373,6 +374,7 @@ fn spawn_pty_read_loop(
                     }
                 }
                 Err(_) => {
+                    tracing::warn!(session_id = %sid, "PTY read error");
                     if sm.get_pty_generation(sid).await > pty_generation {
                         break;
                     }
@@ -384,8 +386,7 @@ fn spawn_pty_read_loop(
                     };
 
                     let should_auto_reconnect = can_reconnect
-                        && reason == "disconnected"
-                        && sm.peek_client(sid).await;
+                        && reason == "disconnected";
 
                     tracing::warn!(
                         session_id = %sid,

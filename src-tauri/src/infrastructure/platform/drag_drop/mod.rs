@@ -8,7 +8,7 @@ pub use windows::run_drag_on_sta_thread;
 mod macos;
 
 #[cfg(target_os = "macos")]
-pub use macos::{run_drag_on_main_thread, run_promises_drag_on_main_thread};
+pub use macos::{cancel_drag_transfer, run_drag_on_main_thread, run_promises_drag_on_main_thread};
 
 #[cfg(target_os = "macos")]
 use std::path::{Path, PathBuf};
@@ -27,7 +27,7 @@ use uuid::Uuid;
 #[cfg(target_os = "macos")]
 use std::collections::HashMap;
 #[cfg(target_os = "macos")]
-use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 #[cfg(target_os = "macos")]
 use std::sync::Mutex;
 
@@ -286,6 +286,7 @@ pub struct DragPrefetch {
     pub files: HashMap<String, Arc<Mutex<PrefetchFile>>>,
     pub groups: Vec<Arc<GroupProgress>>,
     pub cancel: CancellationToken,
+    pub confirmed: Arc<AtomicBool>,
 }
 
 #[cfg(target_os = "macos")]
@@ -293,6 +294,9 @@ impl DragPrefetch {
     /// Marks every still-active group as failed and reports it. Used when a
     /// drag is cancelled so transfers do not sit in "running" forever.
     pub fn fail_unfinished_groups(&self, app: &AppHandle, session_id: Uuid, message: &str) {
+        if !self.confirmed.load(Ordering::SeqCst) {
+            return;
+        }
         for group in &self.groups {
             if group
                 .status
@@ -306,6 +310,29 @@ impl DragPrefetch {
             {
                 if let Some(tid) = group.tid {
                     crate::events::emit_transfer_error(app, tid, session_id, message);
+                }
+            }
+        }
+    }
+
+    /// Marks the drag as confirmed (external drop) and emits catch-up
+    /// progress/complete events for all groups so the frontend can promote
+    /// items to the transfer panel.
+    pub fn confirm_and_emit_catchup(&self, app: &AppHandle, session_id: Uuid) {
+        self.confirmed.store(true, Ordering::SeqCst);
+        for group in &self.groups {
+            if let Some(tid) = group.tid {
+                crate::events::emit_transfer_progress(
+                    app,
+                    tid,
+                    session_id,
+                    group.counter.load(Ordering::SeqCst),
+                    Some(group.total),
+                    None,
+                    None,
+                );
+                if group.status.load(Ordering::SeqCst) == GROUP_COMPLETE {
+                    crate::events::emit_transfer_complete(app, tid, session_id);
                 }
             }
         }
@@ -327,6 +354,7 @@ pub fn create_prefetch(
         .map_err(|e| format!("Failed to create drag temp dir: {e}"))?;
 
     let cancel = CancellationToken::new();
+    let confirmed = Arc::new(AtomicBool::new(false));
     let mut files = HashMap::new();
     let mut groups = Vec::with_capacity(items.len());
 
@@ -380,6 +408,7 @@ pub fn create_prefetch(
                 app.clone(),
                 session_id,
                 cancel.clone(),
+                confirmed.clone(),
             ));
         }
 
@@ -391,6 +420,7 @@ pub fn create_prefetch(
         files,
         groups,
         cancel,
+        confirmed,
     }))
 }
 
@@ -403,6 +433,7 @@ async fn prefetch_one(
     app: AppHandle,
     session_id: Uuid,
     cancel: CancellationToken,
+    confirmed: Arc<AtomicBool>,
 ) {
     let staging_path = {
         let guard = match state.lock() {
@@ -438,16 +469,18 @@ async fn prefetch_one(
                 .await
                 .map_err(|e| format!("Temp file write error: {e}"))?;
             let done = group.counter.fetch_add(n as u64, Ordering::SeqCst) + n as u64;
-            if let Some(tid) = group.tid {
-                crate::events::emit_transfer_progress(
-                    &app,
-                    tid,
-                    session_id,
-                    done,
-                    Some(group.total),
-                    None,
-                    None,
-                );
+            if confirmed.load(Ordering::SeqCst) {
+                if let Some(tid) = group.tid {
+                    crate::events::emit_transfer_progress(
+                        &app,
+                        tid,
+                        session_id,
+                        done,
+                        Some(group.total),
+                        None,
+                        None,
+                    );
+                }
             }
         }
         writer
@@ -478,8 +511,10 @@ async fn prefetch_one(
                     )
                     .is_ok()
             {
-                if let Some(tid) = group.tid {
-                    crate::events::emit_transfer_complete(&app, tid, session_id);
+                if confirmed.load(Ordering::SeqCst) {
+                    if let Some(tid) = group.tid {
+                        crate::events::emit_transfer_complete(&app, tid, session_id);
+                    }
                 }
             }
         }
@@ -504,8 +539,10 @@ async fn prefetch_one(
                 )
                 .is_ok()
             {
-                if let Some(tid) = group.tid {
-                    crate::events::emit_transfer_error(&app, tid, session_id, &e);
+                if confirmed.load(Ordering::SeqCst) {
+                    if let Some(tid) = group.tid {
+                        crate::events::emit_transfer_error(&app, tid, session_id, &e);
+                    }
                 }
             }
         }

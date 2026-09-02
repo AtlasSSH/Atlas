@@ -32,9 +32,12 @@ use windows::Win32::System::Ole::{
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use windows::Win32::UI::Shell::FILEDESCRIPTORW;
-use windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowThreadProcessId, POINT};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+use windows::Win32::Graphics::Gdi::ScreenToClient;
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 
+use crate::events::{emit_sftp_drag_ended, DragEndedItem};
 use crate::infrastructure::platform::DragFileInfo;
 
 const FD_WRITESTIME: u32 = 0x00000020;
@@ -572,12 +575,13 @@ impl SftpDragDataObject_Impl {
 }
 
 pub fn start_sftp_drag(
-    _hwnd: HWND,
+    hwnd: HWND,
     files: Vec<DragFileInfo>,
     sftp: Arc<SftpSession>,
     runtime: Handle,
     app_handle: AppHandle,
     session_id: Uuid,
+    drag_ended_items: Vec<DragEndedItem>,
 ) -> windows::core::Result<()> {
     tracing::info!(file_count = files.len(), "Starting DoDragDrop");
 
@@ -603,7 +607,32 @@ pub fn start_sftp_drag(
         }
     }
 
-    Ok(())
+    let op_str = if effect == DROPEFFECT_COPY {
+        "copy"
+    } else {
+        "none"
+    };
+
+    let mut cursor = POINT { x: 0, y: 0 };
+    unsafe {
+        let _ = GetCursorPos(&mut cursor);
+        let _ = ScreenToClient(hwnd, &mut cursor);
+    }
+    let dpi = unsafe { GetDpiForWindow(hwnd) } as f64;
+    let scale = if dpi > 0.0 { 96.0 / dpi } else { 1.0 };
+    let css_x = cursor.x as f64 * scale;
+    let css_y = cursor.y as f64 * scale;
+
+    emit_sftp_drag_ended(
+        &app_handle,
+        session_id,
+        op_str,
+        css_x,
+        css_y,
+        &drag_ended_items,
+    );
+
+    Ok()
 }
 
 struct DragContext {
@@ -613,6 +642,7 @@ struct DragContext {
     runtime: Handle,
     app_handle: AppHandle,
     session_id: Uuid,
+    drag_ended_items: Vec<DragEndedItem>,
 }
 unsafe impl Send for DragContext {}
 
@@ -623,6 +653,7 @@ pub fn run_drag_on_sta_thread(
     runtime: Handle,
     app_handle: AppHandle,
     session_id: Uuid,
+    drag_ended_items: Vec<DragEndedItem>,
 ) -> Result<(), String> {
     let ctx = DragContext {
         hwnd: hwnd_raw as usize,
@@ -631,6 +662,7 @@ pub fn run_drag_on_sta_thread(
         runtime,
         app_handle,
         session_id,
+        drag_ended_items,
     };
     let _handle = std::thread::Builder::new()
         .name("sftp-drag-drop".into())
@@ -656,7 +688,7 @@ pub fn run_drag_on_sta_thread(
                 tracing::debug!("Attached input queue to main window thread");
             }
 
-            let result = start_sftp_drag(hwnd, ctx.files, ctx.sftp, ctx.runtime, ctx.app_handle, ctx.session_id);
+            let result = start_sftp_drag(hwnd, ctx.files, ctx.sftp, ctx.runtime, ctx.app_handle, ctx.session_id, ctx.drag_ended_items);
 
             if attached {
                 let _ = unsafe { AttachThreadInput(our_tid, main_tid, false) };

@@ -279,7 +279,7 @@ impl Default for SshSettings {
             keepalive_enabled: true,
             keepalive_interval_secs: 30,
             keepalive_timeout_secs: 600,
-            auto_reconnect: false,
+            auto_reconnect: true,
             max_reconnect_attempts: 3,
             reconnect_backoff_initial_ms: 1000,
             reconnect_backoff_max_ms: 30000,

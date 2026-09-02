@@ -63,6 +63,7 @@ impl Handler for SshHandler {
         match &reason {
             DisconnectReason::ReceivedDisconnect(info) => {
                 tracing::warn!(
+                    session_id = %self.session_id,
                     hostname = %self.hostname,
                     port = self.port,
                     reason_code = ?info.reason_code,
@@ -72,6 +73,7 @@ impl Handler for SshHandler {
             }
             DisconnectReason::Error(e) => {
                 tracing::warn!(
+                    session_id = %self.session_id,
                     hostname = %self.hostname,
                     port = self.port,
                     error = ?e,

@@ -1,17 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
-import { getCurrentWindow } from '@tauri-apps/api/window';
 
 import { EVENT_NAMES, type SftpDragEndedItem } from '@/types/events';
-
-interface PhysicalOffset {
-    x: number;
-    y: number;
-}
 
 interface UseDragInternalMoveOptions {
     sessionId: string;
     onInternalDrop: (items: SftpDragEndedItem[], targetFolder: string) => void;
+    onDragEnd?: () => void;
     enabled?: boolean;
 }
 
@@ -34,12 +29,15 @@ function findFolderPathAtPoint(cssX: number, cssY: number): string | null {
 export function useDragInternalMove({
     sessionId,
     onInternalDrop,
+    onDragEnd,
     enabled = true,
 }: UseDragInternalMoveOptions): UseDragInternalMoveResult {
     const [dropTargetPath, setDropTargetPath] = useState<string | null>(null);
     const dropTargetRef = useRef<string | null>(null);
     const onInternalDropRef = useRef(onInternalDrop);
     onInternalDropRef.current = onInternalDrop;
+    const onDragEndRef = useRef(onDragEnd);
+    onDragEndRef.current = onDragEnd;
 
     useEffect(() => {
         if (!enabled) {
@@ -49,33 +47,6 @@ export function useDragInternalMove({
         }
 
         let cancelled = false;
-        let titlebarOffset: PhysicalOffset | null = null;
-
-        async function computeTitlebarOffset() {
-            const win = getCurrentWindow();
-            const [inner, outer] = await Promise.all([
-                win.innerPosition(),
-                win.outerPosition(),
-            ]);
-            if (cancelled) return;
-            titlebarOffset = {
-                x: inner.x - outer.x,
-                y: inner.y - outer.y,
-            };
-        }
-
-        function screenToCss(
-            x: number,
-            y: number,
-        ): { cssX: number; cssY: number } {
-            const dpr = window.devicePixelRatio || 1;
-            const ox = titlebarOffset?.x ?? 0;
-            const oy = titlebarOffset?.y ?? 0;
-            return {
-                cssX: (x - ox) / dpr,
-                cssY: (y - oy) / dpr,
-            };
-        }
 
         function updateDropTarget(folderPath: string | null) {
             if (dropTargetRef.current !== folderPath) {
@@ -91,12 +62,7 @@ export function useDragInternalMove({
         }>(EVENT_NAMES.SFTP_DRAG_MOVED, (e) => {
             if (cancelled) return;
             if (e.payload.sessionId !== sessionId) return;
-            if (titlebarOffset === null) {
-                computeTitlebarOffset();
-                return;
-            }
-            const { cssX, cssY } = screenToCss(e.payload.x, e.payload.y);
-            updateDropTarget(findFolderPathAtPoint(cssX, cssY));
+            updateDropTarget(findFolderPathAtPoint(e.payload.x, e.payload.y));
         });
 
         const unlistenEnded = listen<{
@@ -111,19 +77,12 @@ export function useDragInternalMove({
 
             const target =
                 dropTargetRef.current ??
-                (titlebarOffset !== null
-                    ? (() => {
-                          const { cssX, cssY } = screenToCss(
-                              e.payload.x,
-                              e.payload.y,
-                          );
-                          return findFolderPathAtPoint(cssX, cssY);
-                      })()
-                    : null);
+                findFolderPathAtPoint(e.payload.x, e.payload.y);
 
             updateDropTarget(null);
+            onDragEndRef.current?.();
 
-            if (e.payload.operation === 'none' && target) {
+            if (target) {
                 onInternalDropRef.current(e.payload.items, target);
             }
         });
