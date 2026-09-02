@@ -436,7 +436,7 @@ export const setKeyDirectory = (path: string): Promise<void> =>
 export interface UpdateInfo {
     version: string;
     notes: string | null;
-    pub_date: string | null;
+    pubDate: string | null;
 }
 
 export const checkForUpdates = (): Promise<UpdateInfo | null> =>

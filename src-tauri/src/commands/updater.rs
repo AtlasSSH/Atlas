@@ -3,6 +3,7 @@ use tauri::Emitter;
 use tauri_plugin_updater::UpdaterExt;
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct UpdateInfo {
     pub version: String,
     pub notes: Option<String>,
@@ -10,6 +11,7 @@ pub struct UpdateInfo {
 }
 
 #[derive(Debug, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct UpdateProgress {
     pub content_length: Option<u64>,
     pub chunk_length: usize,
@@ -23,7 +25,13 @@ pub async fn check_for_updates(app: tauri::AppHandle) -> Result<Option<UpdateInf
     match update {
         Some(update) => Ok(Some(UpdateInfo {
             version: update.version.clone(),
-            notes: update.body.clone(),
+            notes: update.body.clone().or_else(|| {
+                update
+                    .raw_json
+                    .get("notes")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.to_string())
+            }),
             pub_date: update.date.map(|d| d.to_string()),
         })),
         None => Ok(None),

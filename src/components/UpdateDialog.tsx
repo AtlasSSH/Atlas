@@ -18,8 +18,8 @@ import {
 } from '@/lib/ipc';
 
 interface UpdateProgressPayload {
-    content_length: number | null;
-    chunk_length: number;
+    contentLength: number | null;
+    chunkLength: number;
 }
 
 export function UpdateDialog() {
@@ -55,13 +55,13 @@ export function UpdateDialog() {
         const unlistenProgress = listen<UpdateProgressPayload>(
             'update-progress',
             (e) => {
-                const { content_length, chunk_length } = e.payload;
+                const { contentLength, chunkLength } = e.payload;
                 setProgress((prev) => {
-                    if (content_length && content_length > 0) {
+                    if (contentLength && contentLength > 0) {
                         return Math.min(
                             100,
-                            ((prev * content_length + chunk_length) /
-                                content_length) *
+                            ((prev * contentLength + chunkLength) /
+                                contentLength) *
                                 100,
                         );
                     }
@@ -125,10 +125,10 @@ export function UpdateDialog() {
                     </DialogDescription>
                 </DialogHeader>
 
-                {updateInfo?.pub_date && !downloading && !downloaded && (
+                {updateInfo?.pubDate && !downloading && !downloaded && (
                     <p className='text-muted-foreground text-xs'>
                         Published:{' '}
-                        {new Date(updateInfo.pub_date).toLocaleDateString()}
+                        {new Date(updateInfo.pubDate).toLocaleDateString()}
                     </p>
                 )}
 
