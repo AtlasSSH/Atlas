@@ -221,139 +221,143 @@ const TransferItem = memo(function TransferItem({
                     },
                 )}
             />
-            <span className='min-w-0 flex-1 shrink truncate text-xs font-medium'>
+            <span className='min-w-0 shrink truncate text-xs font-medium'>
                 {name}
             </span>
 
-            {isRunning && transfer.direction === 'compress' && (
-                <div className='flex size-5 shrink-0 items-center justify-center'>
-                    <Spinner className='text-primary size-3.5' />
-                </div>
-            )}
+            <div className='ml-auto flex shrink-0 items-center gap-2'>
+                {isRunning && transfer.direction === 'compress' && (
+                    <div className='flex size-5 shrink-0 items-center justify-center'>
+                        <Spinner className='text-primary size-3.5' />
+                    </div>
+                )}
 
-            {isRunning && transfer.direction !== 'compress' && (
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <div className='relative size-5 shrink-0 cursor-default'>
-                            <svg
-                                className='size-5 -rotate-90'
-                                viewBox='0 0 20 20'
-                            >
-                                <circle
-                                    cx='10'
-                                    cy='10'
-                                    r={RADIUS}
-                                    fill='none'
-                                    strokeWidth='2'
-                                    className='text-muted stroke-current'
-                                />
-                                <circle
-                                    ref={ringRef}
-                                    cx='10'
-                                    cy='10'
-                                    r={RADIUS}
-                                    fill='none'
-                                    strokeWidth='2'
-                                    strokeLinecap='round'
-                                    className='text-primary stroke-current'
-                                    strokeDasharray={CIRCUMFERENCE}
-                                    strokeDashoffset={
-                                        isIndeterminate
-                                            ? CIRCUMFERENCE * 0.75
-                                            : CIRCUMFERENCE *
-                                              (1 - percent / 100)
-                                    }
-                                />
-                            </svg>
-                            {!isIndeterminate && (
-                                <span className='absolute inset-0 flex items-center justify-center text-[8px] font-medium tabular-nums'>
-                                    <AnimatedNumber
-                                        value={percent}
-                                        format={(v) => `${Math.round(v)}`}
+                {isRunning && transfer.direction !== 'compress' && (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <div className='relative size-5 shrink-0 cursor-default'>
+                                <svg
+                                    className='size-5 -rotate-90'
+                                    viewBox='0 0 20 20'
+                                >
+                                    <circle
+                                        cx='10'
+                                        cy='10'
+                                        r={RADIUS}
+                                        fill='none'
+                                        strokeWidth='2'
+                                        className='text-muted stroke-current'
                                     />
-                                </span>
-                            )}
-                        </div>
-                    </TooltipTrigger>
-                    {tooltipContent}
-                </Tooltip>
-            )}
+                                    <circle
+                                        ref={ringRef}
+                                        cx='10'
+                                        cy='10'
+                                        r={RADIUS}
+                                        fill='none'
+                                        strokeWidth='2'
+                                        strokeLinecap='round'
+                                        className='text-primary stroke-current'
+                                        strokeDasharray={CIRCUMFERENCE}
+                                        strokeDashoffset={
+                                            isIndeterminate
+                                                ? CIRCUMFERENCE * 0.75
+                                                : CIRCUMFERENCE *
+                                                  (1 - percent / 100)
+                                        }
+                                    />
+                                </svg>
+                                {!isIndeterminate && (
+                                    <span className='absolute inset-0 flex items-center justify-center text-[8px] font-medium tabular-nums'>
+                                        <AnimatedNumber
+                                            value={percent}
+                                            format={(v) => `${Math.round(v)}`}
+                                        />
+                                    </span>
+                                )}
+                            </div>
+                        </TooltipTrigger>
+                        {tooltipContent}
+                    </Tooltip>
+                )}
 
-            {isDone && (
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <CheckCircle2Icon
-                            data-icon
-                            className={cn(
-                                'animate-in fade-in zoom-in-95 size-3.5 shrink-0 text-emerald-500 duration-200',
-                            )}
-                        />
-                    </TooltipTrigger>
-                    <TooltipContent
-                        side='top'
-                        className='flex flex-col items-start gap-0.5 text-left'
-                    >
-                        <span className='font-medium'>{name}</span>
-                        <span>{formatBytes(transfer.totalBytes)}</span>
-                    </TooltipContent>
-                </Tooltip>
-            )}
+                {isDone && (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <CheckCircle2Icon
+                                data-icon
+                                className={cn(
+                                    'animate-in fade-in zoom-in-95 size-3.5 shrink-0 text-emerald-500 duration-200',
+                                )}
+                            />
+                        </TooltipTrigger>
+                        <TooltipContent
+                            side='top'
+                            className='flex flex-col items-start gap-0.5 text-left'
+                        >
+                            <span className='font-medium'>{name}</span>
+                            <span>{formatBytes(transfer.totalBytes)}</span>
+                        </TooltipContent>
+                    </Tooltip>
+                )}
 
-            {transfer.status === 'failed' && (
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <XCircleIcon
-                            data-icon
-                            className={cn(
-                                'animate-in fade-in slide-in-from-right-1 text-destructive size-3.5 shrink-0 duration-200',
-                            )}
-                        />
-                    </TooltipTrigger>
-                    <TooltipContent
-                        side='top'
-                        className='flex flex-col gap-0.5'
-                    >
-                        <span className='font-medium'>{name}</span>
-                        <span>{formatBytes(transfer.transferredBytes)}</span>
-                        {transfer.error ? (
-                            <span className='text-destructive'>
-                                {transfer.error}
+                {transfer.status === 'failed' && (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <XCircleIcon
+                                data-icon
+                                className={cn(
+                                    'animate-in fade-in slide-in-from-right-1 text-destructive size-3.5 shrink-0 duration-200',
+                                )}
+                            />
+                        </TooltipTrigger>
+                        <TooltipContent
+                            side='top'
+                            className='flex flex-col gap-0.5'
+                        >
+                            <span className='font-medium'>{name}</span>
+                            <span>
+                                {formatBytes(transfer.transferredBytes)}
                             </span>
-                        ) : null}
-                    </TooltipContent>
-                </Tooltip>
-            )}
+                            {transfer.error ? (
+                                <span className='text-destructive'>
+                                    {transfer.error}
+                                </span>
+                            ) : null}
+                        </TooltipContent>
+                    </Tooltip>
+                )}
 
-            {transfer.status === 'cancelled' && (
-                <BanIcon
-                    data-icon
-                    className={cn(
-                        'animate-in fade-in text-muted-foreground size-3.5 shrink-0 duration-150',
+                {transfer.status === 'cancelled' && (
+                    <BanIcon
+                        data-icon
+                        className={cn(
+                            'animate-in fade-in text-muted-foreground size-3.5 shrink-0 duration-150',
+                        )}
+                    />
+                )}
+
+                <div className='flex shrink-0 items-center gap-1'>
+                    {isRunning && (
+                        <Button
+                            variant='ghost'
+                            size='icon'
+                            className='size-5'
+                            onClick={() => onCancel(transfer.id)}
+                        >
+                            <XIcon className='size-3' />
+                        </Button>
                     )}
-                />
-            )}
-
-            <div className='flex shrink-0 items-center gap-1'>
-                {isRunning && (
-                    <Button
-                        variant='ghost'
-                        size='icon'
-                        className='size-5'
-                        onClick={() => onCancel(transfer.id)}
-                    >
-                        <XIcon className='size-3' />
-                    </Button>
-                )}
-                {isFailed && (
-                    <Button
-                        variant='ghost'
-                        size='icon'
-                        className='size-5 opacity-0 transition-opacity duration-150 group-hover:opacity-100'
-                        onClick={() => onRetry(transfer.id)}
-                    >
-                        <RotateCcwIcon className='size-3' />
-                    </Button>
-                )}
+                    {isFailed && (
+                        <Button
+                            variant='ghost'
+                            size='icon'
+                            className='size-5 opacity-0 transition-opacity duration-150 group-hover:opacity-100'
+                            onClick={() => onRetry(transfer.id)}
+                        >
+                            <RotateCcwIcon className='size-3' />
+                        </Button>
+                    )}
+                </div>
             </div>
         </div>
     );
@@ -388,7 +392,7 @@ const EditSessionItem = memo(function EditSessionItem({
                     },
                 )}
             />
-            <span className='max-w-40 min-w-0 shrink truncate text-xs font-medium'>
+            <span className='min-w-0 flex-1 shrink truncate text-xs font-medium'>
                 {name}
             </span>
             <Badge

@@ -217,6 +217,10 @@ interface FileRowProps {
     onBatchDelete: () => void;
     onSelect: (entry: FileEntry, index: number, e: React.MouseEvent) => void;
     onDragStart: (e: React.DragEvent, entryPath: string) => void;
+    onNewFolder: () => void;
+    onNewFile: () => void;
+    onUpload: () => void;
+    onRefresh: () => void;
 }
 
 const FileRow = memo(function FileRow({
@@ -237,6 +241,10 @@ const FileRow = memo(function FileRow({
     onBatchDelete,
     onSelect,
     onDragStart,
+    onNewFolder,
+    onNewFile,
+    onUpload,
+    onRefresh,
 }: FileRowProps) {
     const Icon = entry.isDir
         ? FolderIcon
@@ -260,7 +268,9 @@ const FileRow = memo(function FileRow({
                         'bg-primary/20': isDropTarget,
                     })}
                     onClick={(e) => onSelect(entry, index, e)}
-                    onDoubleClick={() => entry.isDir && onOpen(entry)}
+                    onDoubleClick={() =>
+                        entry.isDir ? onOpen(entry) : onEdit(entry)
+                    }
                 >
                     <TableCell className='px-2 py-1'>
                         <div className='flex items-center gap-2'>
@@ -277,12 +287,13 @@ const FileRow = memo(function FileRow({
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     if (entry.isDir) onOpen(entry);
+                                    else onEdit(entry);
                                 }}
-                                onKeyDown={(e) =>
-                                    entry.isDir &&
-                                    e.key === 'Enter' &&
-                                    onOpen(entry)
-                                }
+                                onKeyDown={(e) => {
+                                    if (e.key !== 'Enter') return;
+                                    if (entry.isDir) onOpen(entry);
+                                    else onEdit(entry);
+                                }}
                             >
                                 {entry.name}
                             </span>
@@ -341,6 +352,28 @@ const FileRow = memo(function FileRow({
                             >
                                 <TrashIcon data-icon='inline-start' />
                                 Delete {selectedCount} selected
+                            </ContextMenuItem>
+                        </ContextMenuGroup>
+                        <ContextMenuSeparator />
+                        <ContextMenuGroup>
+                            <ContextMenuItem onClick={onNewFolder}>
+                                <FolderPlusIcon data-icon='inline-start' />
+                                New Folder
+                            </ContextMenuItem>
+                            <ContextMenuItem onClick={onNewFile}>
+                                <FilePlusIcon data-icon='inline-start' />
+                                New File
+                            </ContextMenuItem>
+                            <ContextMenuItem onClick={onUpload}>
+                                <UploadIcon data-icon='inline-start' />
+                                Upload
+                            </ContextMenuItem>
+                        </ContextMenuGroup>
+                        <ContextMenuSeparator />
+                        <ContextMenuGroup>
+                            <ContextMenuItem onClick={onRefresh}>
+                                <RefreshCwIcon data-icon='inline-start' />
+                                Refresh
                             </ContextMenuItem>
                         </ContextMenuGroup>
                     </>
@@ -409,6 +442,28 @@ const FileRow = memo(function FileRow({
                             >
                                 <TrashIcon data-icon='inline-start' />
                                 Delete
+                            </ContextMenuItem>
+                        </ContextMenuGroup>
+                        <ContextMenuSeparator />
+                        <ContextMenuGroup>
+                            <ContextMenuItem onClick={onNewFolder}>
+                                <FolderPlusIcon data-icon='inline-start' />
+                                New Folder
+                            </ContextMenuItem>
+                            <ContextMenuItem onClick={onNewFile}>
+                                <FilePlusIcon data-icon='inline-start' />
+                                New File
+                            </ContextMenuItem>
+                            <ContextMenuItem onClick={onUpload}>
+                                <UploadIcon data-icon='inline-start' />
+                                Upload
+                            </ContextMenuItem>
+                        </ContextMenuGroup>
+                        <ContextMenuSeparator />
+                        <ContextMenuGroup>
+                            <ContextMenuItem onClick={onRefresh}>
+                                <RefreshCwIcon data-icon='inline-start' />
+                                Refresh
                             </ContextMenuItem>
                         </ContextMenuGroup>
                     </>
@@ -1400,6 +1455,7 @@ export function SftpBrowser({
 
     const handleRowClick = useCallback(
         (entry: FileEntry, index: number, e: React.MouseEvent) => {
+            if (e.button !== 0) return;
             if (e.ctrlKey || e.metaKey) {
                 setSelectedPaths((prev) => {
                     const next = new Set(prev);
@@ -1900,6 +1956,12 @@ export function SftpBrowser({
                                             onBatchDelete={handleBatchDelete}
                                             onSelect={handleRowClick}
                                             onDragStart={handleDragStart}
+                                            onNewFolder={() =>
+                                                setMkdirDialogOpen(true)
+                                            }
+                                            onNewFile={openNewFileDialog}
+                                            onUpload={handleUpload}
+                                            onRefresh={handleRefresh}
                                         />
                                     ))}
                                 </TableBody>

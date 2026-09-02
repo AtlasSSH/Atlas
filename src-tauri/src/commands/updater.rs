@@ -32,7 +32,10 @@ pub async fn check_for_updates(app: tauri::AppHandle) -> Result<Option<UpdateInf
                     .and_then(|v| v.as_str())
                     .map(|s| s.to_string())
             }),
-            pub_date: update.date.map(|d| d.to_string()),
+            pub_date: update.date.and_then(|d| {
+                d.format(&time::format_description::well_known::Rfc3339)
+                    .ok()
+            }),
         })),
         None => Ok(None),
     }
