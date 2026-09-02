@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
     Dialog,
     DialogContent,
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { useTerminalStore } from '@/stores/terminalStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { confirmPassphrase } from '@/lib/ipc';
 
 export function PassphraseDialog() {
@@ -19,16 +20,36 @@ export function PassphraseDialog() {
     const clearPassphraseRequest = useTerminalStore(
         (s) => s.clearPassphraseRequest,
     );
+    const settings = useSettingsStore((s) => s.settings);
+    const updateSettings = useSettingsStore((s) => s.updateSettings);
     const [passphrase, setPassphrase] = useState('');
     const [remember, setRemember] = useState(false);
     const [loading, setLoading] = useState(false);
     const actingRef = useRef(false);
+
+    const savedRemember = settings.ssh.rememberPassphrase;
+
+    useEffect(() => {
+        if (passphraseRequest) {
+            setRemember(savedRemember);
+        }
+    }, [passphraseRequest, savedRemember]);
+
+    const resetState = () => {
+        setPassphrase('');
+        setRemember(savedRemember);
+    };
 
     const handleSubmit = async () => {
         if (!passphraseRequest || actingRef.current) return;
         actingRef.current = true;
         setLoading(true);
         try {
+            if (remember !== savedRemember) {
+                await updateSettings({
+                    ssh: { ...settings.ssh, rememberPassphrase: remember },
+                });
+            }
             await confirmPassphrase(
                 passphraseRequest.requestId,
                 passphrase,
@@ -36,8 +57,7 @@ export function PassphraseDialog() {
             );
         } finally {
             setLoading(false);
-            setPassphrase('');
-            setRemember(false);
+            resetState();
             clearPassphraseRequest();
             actingRef.current = false;
         }
@@ -51,8 +71,7 @@ export function PassphraseDialog() {
             await confirmPassphrase(passphraseRequest.requestId, null, false);
         } finally {
             setLoading(false);
-            setPassphrase('');
-            setRemember(false);
+            resetState();
             clearPassphraseRequest();
             actingRef.current = false;
         }
