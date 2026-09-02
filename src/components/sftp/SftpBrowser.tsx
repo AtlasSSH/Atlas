@@ -652,12 +652,17 @@ export function SftpBrowser({
         [fetchDir],
     );
 
-    const handleGoUp = useCallback(() => {
-        if (currentPath === '/') return;
+    const parentPath = useMemo(() => {
+        if (currentPath === '/') return null;
         const parts = currentPath.replace(/\/$/, '').split('/');
         parts.pop();
-        fetchDir(parts.join('/') || '/');
-    }, [currentPath, fetchDir]);
+        return parts.join('/') || '/';
+    }, [currentPath]);
+
+    const handleGoUp = useCallback(() => {
+        if (currentPath === '/') return;
+        fetchDir(parentPath ?? '/');
+    }, [currentPath, parentPath, fetchDir]);
 
     const handleRefresh = useCallback(() => {
         useSftpStore.getState().clearCachedDir(sessionId, currentPath);
@@ -1841,6 +1846,32 @@ export function SftpBrowser({
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
+                                    {parentPath && (
+                                        <TableRow
+                                            data-folder-path={parentPath}
+                                            onDoubleClick={handleGoUp}
+                                            className={cn(
+                                                'cursor-pointer select-none',
+                                                {
+                                                    'bg-primary/20':
+                                                        dropTargetPath ===
+                                                        parentPath,
+                                                },
+                                            )}
+                                        >
+                                            <TableCell className='px-2 py-1'>
+                                                <div className='flex items-center gap-2'>
+                                                    <FolderIcon className='size-3.5 shrink-0 text-sky-500' />
+                                                    <span className='truncate text-xs'>
+                                                        ..
+                                                    </span>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className='px-2 py-1' />
+                                            <TableCell className='px-2 py-1' />
+                                            <TableCell className='px-2 py-1' />
+                                        </TableRow>
+                                    )}
                                     {entries.map((entry, index) => (
                                         <FileRow
                                             key={entry.path}
@@ -1875,14 +1906,31 @@ export function SftpBrowser({
                             </Table>
                         )}
                         {isDragOver && (
-                            <div className='bg-background/40 animate-in fade-in zoom-in-95 pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 backdrop-blur-md duration-200'>
-                                <div className='bg-primary/10 text-primary animate-in fade-in scale-in-105 flex size-10 items-center justify-center rounded-xl duration-300'>
-                                    <UploadIcon className='size-5' />
+                            <div className='bg-primary/5 pointer-events-none absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 px-8'>
+                                <svg
+                                    className='absolute inset-0 size-full'
+                                    preserveAspectRatio='none'
+                                >
+                                    <rect
+                                        x='1'
+                                        y='1'
+                                        width='calc(100% - 2px)'
+                                        height='calc(100% - 2px)'
+                                        rx='8'
+                                        fill='none'
+                                        strokeWidth='2'
+                                        strokeDasharray='8 4'
+                                        vectorEffect='non-scaling-stroke'
+                                        className='text-primary dash-flow-border stroke-current'
+                                    />
+                                </svg>
+                                <div className='bg-primary/10 text-primary animate-in fade-in scale-in-105 flex size-12 items-center justify-center rounded-xl duration-300'>
+                                    <UploadIcon className='size-6' />
                                 </div>
-                                <span className='font-heading text-lg font-medium tracking-tight'>
+                                <span className='font-heading text-center text-lg font-medium tracking-tight'>
                                     Drop to upload
                                 </span>
-                                <span className='text-muted-foreground text-sm'>
+                                <span className='text-muted-foreground text-center text-sm'>
                                     Files will be uploaded to {currentPath}
                                 </span>
                             </div>

@@ -357,6 +357,7 @@ pub struct SftpDragItem {
     pub remote_path: String,
     pub name: String,
     pub is_dir: bool,
+    pub size: Option<u64>,
 }
 
 #[tauri::command]
@@ -415,7 +416,7 @@ pub async fn start_sftp_drag(
                     crate::infrastructure::platform::DragFileInfo {
                         remote_path: item.remote_path.clone(),
                         display_name: item.name.clone(),
-                        size: 0,
+                        size: item.size.unwrap_or(0),
                         modified: None,
                         transfer_id: tid,
                     },
@@ -429,7 +430,7 @@ pub async fn start_sftp_drag(
                 crate::infrastructure::platform::DragFileInfo {
                     remote_path: item.remote_path.clone(),
                     display_name: item.name.clone(),
-                    size: 0,
+                    size: item.size.unwrap_or(0),
                     modified: None,
                     transfer_id: tid,
                 },
@@ -510,7 +511,7 @@ pub async fn start_sftp_drag(
                     files: vec![crate::infrastructure::platform::DragFileInfo {
                         remote_path: item.remote_path.clone(),
                         display_name: item.name.clone(),
-                        size: 0,
+                        size: item.size.unwrap_or(0),
                         modified: None,
                         transfer_id: tid,
                     }],

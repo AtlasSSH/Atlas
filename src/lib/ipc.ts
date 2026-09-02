@@ -183,6 +183,7 @@ export interface SftpDragItem {
     remotePath: string;
     name: string;
     isDir: boolean;
+    size: number | null;
 }
 
 export const startSftpDrag = (
