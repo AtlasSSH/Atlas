@@ -109,7 +109,7 @@ export function TabBar() {
                 </ScrollAreaPrimitive.Viewport>
                 <ScrollAreaPrimitive.ScrollAreaScrollbar
                     orientation='horizontal'
-                    className='flex h-1 touch-none flex-col transition-opacity duration-200 select-none data-[state=hidden]:opacity-0 data-[state=visible]:opacity-100'
+                    className='flex h-1 touch-none flex-col transition-opacity duration-200 select-none data-[state=hidden]:opacity-0'
                 >
                     <ScrollAreaPrimitive.ScrollAreaThumb className='bg-muted-foreground/30 hover:bg-muted-foreground/50 flex-1 rounded-full transition-colors' />
                 </ScrollAreaPrimitive.ScrollAreaScrollbar>
