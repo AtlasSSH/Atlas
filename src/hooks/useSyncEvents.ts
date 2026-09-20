@@ -2,8 +2,8 @@ import { useTauriEvent } from '@/hooks/useTauriEvent';
 import { useRefreshStore } from '@/stores/refreshStore';
 import { useSyncStore } from '@/stores/syncStore';
 import { useTabStore } from '@/stores/tabStore';
-import { useConnectionStore } from '@/stores/connectionStore';
-import { getPinnedTabs, setSessionMcpAccess } from '@/lib/ipc';
+import { openPinnedTabs, useEnvironmentStore } from '@/stores/environmentStore';
+import { getPinnedTabs } from '@/lib/ipc';
 import type {
     SyncPullCompleteEvent,
     SyncPushCompleteEvent,
@@ -33,7 +33,7 @@ export function useSyncEvents(): void {
                 bumpProfiles();
                 bumpFolders();
                 bumpSettings();
-                void reloadPinnedTabs();
+                void applyPulledState();
             }
         },
     );
@@ -51,76 +51,42 @@ export function useSyncEvents(): void {
     });
 }
 
-async function reloadPinnedTabs() {
+export async function applyPulledState() {
     try {
-        const pinnedTabs = await getPinnedTabs();
-        // `existing` must be checked against the pre-sync snapshot — after
-        // syncPinnedTab inserts, every pinned tab is present.
-        const existingIds = new Set(
-            useTabStore.getState().tabs.map((t) => t.id),
-        );
-        const { syncPinnedTab, setPaneLayout } = useTabStore.getState();
-        const { connect, setMcpExcluded, disconnect, removeSession } =
-            useConnectionStore.getState();
+        const envStore = useEnvironmentStore.getState();
+        await envStore.loadEnvironments();
 
-        for (const pinnedTab of pinnedTabs) {
-            syncPinnedTab(pinnedTab);
+        const { environments, activeEnvironmentId } =
+            useEnvironmentStore.getState();
+        const active =
+            activeEnvironmentId &&
+            environments.some((e) => e.id === activeEnvironmentId)
+                ? activeEnvironmentId
+                : useEnvironmentStore.getState().resolveInitialEnvironment();
+
+        // The active environment was deleted remotely (or envs just arrived):
+        // activateEnvironment removes stale pins and opens the new env's tabs.
+        if (active !== activeEnvironmentId) {
+            await useEnvironmentStore.getState().activateEnvironment(active);
+            return;
         }
 
-        await Promise.allSettled(
-            pinnedTabs.map(async (pinnedTab) => {
-                if (!pinnedTab.profileId || existingIds.has(pinnedTab.id))
-                    return;
-                const placeholderId = crypto.randomUUID();
-                setPaneLayout(pinnedTab.id, {
-                    type: 'leaf',
-                    id: `pane-${placeholderId}`,
-                    sessionId: placeholderId,
-                    contentType: 'terminal',
-                });
-                try {
-                    const sessionId = await connect(
-                        pinnedTab.profileId,
-                        pinnedTab.name,
-                        undefined,
-                        pinnedTab.username ?? undefined,
-                        placeholderId,
-                    );
-                    const tabExists = useTabStore
-                        .getState()
-                        .tabs.some((t) => t.id === pinnedTab.id);
-                    if (!tabExists) {
-                        void disconnect(sessionId).catch(() => {});
-                        removeSession(sessionId);
-                        return;
-                    }
-                    setPaneLayout(pinnedTab.id, {
-                        type: 'leaf',
-                        id: `pane-${sessionId}`,
-                        sessionId,
-                        contentType: 'terminal',
-                    });
-                    if (pinnedTab.mcpExcluded) {
-                        setMcpExcluded(sessionId, true);
-                        void setSessionMcpAccess(sessionId, false);
-                    }
-                } catch (e) {
-                    if (
-                        !useTabStore
-                            .getState()
-                            .tabs.some((t) => t.id === pinnedTab.id)
-                    ) {
-                        removeSession(placeholderId);
-                    }
-                    console.error(
-                        '[sync] Auto-reconnect failed for synced pinned tab:',
-                        pinnedTab.name,
-                        e,
-                    );
-                }
-            }),
+        const pinnedTabs = await getPinnedTabs();
+        const keep = new Set(
+            pinnedTabs
+                .filter((t) => t.environmentId === active)
+                .map((t) => t.id),
+        );
+        useTabStore.getState().removeTabs(
+            useTabStore
+                .getState()
+                .tabs.filter((t) => t.pinned && !keep.has(t.id))
+                .map((t) => t.id),
+        );
+        await openPinnedTabs(
+            pinnedTabs.filter((t) => t.environmentId === active),
         );
     } catch (e) {
-        console.error('[sync] Failed to reload pinned tabs:', e);
+        console.error('[sync] Failed to apply pulled changes:', e);
     }
 }
