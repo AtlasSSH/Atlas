@@ -5,6 +5,7 @@ use crate::infrastructure::sync::serializer::{SyncPayload, set_sync_metadata};
 use crate::infrastructure::database::settings_repo;
 use crate::application::credential_service::CredentialService;
 use crate::application::pinned_tab_service::PinnedTabService;
+use crate::application::environment_service::{Environment, EnvironmentService};
 
 #[derive(Debug)]
 pub struct MergeResult {
@@ -12,6 +13,7 @@ pub struct MergeResult {
     pub folders_upserted: usize,
     pub settings_upserted: usize,
     pub pinned_tabs_upserted: usize,
+    pub environments_upserted: usize,
 }
 
 pub async fn merge(pool: &SqlitePool, remote: &SyncPayload) -> Result<MergeResult, SyncError> {
@@ -108,6 +110,20 @@ pub async fn merge(pool: &SqlitePool, remote: &SyncPayload) -> Result<MergeResul
         set_sync_metadata(pool, "settings_updated_at", updated_at).await?;
     }
 
+    let mut environments_upserted = 0;
+    let local_environments = EnvironmentService::get_all(pool).await?;
+    for remote_env in &remote.environments {
+        let local_env = local_environments.iter().find(|e| e.id == remote_env.id);
+        let should_upsert = match local_env {
+            None => true,
+            Some(local) => remote_env.updated_at > local.updated_at,
+        };
+        if should_upsert {
+            upsert_environment(pool, remote_env).await?;
+            environments_upserted += 1;
+        }
+    }
+
     let mut pinned_tabs_upserted = 0;
     let local_pinned_tabs = PinnedTabService::get_all(pool).await?;
     for remote_tab in &remote.pinned_tabs {
@@ -127,7 +143,22 @@ pub async fn merge(pool: &SqlitePool, remote: &SyncPayload) -> Result<MergeResul
         folders_upserted,
         settings_upserted,
         pinned_tabs_upserted,
+        environments_upserted,
     })
+}
+
+async fn upsert_environment(pool: &SqlitePool, env: &Environment) -> Result<(), SyncError> {
+    sqlx::query(
+        "INSERT INTO environments (id, name, created_at, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at"
+    )
+    .bind(&env.id)
+    .bind(&env.name)
+    .bind(&env.created_at)
+    .bind(&env.updated_at)
+    .execute(pool)
+    .await?;
+
+    Ok(())
 }
 
 async fn upsert_profile(pool: &SqlitePool, profile: &ServerProfile) -> Result<(), SyncError> {

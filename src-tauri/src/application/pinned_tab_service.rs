@@ -9,6 +9,8 @@ pub struct PinnedTab {
     pub icon_color: Option<String>,
     pub profile_id: Option<String>,
     pub mcp_excluded: bool,
+    #[serde(default)]
+    pub environment_id: Option<String>,
     pub sort_order: i32,
     pub created_at: String,
     pub updated_at: String,
@@ -20,7 +22,7 @@ pub struct PinnedTabService;
 impl PinnedTabService {
     pub async fn get_all(pool: &SqlitePool) -> Result<Vec<PinnedTab>, sqlx::Error> {
         let rows = sqlx::query_as::<_, PinnedTabRow>(
-            "SELECT id, name, icon_color, profile_id, mcp_excluded, sort_order, created_at, updated_at, username FROM pinned_tabs ORDER BY sort_order"
+            "SELECT id, name, icon_color, profile_id, mcp_excluded, environment_id, sort_order, created_at, updated_at, username FROM pinned_tabs ORDER BY sort_order"
         )
         .fetch_all(pool)
         .await?;
@@ -30,13 +32,14 @@ impl PinnedTabService {
 
     pub async fn upsert(pool: &SqlitePool, tab: &PinnedTab) -> Result<(), sqlx::Error> {
         sqlx::query(
-            "INSERT INTO pinned_tabs (id, name, icon_color, profile_id, mcp_excluded, sort_order, created_at, updated_at, username) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) \
+            "INSERT INTO pinned_tabs (id, name, icon_color, profile_id, mcp_excluded, environment_id, sort_order, created_at, updated_at, username) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
              ON CONFLICT(id) DO UPDATE SET \
              name = excluded.name, \
              icon_color = excluded.icon_color, \
              profile_id = excluded.profile_id, \
              mcp_excluded = excluded.mcp_excluded, \
+             environment_id = excluded.environment_id, \
              sort_order = excluded.sort_order, \
              updated_at = excluded.updated_at, \
              username = excluded.username"
@@ -46,6 +49,7 @@ impl PinnedTabService {
         .bind(&tab.icon_color)
         .bind(&tab.profile_id)
         .bind(tab.mcp_excluded)
+        .bind(&tab.environment_id)
         .bind(tab.sort_order)
         .bind(&tab.created_at)
         .bind(&tab.updated_at)
@@ -71,6 +75,7 @@ struct PinnedTabRow {
     icon_color: Option<String>,
     profile_id: Option<String>,
     mcp_excluded: bool,
+    environment_id: Option<String>,
     sort_order: i32,
     created_at: String,
     updated_at: String,
@@ -85,6 +90,7 @@ impl PinnedTabRow {
             icon_color: self.icon_color,
             profile_id: self.profile_id,
             mcp_excluded: self.mcp_excluded,
+            environment_id: self.environment_id,
             sort_order: self.sort_order,
             created_at: self.created_at,
             updated_at: self.updated_at,
@@ -102,6 +108,7 @@ impl<'r> sqlx::FromRow<'r, sqlx::sqlite::SqliteRow> for PinnedTabRow {
             icon_color: row.try_get("icon_color")?,
             profile_id: row.try_get("profile_id")?,
             mcp_excluded: row.try_get::<bool, _>("mcp_excluded")?,
+            environment_id: row.try_get("environment_id")?,
             sort_order: row.try_get("sort_order")?,
             created_at: row.try_get("created_at")?,
             updated_at: row.try_get("updated_at")?,

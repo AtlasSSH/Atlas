@@ -524,6 +524,7 @@ export interface PinnedTab {
     iconColor: string | null;
     profileId: string | null;
     mcpExcluded: boolean;
+    environmentId: string | null;
     sortOrder: number;
     createdAt: string;
     updatedAt: string;
@@ -538,3 +539,30 @@ export const upsertPinnedTab = (tab: PinnedTab): Promise<void> =>
 
 export const deletePinnedTab = (id: string): Promise<void> =>
     invoke<void>('delete_pinned_tab', { id });
+
+// --- Environment commands ---
+
+export interface Environment {
+    id: string;
+    name: string;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export const ACTIVE_ENVIRONMENT_KEY = 'atlas-active-environment';
+export const ENVIRONMENT_PICKER_KEY = 'atlas-env-picker';
+
+export const listEnvironments = (): Promise<Environment[]> =>
+    invoke<Environment[]>('list_environments');
+
+export const createEnvironment = (name: string): Promise<Environment> =>
+    invoke<Environment>('create_environment', { name });
+
+export const renameEnvironment = (
+    id: string,
+    name: string,
+): Promise<Environment> =>
+    invoke<Environment>('rename_environment', { id, name });
+
+export const deleteEnvironment = (id: string): Promise<void> =>
+    invoke<void>('delete_environment', { id });

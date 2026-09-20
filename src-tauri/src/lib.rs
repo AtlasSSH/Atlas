@@ -274,6 +274,11 @@ pub fn run() {
             commands::pinned_tabs::get_pinned_tabs,
             commands::pinned_tabs::upsert_pinned_tab,
             commands::pinned_tabs::delete_pinned_tab,
+            // Environments
+            commands::environments::list_environments,
+            commands::environments::create_environment,
+            commands::environments::rename_environment,
+            commands::environments::delete_environment,
             // Credentials
             commands::credentials::store_credential,
             commands::credentials::delete_credential,

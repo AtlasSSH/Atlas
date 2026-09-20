@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { useConnectionStore } from '@/stores/connectionStore';
+import { useEnvironmentStore } from '@/stores/environmentStore';
 import { useSftpStore } from '@/stores/sftpStore';
 import {
     upsertPinnedTab,
@@ -35,6 +36,7 @@ export interface Tab {
     pinned: boolean;
     profileId: string | null;
     mcpExcluded: boolean;
+    environmentId: string | null;
     username: string | null;
 }
 
@@ -54,6 +56,7 @@ interface TabStore {
     findTabBySessionId: (sessionId: string) => Tab | null;
     togglePin: (id: string) => void;
     syncPinnedTab: (pinnedTab: PinnedTab) => void;
+    removeTabs: (ids: string[]) => void;
     restoreFromStorage: (validSessionIds: Set<string>) => void;
     clearStored: () => void;
 }
@@ -118,6 +121,7 @@ function persistPinnedTab(tab: Tab, sortOrder: number) {
         iconColor: tab.iconColor,
         profileId: tab.profileId,
         mcpExcluded: tab.mcpExcluded,
+        environmentId: tab.environmentId,
         sortOrder,
         createdAt: now,
         updatedAt: now,
@@ -190,6 +194,7 @@ export const useTabStore = create<TabStore>((set, get) => ({
                         pinned: false,
                         profileId: null,
                         mcpExcluded: false,
+                        environmentId: null,
                         username: null,
                     },
                 ],
@@ -204,15 +209,26 @@ export const useTabStore = create<TabStore>((set, get) => ({
     closeTab: (id) => {
         const tab = get().tabs.find((t) => t.id === id);
         if (tab?.pinned) return;
-        const sessionIds = collectSessionIds(tab?.paneLayout ?? null);
+        get().removeTabs([id]);
+    },
+
+    removeTabs: (ids) => {
+        if (ids.length === 0) return;
+        const idSet = new Set(ids);
+        const sessionIds: string[] = [];
+        for (const tab of get().tabs) {
+            if (idSet.has(tab.id)) {
+                sessionIds.push(...collectSessionIds(tab.paneLayout));
+            }
+        }
         set((state) => {
-            const tabs = state.tabs.filter((t) => t.id !== id);
+            const tabs = state.tabs.filter((t) => !idSet.has(t.id));
             const activeTabId =
-                state.activeTabId === id
+                state.activeTabId && idSet.has(state.activeTabId)
                     ? (tabs[tabs.length - 1]?.id ?? null)
                     : state.activeTabId;
             const activePaneByTab = { ...state.activePaneByTab };
-            delete activePaneByTab[id];
+            for (const id of ids) delete activePaneByTab[id];
             const newState = { tabs, activeTabId, activePaneByTab };
             persistTabState({ ...state, ...newState });
             return newState;
@@ -342,6 +358,9 @@ export const useTabStore = create<TabStore>((set, get) => ({
                 }
             }
         }
+        const environmentId = newPinned
+            ? useEnvironmentStore.getState().activeEnvironmentId
+            : tab.environmentId;
         set((state) => {
             const tabs = state.tabs.map((t) =>
                 t.id === id
@@ -350,6 +369,7 @@ export const useTabStore = create<TabStore>((set, get) => ({
                           pinned: newPinned,
                           profileId,
                           mcpExcluded,
+                          environmentId,
                           username,
                       }
                     : t,
@@ -361,7 +381,14 @@ export const useTabStore = create<TabStore>((set, get) => ({
         if (newPinned) {
             const sortOrder = get().tabs.findIndex((t) => t.id === id);
             persistPinnedTab(
-                { ...tab, pinned: true, profileId, mcpExcluded, username },
+                {
+                    ...tab,
+                    pinned: true,
+                    profileId,
+                    mcpExcluded,
+                    environmentId,
+                    username,
+                },
                 sortOrder,
             );
         } else {
@@ -384,6 +411,7 @@ export const useTabStore = create<TabStore>((set, get) => ({
                 pinned: true,
                 profileId: pinnedTab.profileId,
                 mcpExcluded: pinnedTab.mcpExcluded,
+                environmentId: pinnedTab.environmentId,
                 username: pinnedTab.username,
             };
             let tabs: Tab[];
@@ -432,6 +460,7 @@ export const useTabStore = create<TabStore>((set, get) => ({
                     pinned: tab.pinned ?? false,
                     profileId: tab.profileId ?? null,
                     mcpExcluded: tab.mcpExcluded ?? false,
+                    environmentId: tab.environmentId ?? null,
                     username: tab.username ?? null,
                 };
                 if (normalizedTab.pinned) {

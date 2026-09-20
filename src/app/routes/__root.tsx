@@ -11,6 +11,7 @@ import {
 } from '@/components/terminal/HostKeyDialog';
 import { PassphraseDialog } from '@/components/terminal/PassphraseDialog';
 import { UpdateDialog } from '@/components/UpdateDialog';
+import { EnvironmentPickerDialog } from '@/components/layout/EnvironmentPickerDialog';
 import { Toaster } from '@/components/ui/sonner';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useSyncStore } from '@/stores/syncStore';
@@ -63,6 +64,7 @@ function RootLayout() {
                 <HostKeyDialog />
                 <HostKeyChangedDialog />
                 <PassphraseDialog />
+                <EnvironmentPickerDialog />
                 <UpdateDialog />
                 <Toaster />
             </div>
