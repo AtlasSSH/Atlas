@@ -65,6 +65,24 @@ function ContextMenuContent({
 }: React.ComponentProps<typeof ContextMenuPrimitive.Content> & {
     side?: 'top' | 'right' | 'bottom' | 'left';
 }) {
+    React.useLayoutEffect(() => {
+        const suppress = (e: PointerEvent | MouseEvent) => {
+            if (e.button !== 0) {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+            }
+        };
+
+        const opts: AddEventListenerOptions = { capture: true };
+        document.addEventListener('pointerup', suppress, opts);
+        document.addEventListener('click', suppress, opts);
+        return () => {
+            document.removeEventListener('pointerup', suppress, opts);
+            document.removeEventListener('click', suppress, opts);
+        };
+    }, []);
+
     return (
         <ContextMenuPrimitive.Portal>
             <ContextMenuPrimitive.Content

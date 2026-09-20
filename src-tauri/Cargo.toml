@@ -1,6 +1,6 @@
 [package]
 name = "atlas"
-version = "0.11.1"
+version = "0.12.1"
 description = "Cross-platform desktop SSH/terminal client"
 authors = ["you"]
 edition = "2021"
@@ -47,6 +47,7 @@ aes-gcm = "0.11"
 argon2 = "0.5"
 rand = "0.10"
 socket2 = "0.6"
+time = { version = "0.3", features = ["formatting"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = [
