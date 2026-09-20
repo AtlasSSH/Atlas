@@ -161,15 +161,17 @@ impl SyncService {
             || result.folders_upserted > 0
             || result.settings_upserted > 0
             || result.pinned_tabs_upserted > 0
-            || result.environments_upserted > 0;
+            || result.environments_upserted > 0
+            || result.entities_deleted > 0;
 
         tracing::info!(
-            "Sync pull completed: {} profiles upserted, {} folders upserted, {} settings upserted, {} pinned tabs upserted, {} environments upserted",
+            "Sync pull completed: {} profiles upserted, {} folders upserted, {} settings upserted, {} pinned tabs upserted, {} environments upserted, {} entities deleted",
             result.profiles_upserted,
             result.folders_upserted,
             result.settings_upserted,
             result.pinned_tabs_upserted,
-            result.environments_upserted
+            result.environments_upserted,
+            result.entities_deleted
         );
 
         Ok(has_changes)

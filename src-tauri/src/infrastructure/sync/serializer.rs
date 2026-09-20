@@ -20,6 +20,8 @@ pub struct SyncPayload {
     pub pinned_tabs: Vec<PinnedTab>,
     #[serde(default)]
     pub environments: Vec<Environment>,
+    #[serde(default)]
+    pub tombstones: Vec<SyncTombstone>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -27,6 +29,14 @@ pub struct SyncPayload {
 pub struct SettingEntry {
     pub key: String,
     pub value: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncTombstone {
+    pub entity_type: String,
+    pub entity_id: String,
+    pub deleted_at: String,
 }
 
 const SYNC_FORMAT_VERSION: u32 = 1;
@@ -66,6 +76,7 @@ pub async fn serialize(pool: &SqlitePool) -> Result<SyncPayload, SyncError> {
     let settings_updated_at = get_sync_metadata(pool, "settings_updated_at").await?;
     let pinned_tabs = PinnedTabService::get_all(pool).await?;
     let environments = EnvironmentService::get_all(pool).await?;
+    let tombstones = get_all_tombstones(pool).await?;
 
     Ok(SyncPayload {
         format_version: SYNC_FORMAT_VERSION,
@@ -76,6 +87,7 @@ pub async fn serialize(pool: &SqlitePool) -> Result<SyncPayload, SyncError> {
         settings_updated_at,
         pinned_tabs,
         environments,
+        tombstones,
     })
 }
 
@@ -87,6 +99,15 @@ async fn get_all_settings(pool: &SqlitePool) -> Result<Vec<(String, String)>, Sy
     let rows: Vec<(String, String)> = sqlx::query_as("SELECT key, value FROM settings")
         .fetch_all(pool)
         .await?;
+    Ok(rows)
+}
+
+async fn get_all_tombstones(pool: &SqlitePool) -> Result<Vec<SyncTombstone>, SyncError> {
+    let rows = sqlx::query_as::<_, SyncTombstone>(
+        "SELECT entity_type, entity_id, deleted_at FROM sync_tombstones",
+    )
+    .fetch_all(pool)
+    .await?;
     Ok(rows)
 }
 

@@ -273,9 +273,9 @@ export function SyncSettingsPanel() {
             <Field>
                 <FieldTitle>Cloud Sync</FieldTitle>
                 <FieldDescription>
-                    Synchronize your profiles, folders, and settings across
-                    devices using S3-compatible cloud storage. Data is encrypted
-                    with AES-256-GCM before upload.
+                    Synchronize your profiles, folders, environments, pinned
+                    tabs, and settings across devices using S3-compatible cloud
+                    storage. Data is encrypted with AES-256-GCM before upload.
                 </FieldDescription>
                 <FieldContent>
                     <div className='flex items-center gap-3'>
