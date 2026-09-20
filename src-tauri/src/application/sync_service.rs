@@ -72,19 +72,19 @@ impl SyncService {
             .keyring
             .get_credential(KEYRING_S3_ACCESS_KEY)
             .await
-            .map_err(|_| SyncError::CredentialsMissing)?
+            .map_err(|e| SyncError::Config(e.to_string()))?
             .ok_or(SyncError::CredentialsMissing)?;
         let secret_key = self
             .keyring
             .get_credential(KEYRING_S3_SECRET_KEY)
             .await
-            .map_err(|_| SyncError::CredentialsMissing)?
+            .map_err(|e| SyncError::Config(e.to_string()))?
             .ok_or(SyncError::CredentialsMissing)?;
         let passphrase = self
             .keyring
             .get_credential(KEYRING_S3_PASSPHRASE)
             .await
-            .map_err(|_| SyncError::PassphraseMissing)?
+            .map_err(|e| SyncError::Config(e.to_string()))?
             .ok_or(SyncError::PassphraseMissing)?;
         Ok((access_key, secret_key, passphrase))
     }

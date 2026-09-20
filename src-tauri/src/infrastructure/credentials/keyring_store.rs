@@ -23,6 +23,12 @@ mod platform {
         AccessControlOptions, PasswordOptions,
     };
     use std::collections::HashMap;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    // Access-controlled (Touch ID) writes require a properly entitled signature;
+    // ad-hoc-signed builds get errSecMissingEntitlement. Cache the outcome for the
+    // process lifetime so we don't attempt a doomed AC write on every save.
+    static AC_SUPPORTED: AtomicBool = AtomicBool::new(true);
 
     pub fn read_vault() -> Result<HashMap<String, String>, DomainError> {
         let opts = PasswordOptions::new_generic_password(SERVICE_NAME, VAULT_ACCOUNT);
@@ -37,7 +43,7 @@ mod platform {
                 if is_no_entry(&err) {
                     Ok(HashMap::new())
                 } else {
-                    Err(DomainError::CredentialStore(err.to_string()))
+                    Err(keychain_err(err))
                 }
             }
         }
@@ -47,22 +53,35 @@ mod platform {
         let json = serde_json::to_string(map)
             .map_err(|e| DomainError::CredentialStore(e.to_string()))?;
 
-        // Delete existing entry first — macOS can't update access control on an existing item.
+        // Delete existing entry first — SecItemAdd can't update an item in place.
         let _ = delete_generic_password(SERVICE_NAME, VAULT_ACCOUNT);
 
-        let mut opts = PasswordOptions::new_generic_password(SERVICE_NAME, VAULT_ACCOUNT);
-        match SecAccessControl::create_with_protection(
-            Some(ProtectionMode::AccessibleWhenPasscodeSetThisDeviceOnly),
-            AccessControlOptions::USER_PRESENCE.bits(),
-        ) {
-            Ok(ac) => opts.set_access_control(ac),
-            Err(e) => tracing::warn!(
-                "Failed to create SecAccessControl (Touch ID unavailable): {}",
-                e
-            ),
+        if AC_SUPPORTED.load(Ordering::Relaxed) {
+            let mut opts = PasswordOptions::new_generic_password(SERVICE_NAME, VAULT_ACCOUNT);
+            match SecAccessControl::create_with_protection(
+                Some(ProtectionMode::AccessibleWhenUnlockedThisDeviceOnly),
+                AccessControlOptions::USER_PRESENCE.bits(),
+            ) {
+                Ok(ac) => opts.set_access_control(ac),
+                Err(e) => tracing::warn!(
+                    "Failed to create SecAccessControl (Touch ID unavailable): {}",
+                    e
+                ),
+            }
+            match set_generic_password_options(json.as_bytes(), opts) {
+                Ok(()) => return Ok(()),
+                Err(e) => {
+                    AC_SUPPORTED.store(false, Ordering::Relaxed);
+                    tracing::warn!(
+                        "Access-controlled keychain write failed, storing without Touch ID: {}",
+                        e
+                    );
+                }
+            }
         }
-        set_generic_password_options(json.as_bytes(), opts)
-            .map_err(|e| DomainError::CredentialStore(e.to_string()))
+
+        let opts = PasswordOptions::new_generic_password(SERVICE_NAME, VAULT_ACCOUNT);
+        set_generic_password_options(json.as_bytes(), opts).map_err(keychain_err)
     }
 
     pub fn read_old_key(id: &str) -> Option<String> {
@@ -91,6 +110,10 @@ mod platform {
     fn is_no_entry(err: &security_framework::base::Error) -> bool {
         use security_framework_sys::base::errSecItemNotFound;
         err.code() == errSecItemNotFound
+    }
+
+    fn keychain_err(err: security_framework::base::Error) -> DomainError {
+        DomainError::CredentialStore(format!("keychain error (OSStatus {}): {}", err.code(), err))
     }
 }
 
@@ -293,6 +316,9 @@ impl Default for CachedKeyringStore {
 #[async_trait]
 impl CredentialStore for CachedKeyringStore {
     async fn store_credential(&self, id: &str, secret: &str) -> Result<(), DomainError> {
+        // User-initiated: retry even if a previous keychain read failed (e.g. a
+        // cancelled Touch ID prompt must not permanently block saving).
+        self.load_failed.store(false, Ordering::Release);
         self.ensure_loaded().await?;
         let mut map = self.cache.snapshot();
         map.insert(id.to_string(), secret.to_string());
@@ -307,6 +333,8 @@ impl CredentialStore for CachedKeyringStore {
     }
 
     async fn delete_credential(&self, id: &str) -> Result<(), DomainError> {
+        // Same rationale as store_credential: allow retry after a failed read.
+        self.load_failed.store(false, Ordering::Release);
         self.ensure_loaded().await?;
         let mut map = self.cache.snapshot();
         map.remove(id);
