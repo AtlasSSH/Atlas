@@ -1,6 +1,8 @@
 ---
-auto_execution_mode: 3
+name: replan
 description: Replan the current task based on the latest changes
+triggers:
+  - user
 ---
 
 You are a senior architect re-evaluating the current task plan against the project's rules, skills, and phase structure.
@@ -27,7 +29,7 @@ You are a senior architect re-evaluating the current task plan against the proje
     - Steps that are out of scope for the current phase.
     - Steps that don't need to exist at all (YAGNI) — speculative abstractions, boilerplate "for later", unnecessary indirection. Cut them.
 
-5. **Produce the revised plan.** Output a concrete, step-by-step plan using `todo_list` that:
+5. **Produce the revised plan.** Output a concrete, step-by-step plan using `todo_write` that:
     - Addresses every gap found above.
     - Follows the tech stack and architecture rules exactly.
     - Is scoped to the current phase in `PHASES.md`.

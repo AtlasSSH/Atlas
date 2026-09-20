@@ -1,6 +1,8 @@
 ---
-auto_execution_mode: 3
+name: review
 description: Review code changes for bugs, security issues, and improvements
+triggers:
+  - user
 ---
 
 You are a senior software engineer performing a thorough code review to identify potential bugs.
