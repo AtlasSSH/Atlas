@@ -311,7 +311,7 @@ dependencies = [
 
 [[package]]
 name = "atlas"
-version = "0.12.4"
+version = "0.13.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
