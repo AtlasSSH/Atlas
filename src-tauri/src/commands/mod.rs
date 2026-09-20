@@ -2,6 +2,7 @@ pub mod archive;
 pub mod connection;
 pub mod credentials;
 pub mod edit;
+pub mod environments;
 pub mod files;
 pub mod folders;
 pub mod host_keys;

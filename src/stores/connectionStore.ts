@@ -256,6 +256,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     iconColor: tab.iconColor,
                     profileId: tab.profileId,
                     mcpExcluded: excluded,
+                    environmentId: tab.environmentId,
                     sortOrder,
                     createdAt: now,
                     updatedAt: now,

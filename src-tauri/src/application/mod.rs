@@ -1,5 +1,6 @@
 pub mod connection_service;
 pub mod credential_service;
+pub mod environment_service;
 pub mod folder_service;
 pub mod mcp_command_service;
 pub mod pinned_tab_service;

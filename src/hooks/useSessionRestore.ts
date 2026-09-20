@@ -1,11 +1,7 @@
 import { useEffect, useRef } from 'react';
-import {
-    listActiveSessions,
-    disconnectSession,
-    getPinnedTabs,
-    setSessionMcpAccess,
-} from '@/lib/ipc';
+import { listActiveSessions, disconnectSession } from '@/lib/ipc';
 import { useConnectionStore } from '@/stores/connectionStore';
+import { useEnvironmentStore } from '@/stores/environmentStore';
 import { useTabStore } from '@/stores/tabStore';
 import { useTerminalStore } from '@/stores/terminalStore';
 import type { PaneNode } from '@/stores/tabStore';
@@ -38,7 +34,10 @@ export function useSessionRestore() {
 
         (async () => {
             try {
-                const sessions = await listActiveSessions();
+                const [sessions] = await Promise.all([
+                    listActiveSessions(),
+                    useEnvironmentStore.getState().loadEnvironments(),
+                ]);
 
                 if (sessions.length === 0) {
                     clearStored();
@@ -95,77 +94,17 @@ export function useSessionRestore() {
                     }
                 }
 
-                const pinnedTabs = await getPinnedTabs();
-                const { syncPinnedTab, setPaneLayout, switchTab } =
-                    useTabStore.getState();
-                const { connect, setMcpExcluded, disconnect, removeSession } =
-                    useConnectionStore.getState();
-
-                for (const pinnedTab of pinnedTabs) {
-                    syncPinnedTab(pinnedTab);
+                const envStore = useEnvironmentStore.getState();
+                if (
+                    envStore.pickerOnStartup &&
+                    envStore.environments.length > 0
+                ) {
+                    envStore.setPickerOpen(true);
+                } else {
+                    await envStore.activateEnvironment(
+                        envStore.resolveInitialEnvironment(),
+                    );
                 }
-
-                if (pinnedTabs.length > 0) {
-                    const firstPinned = useTabStore
-                        .getState()
-                        .tabs.find((t) => t.pinned);
-                    if (firstPinned) {
-                        switchTab(firstPinned.id);
-                    }
-                }
-
-                await Promise.allSettled(
-                    pinnedTabs.map(async (pinnedTab) => {
-                        if (!pinnedTab.profileId) return;
-                        const placeholderId = crypto.randomUUID();
-                        setPaneLayout(pinnedTab.id, {
-                            type: 'leaf',
-                            id: `pane-${placeholderId}`,
-                            sessionId: placeholderId,
-                            contentType: 'terminal',
-                        });
-                        try {
-                            const sessionId = await connect(
-                                pinnedTab.profileId,
-                                pinnedTab.name,
-                                undefined,
-                                pinnedTab.username ?? undefined,
-                                placeholderId,
-                            );
-                            const tabExists = useTabStore
-                                .getState()
-                                .tabs.some((t) => t.id === pinnedTab.id);
-                            if (!tabExists) {
-                                void disconnect(sessionId).catch(() => {});
-                                removeSession(sessionId);
-                                return;
-                            }
-                            setPaneLayout(pinnedTab.id, {
-                                type: 'leaf',
-                                id: `pane-${sessionId}`,
-                                sessionId,
-                                contentType: 'terminal',
-                            });
-                            if (pinnedTab.mcpExcluded) {
-                                setMcpExcluded(sessionId, true);
-                                void setSessionMcpAccess(sessionId, false);
-                            }
-                        } catch (e) {
-                            if (
-                                !useTabStore
-                                    .getState()
-                                    .tabs.some((t) => t.id === pinnedTab.id)
-                            ) {
-                                removeSession(placeholderId);
-                            }
-                            console.error(
-                                '[useSessionRestore] Auto-reconnect failed for pinned tab:',
-                                pinnedTab.name,
-                                e,
-                            );
-                        }
-                    }),
-                );
             } catch (e) {
                 console.error(
                     '[useSessionRestore] Failed to restore sessions:',
