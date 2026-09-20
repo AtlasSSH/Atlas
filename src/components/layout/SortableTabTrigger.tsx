@@ -25,10 +25,12 @@ import {
     PencilIcon,
     PinIcon,
     PinOffIcon,
+    HashIcon,
 } from 'lucide-react';
+import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { cn } from '@/lib/utils';
 import type { Tab, PaneNode } from '@/stores/tabStore';
-import { useTabStore } from '@/stores/tabStore';
+import { useTabStore, resolvePaneSessionId } from '@/stores/tabStore';
 import { useConnectionStore } from '@/stores/connectionStore';
 import { setSessionMcpAccess } from '@/lib/ipc';
 import type { SessionMeta } from '@/types/domain';
@@ -127,6 +129,12 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
             new CustomEvent('sidebar-switch-tab', { detail: 'sftp' }),
         );
     }, [switchTab, tab.id]);
+
+    const handleCopySessionId = useCallback(() => {
+        const activePaneId = useTabStore.getState().activePaneByTab[tab.id];
+        const sid = resolvePaneSessionId(tab.paneLayout, activePaneId);
+        if (sid) void writeText(sid);
+    }, [tab.id, tab.paneLayout]);
     const {
         attributes,
         listeners,
@@ -259,6 +267,11 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
                         >
                             <BotIcon /> MCP Access
                         </ContextMenuCheckboxItem>
+                    )}
+                    {tab.paneLayout && (
+                        <ContextMenuItem onSelect={handleCopySessionId}>
+                            <HashIcon /> Copy Session ID
+                        </ContextMenuItem>
                     )}
                     <ContextMenuSeparator />
                     <ContextMenuItem

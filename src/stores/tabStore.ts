@@ -138,6 +138,33 @@ export function findFirstLeafPaneId(pane: PaneNode | null): string | null {
     return null;
 }
 
+export function findLeafById(
+    pane: PaneNode,
+    paneId: string | undefined,
+): PaneLeaf | null {
+    if (!paneId) return null;
+    if (pane.type === 'leaf') {
+        return pane.id === paneId ? pane : null;
+    }
+    for (const child of pane.children) {
+        const leaf = findLeafById(child, paneId);
+        if (leaf) return leaf;
+    }
+    return null;
+}
+
+export function resolvePaneSessionId(
+    pane: PaneNode | null,
+    activePaneId: string | undefined,
+): string | null {
+    if (!pane) return null;
+    return (
+        findLeafById(pane, activePaneId)?.sessionId ??
+        collectSessionIds(pane)[0] ??
+        null
+    );
+}
+
 function collectSessionIds(pane: PaneNode | null): string[] {
     if (!pane) return [];
     if (pane.type === 'leaf') return [pane.sessionId];
