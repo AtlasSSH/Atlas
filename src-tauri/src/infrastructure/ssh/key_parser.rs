@@ -180,7 +180,7 @@ fn extract_bit_size(key: &PrivateKey) -> Option<u32> {
     let public = key.public_key();
     match &public.key_data() {
         russh::keys::ssh_key::public::KeyData::Rsa(rsa_key) => {
-            let n_bytes = rsa_key.n.as_bytes();
+            let n_bytes = rsa_key.n().as_bytes();
             let bits = (n_bytes.len() * 8) as u32;
             let leading_zeros = n_bytes.first().map(|b| b.leading_zeros()).unwrap_or(0);
             Some(bits - leading_zeros)

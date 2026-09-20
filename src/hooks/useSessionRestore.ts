@@ -98,24 +98,51 @@ export function useSessionRestore() {
                 const pinnedTabs = await getPinnedTabs();
                 const { syncPinnedTab, setPaneLayout, switchTab } =
                     useTabStore.getState();
-                const { connect, setMcpExcluded } =
+                const { connect, setMcpExcluded, disconnect, removeSession } =
                     useConnectionStore.getState();
 
                 for (const pinnedTab of pinnedTabs) {
                     syncPinnedTab(pinnedTab);
+                }
 
-                    if (pinnedTab.profileId) {
+                if (pinnedTabs.length > 0) {
+                    const firstPinned = useTabStore
+                        .getState()
+                        .tabs.find((t) => t.pinned);
+                    if (firstPinned) {
+                        switchTab(firstPinned.id);
+                    }
+                }
+
+                await Promise.allSettled(
+                    pinnedTabs.map(async (pinnedTab) => {
+                        if (!pinnedTab.profileId) return;
+                        const placeholderId = crypto.randomUUID();
+                        setPaneLayout(pinnedTab.id, {
+                            type: 'leaf',
+                            id: `pane-${placeholderId}`,
+                            sessionId: placeholderId,
+                            contentType: 'terminal',
+                        });
                         try {
                             const sessionId = await connect(
                                 pinnedTab.profileId,
                                 pinnedTab.name,
                                 undefined,
                                 pinnedTab.username ?? undefined,
+                                placeholderId,
                             );
-                            const paneId = `pane-${sessionId}`;
+                            const tabExists = useTabStore
+                                .getState()
+                                .tabs.some((t) => t.id === pinnedTab.id);
+                            if (!tabExists) {
+                                void disconnect(sessionId).catch(() => {});
+                                removeSession(sessionId);
+                                return;
+                            }
                             setPaneLayout(pinnedTab.id, {
                                 type: 'leaf',
-                                id: paneId,
+                                id: `pane-${sessionId}`,
                                 sessionId,
                                 contentType: 'terminal',
                             });
@@ -124,22 +151,21 @@ export function useSessionRestore() {
                                 void setSessionMcpAccess(sessionId, false);
                             }
                         } catch (e) {
+                            if (
+                                !useTabStore
+                                    .getState()
+                                    .tabs.some((t) => t.id === pinnedTab.id)
+                            ) {
+                                removeSession(placeholderId);
+                            }
                             console.error(
                                 '[useSessionRestore] Auto-reconnect failed for pinned tab:',
                                 pinnedTab.name,
                                 e,
                             );
                         }
-                    }
-                }
-
-                if (pinnedTabs.length > 0) {
-                    const tabs = useTabStore.getState().tabs;
-                    const firstPinned = tabs.find((t) => t.pinned);
-                    if (firstPinned) {
-                        switchTab(firstPinned.id);
-                    }
-                }
+                    }),
+                );
             } catch (e) {
                 console.error(
                     '[useSessionRestore] Failed to restore sessions:',

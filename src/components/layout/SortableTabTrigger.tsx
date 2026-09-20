@@ -73,7 +73,6 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
     const setPaneLayout = useTabStore((s) => s.setPaneLayout);
     const switchTab = useTabStore((s) => s.switchTab);
     const activeTabId = useTabStore((s) => s.activeTabId);
-    const closeTab = useTabStore((s) => s.closeTab);
     const renameTab = useTabStore((s) => s.renameTab);
     const togglePin = useTabStore((s) => s.togglePin);
 
@@ -86,13 +85,21 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
 
     const handleDuplicate = useCallback(async () => {
         if (!sshSession?.profileId) return;
+        const placeholderId = crypto.randomUUID();
         const tabId = createTab(tab.name, tab.iconColor);
+        setPaneLayout(tabId, {
+            type: 'leaf',
+            id: crypto.randomUUID(),
+            sessionId: placeholderId,
+            contentType: 'terminal',
+        });
         try {
             const sid = await connect(
                 sshSession.profileId,
                 sshSession.profileName,
                 undefined,
                 sshSession.username ?? undefined,
+                placeholderId,
             );
             setPaneLayout(tabId, {
                 type: 'leaf',
@@ -101,15 +108,15 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
                 contentType: 'terminal',
             });
         } catch (e) {
+            // placeholder session entry is already 'failed' — the tab shows
+            // the error overlay
             console.error('Duplicate failed:', e);
-            closeTab(tabId);
         }
     }, [
         sshSession,
         connect,
         createTab,
         setPaneLayout,
-        closeTab,
         tab.name,
         tab.iconColor,
     ]);
@@ -154,7 +161,7 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
                         style={style}
                         value={tab.id}
                         className={cn(
-                            'group text-muted-foreground relative -mb-px h-full flex-none gap-2 rounded-t-xl rounded-b-none border border-b-2 border-transparent pr-1 pl-3 transition-all duration-150',
+                            'group text-muted-foreground relative h-full flex-none gap-2 rounded-t-xl rounded-b-none border border-b-2 border-transparent pr-1 pl-3 transition-all duration-150',
                             {
                                 'opacity-30': isDragging,
                                 'hover:bg-muted/50 hover:text-foreground':
@@ -330,7 +337,7 @@ export function TabTriggerContent({ tab, onClose }: TabTriggerContentProps) {
         <TabsTrigger
             value={tab.id}
             className={cn(
-                'group text-muted-foreground hover:bg-muted/50 hover:text-foreground data-active:bg-background data-active:border-t-border data-active:border-l-border data-active:border-r-border data-active:text-foreground relative -mb-px h-full flex-none gap-2 rounded-t-xl rounded-b-none border border-b-2 border-transparent pr-1 pl-3 transition-all duration-150 data-active:shadow-sm',
+                'group text-muted-foreground hover:bg-muted/50 hover:text-foreground data-active:bg-background data-active:border-t-border data-active:border-l-border data-active:border-r-border data-active:text-foreground relative h-full flex-none gap-2 rounded-t-xl rounded-b-none border border-b-2 border-transparent pr-1 pl-3 transition-all duration-150 data-active:shadow-sm',
             )}
         >
             <TerminalIcon

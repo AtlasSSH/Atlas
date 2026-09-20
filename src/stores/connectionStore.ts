@@ -14,6 +14,7 @@ interface ConnectionStore {
         profileName: string | null,
         password?: string,
         username?: string,
+        placeholderSessionId?: string,
     ) => Promise<string>;
     disconnect: (sessionId: string) => Promise<void>;
     reconnect: (
@@ -62,9 +63,15 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
             },
         })),
 
-    connect: async (profileId, profileName, password, username) => {
+    connect: async (
+        profileId,
+        profileName,
+        password,
+        username,
+        placeholderSessionId,
+    ) => {
         const { connectSsh, getServerProfile } = await import('@/lib/ipc');
-        const tempId = crypto.randomUUID();
+        const tempId = placeholderSessionId ?? crypto.randomUUID();
         set((state) => ({
             sessions: {
                 ...state.sessions,
@@ -72,7 +79,7 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
                     sessionId: tempId,
                     profileId,
                     profileName,
-                    username: null,
+                    username: username ?? null,
                     state: 'connecting',
                     terminalType: 'ssh',
                     error: null,
@@ -81,16 +88,13 @@ export const useConnectionStore = create<ConnectionStore>((set) => ({
             },
         }));
         try {
-            const sessionId = await connectSsh(profileId, password, username);
-            let terminalPrefs = null;
-            let resolvedUsername: string | null = username ?? null;
-            try {
-                const profile = await getServerProfile(profileId);
-                terminalPrefs = profile.terminalPrefs ?? null;
-                resolvedUsername = resolvedUsername ?? profile.username ?? null;
-            } catch {
-                // Profile fetch failed — use global settings
-            }
+            const [sessionId, profile] = await Promise.all([
+                connectSsh(profileId, password, username),
+                getServerProfile(profileId).catch(() => null),
+            ]);
+            const terminalPrefs = profile?.terminalPrefs ?? null;
+            const resolvedUsername: string | null =
+                username ?? profile?.username ?? null;
             set((state) => {
                 const sessions = { ...state.sessions };
                 delete sessions[tempId];

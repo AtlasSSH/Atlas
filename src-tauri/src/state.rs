@@ -38,7 +38,7 @@ pub struct SessionInfo {
 const SCROLLBACK_MAX_BYTES: usize = 256 * 1024;
 
 pub struct SessionManager {
-    pub ssh_clients: Mutex<HashMap<Uuid, SshClient>>,
+    pub ssh_clients: Mutex<HashMap<Uuid, Arc<SshClient>>>,
     pub pty_sessions: Mutex<HashMap<Uuid, Arc<SshPtySession>>>,
     pub sessions: Mutex<HashMap<Uuid, SessionInfo>>,
     pub sftp_sessions: Mutex<HashMap<Uuid, Arc<SftpSession>>>,
@@ -84,16 +84,24 @@ impl SessionManager {
         self.passphrase_resolver.clone_handle()
     }
 
-    pub async fn insert_client(&self, session_id: Uuid, client: SshClient) {
+    pub async fn insert_client(&self, session_id: Uuid, client: Arc<SshClient>) {
         self.ssh_clients.lock().await.insert(session_id, client);
     }
 
-    pub async fn get_client(&self, session_id: Uuid) -> Option<SshClient> {
+    pub async fn get_client(&self, session_id: Uuid) -> Option<Arc<SshClient>> {
+        self.ssh_clients.lock().await.get(&session_id).cloned()
+    }
+
+    pub async fn remove_client(&self, session_id: Uuid) -> Option<Arc<SshClient>> {
         self.ssh_clients.lock().await.remove(&session_id)
     }
 
-    pub async fn remove_client(&self, session_id: Uuid) -> Option<SshClient> {
-        self.ssh_clients.lock().await.remove(&session_id)
+    pub async fn ping_client(&self, session_id: Uuid) -> Option<Result<(), DomainError>> {
+        let client = self.ssh_clients.lock().await.get(&session_id).cloned();
+        match client {
+            Some(c) => Some(c.ping().await),
+            None => None,
+        }
     }
 
     pub async fn exec_for_session(&self, session_id: Uuid, command: &str) -> Result<(String, String, i32), DomainError> {
@@ -104,12 +112,17 @@ impl SessionManager {
     }
 
     pub async fn open_sftp_for_session(&self, session_id: Uuid) -> Result<Arc<SftpSession>, DomainError> {
-        let clients = self.ssh_clients.lock().await;
-        let client = clients.get(&session_id)
+        let client = self.ssh_clients.lock().await.get(&session_id).cloned()
             .ok_or_else(|| DomainError::SessionNotFound(session_id.to_string()))?;
         let sftp = client.open_sftp().await?;
-        drop(clients);
-        self.sftp_sessions.lock().await.insert(session_id, sftp.clone());
+        let mut sftps = self.sftp_sessions.lock().await;
+        let still_current = self.ssh_clients.lock().await
+            .get(&session_id)
+            .is_some_and(|c| Arc::ptr_eq(c, &client));
+        if !still_current {
+            return Err(DomainError::Sftp("connection changed during SFTP open".to_string()));
+        }
+        sftps.insert(session_id, sftp.clone());
         Ok(sftp)
     }
 

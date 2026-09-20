@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { listen } from '@tauri-apps/api/event';
+import { toast } from 'sonner';
 import {
     Dialog,
     DialogContent,
@@ -35,7 +36,19 @@ export function UpdateDialog() {
             const info = await checkForUpdates();
             if (info) {
                 setUpdateInfo(info);
-                setOpen(true);
+                toast.info(`Atlas ${info.version} is available`, {
+                    id: 'app-update',
+                    description:
+                        info.notes ?? 'A new version of Atlas is available.',
+                    duration: Infinity,
+                    action: {
+                        label: 'View',
+                        onClick: () => {
+                            toast.dismiss('app-update');
+                            setOpen(true);
+                        },
+                    },
+                });
             }
         } catch (e) {
             tracing_error(e);
