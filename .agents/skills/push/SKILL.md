@@ -1,6 +1,8 @@
 ---
+name: push
 description: Push automatically
-auto_execution_mode: 3
+triggers:
+  - user
 ---
 
 Version numbers follow `vX.Y.Z` (semantic versioning), where:
