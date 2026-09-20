@@ -170,14 +170,12 @@ pub fn run() {
                             let app_handle = app.handle().clone();
                             let sync_store = s.sync_credential_store.clone();
 
-                            // Pre-load the credential vault before spawning sync tasks.
-                            // This ensures a single keychain prompt (Touch ID) at startup
-                            // instead of multiple prompts from concurrent callers.
-                            let _ = tauri::async_runtime::block_on(async {
-                                sync_store.preload().await
-                            });
-
                             tauri::async_runtime::spawn(async move {
+                                // Pre-load the credential vault once — a single keychain
+                                // prompt for all sync callers — but do it off the setup
+                                // thread so a prompt can't block app startup.
+                                let _ = sync_store.preload().await;
+
                                 let sync_service = crate::application::sync_service::SyncService::new(
                                     pool, &app_data_dir, sync_store,
                                 );
