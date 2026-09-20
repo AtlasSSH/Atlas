@@ -1,11 +1,6 @@
 import { ModeToggle } from '@/components/mode-toggle';
 import { useConnectionStore } from '@/stores/connectionStore';
-import {
-    useTabStore,
-    findFirstLeafPaneId,
-    type PaneNode,
-    type PaneLeaf,
-} from '@/stores/tabStore';
+import { useTabStore, resolvePaneSessionId } from '@/stores/tabStore';
 import { cn } from '@/lib/utils';
 
 const stateDotColors: Record<string, string> = {
@@ -19,34 +14,13 @@ const stateDotColors: Record<string, string> = {
     host_key_verification: 'bg-yellow-500',
 };
 
-function findLeafById(
-    pane: PaneNode,
-    paneId: string | undefined,
-): PaneLeaf | null {
-    if (!paneId) return null;
-    if (pane.type === 'leaf') {
-        return pane.id === paneId ? pane : null;
-    }
-    for (const child of pane.children) {
-        const leaf = findLeafById(child, paneId);
-        if (leaf) return leaf;
-    }
-    return null;
-}
-
 export function StatusBar() {
     const activeSessionId = useTabStore((s) => {
         const tab = s.tabs.find((t) => t.id === s.activeTabId);
-        if (!tab?.paneLayout) return null;
-        const focusedPaneId = s.activePaneByTab[s.activeTabId ?? ''];
-        const focusedLeaf = findLeafById(tab.paneLayout, focusedPaneId);
-        if (focusedLeaf) return focusedLeaf.sessionId;
-        const firstLeafId = findFirstLeafPaneId(tab.paneLayout);
-        if (firstLeafId) {
-            const firstLeaf = findLeafById(tab.paneLayout, firstLeafId);
-            if (firstLeaf) return firstLeaf.sessionId;
-        }
-        return null;
+        return resolvePaneSessionId(
+            tab?.paneLayout ?? null,
+            s.activePaneByTab[s.activeTabId ?? ''],
+        );
     });
 
     const activeSession = useConnectionStore((s) =>
