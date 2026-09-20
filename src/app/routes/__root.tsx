@@ -11,6 +11,7 @@ import {
 } from '@/components/terminal/HostKeyDialog';
 import { PassphraseDialog } from '@/components/terminal/PassphraseDialog';
 import { UpdateDialog } from '@/components/UpdateDialog';
+import { Toaster } from '@/components/ui/sonner';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useSyncStore } from '@/stores/syncStore';
 import { useRefreshStore } from '@/stores/refreshStore';
@@ -63,6 +64,7 @@ function RootLayout() {
                 <HostKeyChangedDialog />
                 <PassphraseDialog />
                 <UpdateDialog />
+                <Toaster />
             </div>
         </TooltipProvider>
     );

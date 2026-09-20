@@ -4,6 +4,7 @@ use std::time::Duration;
 use russh::client::{self, Handle, AuthResult};
 use russh::keys::{self, Algorithm, HashAlg, PrivateKeyWithHashAlg};
 use russh::keys::agent::client::AgentClient;
+use russh::keys::agent::AgentIdentity;
 use russh::Channel;
 use russh_sftp::client::SftpSession;
 use socket2::{SockRef, TcpKeepalive};
@@ -46,6 +47,7 @@ impl SshClient {
             keepalive_interval,
             keepalive_max,
             maximum_packet_size: 32 * 1024,
+            nodelay: true,
             ..Default::default()
         });
 
@@ -256,21 +258,40 @@ impl SshClient {
                 let hash_alg = handle.best_supported_rsa_hash().await.ok().flatten().flatten();
 
                 let mut authenticated = false;
-                for key in &identities {
-                    let alg = match key.algorithm() {
+                for identity in &identities {
+                    let alg = match identity.public_key().algorithm() {
                         Algorithm::Dsa | Algorithm::Rsa { .. } => hash_alg,
                         _ => None,
                     };
 
-                    tracing::info!("Trying SSH agent identity: {:?}", key.algorithm());
+                    tracing::info!(
+                        "Trying SSH agent identity: {:?} ({})",
+                        identity.public_key().algorithm(),
+                        identity.comment()
+                    );
 
-                    let auth_result = handle
-                        .authenticate_publickey_with(username, key.clone(), alg, &mut agent)
-                        .await
-                        .map_err(|e| {
-                            tracing::warn!("SSH agent auth error for identity: {:?}", e);
-                            DomainError::AuthenticationFailed
-                        })?;
+                    let auth_result = match identity {
+                        AgentIdentity::Certificate { certificate, .. } => handle
+                            .authenticate_certificate_with(
+                                username,
+                                certificate.clone(),
+                                alg,
+                                &mut agent,
+                            )
+                            .await,
+                        AgentIdentity::PublicKey { key, .. } => handle
+                            .authenticate_publickey_with(
+                                username,
+                                key.clone(),
+                                alg,
+                                &mut agent,
+                            )
+                            .await,
+                    }
+                    .map_err(|e| {
+                        tracing::warn!("SSH agent auth error for identity: {:?}", e);
+                        DomainError::AuthenticationFailed
+                    })?;
 
                     if matches!(auth_result, AuthResult::Success) {
                         tracing::info!("SSH agent authentication succeeded");
@@ -297,7 +318,7 @@ impl SshClient {
         Ok(Self { handle })
     }
 
-    pub async fn open_shell(&mut self, cols: u16, rows: u16) -> Result<Channel<russh::client::Msg>, DomainError> {
+    pub async fn open_shell(&self, cols: u16, rows: u16) -> Result<Channel<russh::client::Msg>, DomainError> {
         let channel = self.handle.channel_open_session()
             .await
             .map_err(|e| DomainError::Terminal(e.to_string()))?;
@@ -390,7 +411,27 @@ impl SshClient {
         Ok((stdout_str, stderr_str, -1))
     }
 
-    pub async fn disconnect(self) -> Result<(), DomainError> {
+    pub fn is_closed(&self) -> bool {
+        self.handle.is_closed()
+    }
+
+    pub async fn ping(&self) -> Result<(), DomainError> {
+        if self.handle.is_closed() {
+            return Err(DomainError::ConnectionLost("Connection closed".to_string()));
+        }
+        self.handle
+            .send_ping()
+            .await
+            .map_err(|e| DomainError::ConnectionLost(e.to_string()))?;
+        // send_ping resolves Ok if the session dies while the ping is in flight
+        // (russh discards the reply-channel error), so check closed state again.
+        if self.handle.is_closed() {
+            return Err(DomainError::ConnectionLost("Connection closed".to_string()));
+        }
+        Ok(())
+    }
+
+    pub async fn disconnect(&self) -> Result<(), DomainError> {
         self.handle
             .disconnect(russh::Disconnect::ByApplication, "", "en")
             .await

@@ -13,9 +13,9 @@ interface TerminalBuffer {
 
 interface TerminalStore {
     buffers: Record<string, TerminalBuffer>;
-    hostKeyRequest: HostKeyRequiredEvent | null;
-    hostKeyChangedRequest: HostKeyChangedEvent | null;
-    passphraseRequest: PassphraseRequiredEvent | null;
+    hostKeyRequests: HostKeyRequiredEvent[];
+    hostKeyChangedRequests: HostKeyChangedEvent[];
+    passphraseRequests: PassphraseRequiredEvent[];
 
     setExited: (
         sessionId: string,
@@ -35,9 +35,9 @@ interface TerminalStore {
 
 export const useTerminalStore = create<TerminalStore>((set) => ({
     buffers: {},
-    hostKeyRequest: null,
-    hostKeyChangedRequest: null,
-    passphraseRequest: null,
+    hostKeyRequests: [],
+    hostKeyChangedRequests: [],
+    passphraseRequests: [],
 
     setExited: (sessionId, exitCode, exitReason) =>
         set((state) => ({
@@ -70,10 +70,24 @@ export const useTerminalStore = create<TerminalStore>((set) => ({
             },
         })),
 
-    setHostKeyRequest: (req) => set({ hostKeyRequest: req }),
-    setHostKeyChangedRequest: (req) => set({ hostKeyChangedRequest: req }),
-    setPassphraseRequest: (req) => set({ passphraseRequest: req }),
-    clearHostKeyRequest: () => set({ hostKeyRequest: null }),
-    clearHostKeyChangedRequest: () => set({ hostKeyChangedRequest: null }),
-    clearPassphraseRequest: () => set({ passphraseRequest: null }),
+    setHostKeyRequest: (req) =>
+        set((state) => ({ hostKeyRequests: [...state.hostKeyRequests, req] })),
+    setHostKeyChangedRequest: (req) =>
+        set((state) => ({
+            hostKeyChangedRequests: [...state.hostKeyChangedRequests, req],
+        })),
+    setPassphraseRequest: (req) =>
+        set((state) => ({
+            passphraseRequests: [...state.passphraseRequests, req],
+        })),
+    clearHostKeyRequest: () =>
+        set((state) => ({ hostKeyRequests: state.hostKeyRequests.slice(1) })),
+    clearHostKeyChangedRequest: () =>
+        set((state) => ({
+            hostKeyChangedRequests: state.hostKeyChangedRequests.slice(1),
+        })),
+    clearPassphraseRequest: () =>
+        set((state) => ({
+            passphraseRequests: state.passphraseRequests.slice(1),
+        })),
 }));

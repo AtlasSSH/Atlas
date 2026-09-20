@@ -17,7 +17,7 @@ const DEFAULT_SETTINGS: AppSettings = {
         keepaliveEnabled: true,
         keepaliveIntervalSecs: 30,
         keepaliveTimeoutSecs: 10,
-        autoReconnect: false,
+        autoReconnect: true,
         maxReconnectAttempts: 3,
         reconnectBackoffInitialMs: 1000,
         reconnectBackoffMaxMs: 30000,

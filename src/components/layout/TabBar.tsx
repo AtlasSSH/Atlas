@@ -60,12 +60,12 @@ export function TabBar() {
 
     return (
         <Tabs value={activeTabId ?? undefined} onValueChange={switchTab}>
-            <ScrollAreaPrimitive.Root className='bg-muted/30 border-border relative border-b'>
+            <ScrollAreaPrimitive.Root className='bg-muted/30 relative'>
                 <ScrollAreaPrimitive.Viewport
                     onWheel={handleWheel}
                     className='h-9 w-full'
                 >
-                    <div className='flex items-end gap-1 px-1 pt-0'>
+                    <div className='flex items-end gap-1 px-1 pt-0 shadow-[inset_0_-1px_0_0_var(--border)]'>
                         <TabsList className='h-9'>
                             {tabs.length === 0 ? (
                                 <div className='flex items-center gap-2 px-3'>

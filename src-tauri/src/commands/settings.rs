@@ -62,7 +62,7 @@ pub async fn get_settings(app: AppHandle) -> Result<AppSettings, IpcError> {
         settings.ssh.keepalive_interval_secs = val.parse().unwrap_or(30);
     }
     if let Ok(Some(val)) = settings_repo::get_setting(pool, "ssh_keepalive_timeout_secs").await {
-        settings.ssh.keepalive_timeout_secs = val.parse().unwrap_or(600);
+        settings.ssh.keepalive_timeout_secs = val.parse().unwrap_or(10);
     }
     if let Ok(Some(val)) = settings_repo::get_setting(pool, "ssh_auto_reconnect").await {
         settings.ssh.auto_reconnect = val == "true";
@@ -283,7 +283,7 @@ impl Default for SshSettings {
             connection_timeout_secs: 30,
             keepalive_enabled: true,
             keepalive_interval_secs: 30,
-            keepalive_timeout_secs: 600,
+            keepalive_timeout_secs: 10,
             auto_reconnect: true,
             max_reconnect_attempts: 3,
             reconnect_backoff_initial_ms: 1000,

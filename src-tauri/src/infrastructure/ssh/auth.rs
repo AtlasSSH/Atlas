@@ -12,8 +12,13 @@ pub enum PassphraseResponse {
     Cancelled,
 }
 
+struct PendingPassphrase {
+    key_path: String,
+    senders: Vec<oneshot::Sender<PassphraseResponse>>,
+}
+
 pub struct PassphraseResolver {
-    pending: Arc<RwLock<HashMap<String, oneshot::Sender<PassphraseResponse>>>>,
+    pending: Arc<RwLock<HashMap<String, PendingPassphrase>>>,
 }
 
 impl PassphraseResolver {
@@ -32,14 +37,16 @@ impl PassphraseResolver {
 }
 
 pub struct PassphraseResolverHandle {
-    pending: Arc<RwLock<HashMap<String, oneshot::Sender<PassphraseResponse>>>>,
+    pending: Arc<RwLock<HashMap<String, PendingPassphrase>>>,
 }
 
 impl PassphraseResolverHandle {
     pub fn resolve(&self, request_id: &str, response: PassphraseResponse) -> bool {
         let mut pending = self.pending.write().unwrap();
-        if let Some(sender) = pending.remove(request_id) {
-            let _ = sender.send(response);
+        if let Some(entry) = pending.remove(request_id) {
+            for sender in entry.senders {
+                let _ = sender.send(response.clone());
+            }
             true
         } else {
             false
@@ -56,12 +63,27 @@ impl PassphraseResolverHandle {
         let request_id = Uuid::new_v4().to_string();
         let (tx, rx) = oneshot::channel();
 
-        self.pending
-            .write()
-            .unwrap()
-            .insert(request_id.clone(), tx);
-
-        events::emit_passphrase_required(app, &request_id, key_path, fingerprint, error);
+        // Join an in-flight request for the same key instead of prompting
+        // again — parallel connects share one dialog and one answer.
+        let mut emit_id = None;
+        {
+            let mut pending = self.pending.write().unwrap();
+            if let Some(entry) = pending.values_mut().find(|p| p.key_path == key_path) {
+                entry.senders.push(tx);
+            } else {
+                pending.insert(
+                    request_id.clone(),
+                    PendingPassphrase {
+                        key_path: key_path.to_string(),
+                        senders: vec![tx],
+                    },
+                );
+                emit_id = Some(request_id);
+            }
+        }
+        if let Some(id) = emit_id {
+            events::emit_passphrase_required(app, &id, key_path, fingerprint, error);
+        }
 
         match rx.await {
             Ok(PassphraseResponse::Passphrase { passphrase, remember }) => {

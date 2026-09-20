@@ -17,6 +17,7 @@ export function useTerminalEvents() {
     const updateSessionState = useConnectionStore((s) => s.updateSessionState);
     const setSessionError = useConnectionStore((s) => s.setSessionError);
     const setExited = useTerminalStore((s) => s.setExited);
+    const resetSession = useTerminalStore((s) => s.resetSession);
     const setHostKeyRequest = useTerminalStore((s) => s.setHostKeyRequest);
     const setHostKeyChangedRequest = useTerminalStore(
         (s) => s.setHostKeyChangedRequest,
@@ -42,6 +43,9 @@ export function useTerminalEvents() {
         unlisteners.push(
             listen<ConnectionStateEvent>(EVENT_NAMES.CONNECTION_STATE, (e) => {
                 updateSessionState(e.payload.sessionId, e.payload.state);
+                if (e.payload.state === 'connected') {
+                    resetSession(e.payload.sessionId);
+                }
             }),
         );
 
@@ -86,6 +90,7 @@ export function useTerminalEvents() {
         };
     }, [
         setExited,
+        resetSession,
         updateSessionState,
         setSessionError,
         setHostKeyRequest,

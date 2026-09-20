@@ -57,7 +57,7 @@ impl ConnectionService {
         let host_key_handle = session_manager.host_key_handle();
         let passphrase_handle = session_manager.passphrase_handle();
 
-        let (keepalive_interval, keepalive_max, connection_timeout) = resolve_keepalive(profile, pool).await;
+        let keepalive = resolve_keepalive(profile, pool).await;
 
         let client = SshClient::connect(
             app.clone(),
@@ -72,9 +72,9 @@ impl ConnectionService {
             host_key_handle,
             &passphrase_handle,
             &session_manager.credential_cache,
-            keepalive_interval,
-            keepalive_max,
-            connection_timeout,
+            keepalive.interval,
+            keepalive.max,
+            keepalive.connect_timeout,
         )
         .await
         .map_err(|e| {
@@ -85,7 +85,7 @@ impl ConnectionService {
             e
         })?;
 
-        session_manager.insert_client(session_id, client).await;
+        session_manager.insert_client(session_id, Arc::new(client)).await;
 
         if let Some(pw) = password {
             session_manager.set_cached_password(session_id, pw.to_string()).await;
@@ -120,14 +120,13 @@ impl ConnectionService {
         pool: SqlitePool,
         profile: ServerProfile,
     ) -> Result<(), DomainError> {
-        let (keepalive_interval, _, _) = resolve_keepalive(&profile, &pool).await;
-        let mut client = session_manager
+        let keepalive = resolve_keepalive(&profile, &pool).await;
+        let client = session_manager
             .get_client(session_id)
             .await
             .ok_or_else(|| DomainError::SessionNotFound(session_id.to_string()))?;
 
         let channel = client.open_shell(cols, rows).await?;
-        session_manager.insert_client(session_id, client).await;
 
         let pty = Arc::new(SshPtySession::new(channel));
         session_manager.insert_pty(session_id, pty.clone()).await;
@@ -152,7 +151,7 @@ impl ConnectionService {
             pty,
             pty_generation,
             reconnect_config,
-            keepalive_interval,
+            keepalive,
             pool,
             profile,
         );
@@ -219,7 +218,7 @@ impl ConnectionService {
 
         let host_key_handle = session_manager.host_key_handle();
         let passphrase_handle = session_manager.passphrase_handle();
-        let (keepalive_interval, keepalive_max, connection_timeout) = resolve_keepalive(profile, pool).await;
+        let keepalive = resolve_keepalive(profile, pool).await;
         let client = SshClient::connect(
             app.clone(),
             pool.clone(),
@@ -233,9 +232,9 @@ impl ConnectionService {
             host_key_handle,
             &passphrase_handle,
             &session_manager.credential_cache,
-            keepalive_interval,
-            keepalive_max,
-            connection_timeout,
+            keepalive.interval,
+            keepalive.max,
+            keepalive.connect_timeout,
         )
         .await
         .map_err(|e| {
@@ -247,7 +246,7 @@ impl ConnectionService {
             e
         })?;
 
-        session_manager.insert_client(session_id, client).await;
+        session_manager.insert_client(session_id, Arc::new(client)).await;
         session_manager.set_session_active(session_id).await;
 
         if let Some(pw) = password {
@@ -270,13 +269,13 @@ async fn cleanup_session(sm: &SessionManager, sid: Uuid, code: i32, reason: &str
 
     sm.cancel_command_capture(sid, "session disconnected").await;
     sm.remove_pty(sid).await;
-    sm.remove_sftp_session(sid).await;
-    sm.remove_home_dir(sid).await;
     if let Some(client) = sm.remove_client(sid).await {
         if let Err(e) = client.disconnect().await {
             tracing::debug!(session_id = %sid, error = %e, "Failed to disconnect SSH client during cleanup");
         }
     }
+    sm.remove_sftp_session(sid).await;
+    sm.remove_home_dir(sid).await;
     sm.remove_pty_generation(sid).await;
     sm.remove_cached_password(sid).await;
     sm.set_session_exited(sid).await;
@@ -290,10 +289,18 @@ async fn cleanup_session(sm: &SessionManager, sid: Uuid, code: i32, reason: &str
     );
 }
 
+#[derive(Clone, Copy)]
+struct KeepaliveSettings {
+    interval: Option<Duration>,
+    max: usize,
+    connect_timeout: Option<Duration>,
+    response_timeout: Duration,
+}
+
 async fn resolve_keepalive(
     profile: &ServerProfile,
     pool: &SqlitePool,
-) -> (Option<Duration>, usize, Option<Duration>) {
+) -> KeepaliveSettings {
     let prefs = &profile.connection_prefs;
 
     let global_enabled = settings_repo::get_setting(pool, "ssh_keepalive_enabled")
@@ -314,6 +321,13 @@ async fn resolve_keepalive(
         .flatten()
         .and_then(|v| v.parse().ok())
         .filter(|v: &u32| *v > 0);
+    let global_response_timeout = settings_repo::get_setting(pool, "ssh_keepalive_timeout_secs")
+        .await
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse().ok())
+        .filter(|v: &u32| *v > 0)
+        .unwrap_or(10u32);
 
     let enabled = prefs.keepalive_enabled.unwrap_or(global_enabled);
     let interval = prefs.keepalive_interval_secs.unwrap_or(global_interval);
@@ -322,15 +336,29 @@ async fn resolve_keepalive(
         .filter(|v| *v > 0)
         .or(global_connect_timeout)
         .map(|v| Duration::from_secs(v as u64));
+    let response_timeout = Duration::from_secs(
+        prefs
+            .keepalive_timeout_secs
+            .filter(|v| *v > 0)
+            .unwrap_or(global_response_timeout) as u64,
+    );
 
-    if !enabled || interval == 0 {
-        return (None, 0, connect_timeout);
+    // keepalive_max = 0 disables russh's keepalive timeout: inbound
+    // GLOBAL_REQUESTs clear received_data, preventing alive_timeouts from
+    // resetting and causing false KeepaliveTimeout disconnects on idle
+    // sessions (still present in russh 0.63). Keepalive packets are still
+    // sent every interval; dead-connection detection is handled by the
+    // ping task in spawn_pty_read_loop instead.
+    KeepaliveSettings {
+        interval: if enabled && interval > 0 {
+            Some(Duration::from_secs(interval as u64))
+        } else {
+            None
+        },
+        max: 0,
+        connect_timeout,
+        response_timeout,
     }
-    // keepalive_max = 0 disables the buggy keepalive timeout in russh 0.50
-    // where server-initiated keepalives (GLOBAL_REQUEST) clear received_data,
-    // preventing alive_timeouts from resetting and causing false KeepaliveTimeout
-    // disconnects on idle sessions. Keepalive packets are still sent every interval.
-    (Some(Duration::from_secs(interval as u64)), 0, connect_timeout)
 }
 
 fn spawn_pty_read_loop(
@@ -340,23 +368,50 @@ fn spawn_pty_read_loop(
     pty: Arc<SshPtySession>,
     pty_generation: u64,
     reconnect_config: Option<ReconnectConfig>,
-    keepalive_interval: Option<Duration>,
+    keepalive: KeepaliveSettings,
     pool: SqlitePool,
     profile: ServerProfile,
 ) {
     let can_reconnect = reconnect_config.is_some();
+    let keepalive_response_timeout = keepalive.response_timeout;
 
-    if let Some(interval) = keepalive_interval {
+    if let Some(interval) = keepalive.interval {
         let sm_k = sm.clone();
-        let pty_k = pty.clone();
         tokio::spawn(async move {
+            // russh's internal keepalive timeout is disabled (keepalive_max = 0)
+            // because inbound GLOBAL_REQUESTs reset received_data and cause false
+            // timeouts. This ping task provides real liveness detection instead:
+            // send_ping awaits a server reply, so a dead connection is detected
+            // and dropped within response_timeout, letting auto-reconnect engage.
+            let mut failures = 0u32;
             loop {
                 tokio::time::sleep(interval).await;
-                if sm_k.get_pty_generation(sid).await > pty_generation {
+                // Exit when the session was replaced (generation bump on
+                // reconnect) or torn down (pty removed on disconnect/cleanup;
+                // the generation map entry is removed rather than bumped, so
+                // the generation check alone can't see teardown).
+                if sm_k.get_pty_generation(sid).await > pty_generation
+                    || sm_k.get_pty(sid).await.is_none()
+                {
                     break;
                 }
-                if let Err(e) = pty_k.keepalive().await {
-                    tracing::warn!(session_id = %sid, error = %e, "keepalive failed");
+                match tokio::time::timeout(keepalive_response_timeout, sm_k.ping_client(sid)).await {
+                    Ok(Some(Ok(()))) => failures = 0,
+                    Ok(None) => {} // no client in the map: session is being torn down or reconnected
+                    Ok(Some(Err(e))) => {
+                        failures += 1;
+                        tracing::warn!(session_id = %sid, error = %e, failures, "SSH liveness ping failed");
+                    }
+                    Err(_) => {
+                        failures += 1;
+                        tracing::warn!(session_id = %sid, failures, "SSH liveness ping timed out");
+                    }
+                }
+                if failures >= 2 {
+                    tracing::warn!(session_id = %sid, "SSH connection unresponsive, dropping for reconnect");
+                    if let Some(client) = sm_k.remove_client(sid).await {
+                        let _ = client.disconnect().await;
+                    }
                     break;
                 }
             }
@@ -425,7 +480,7 @@ fn spawn_pty_read_loop(
                             let host_key_handle = sm.host_key_handle();
                             let passphrase_handle = sm.passphrase_handle();
 
-                            let (ka_interval, ka_max, ka_timeout) = resolve_keepalive(&profile, &pool).await;
+                            let ka = resolve_keepalive(&profile, &pool).await;
                             let cached_password = sm.get_cached_password(sid).await;
                             let reconnect_result = SshClient::connect(
                                 app_handle.clone(),
@@ -440,15 +495,14 @@ fn spawn_pty_read_loop(
                                 host_key_handle,
                                 &passphrase_handle,
                                 &sm.credential_cache,
-                                ka_interval,
-                                ka_max,
-                                ka_timeout,
+                                ka.interval,
+                                ka.max,
+                                ka.connect_timeout,
                             )
                             .await;
 
                             match reconnect_result {
                                 Ok(new_client) => {
-                                    let mut new_client = new_client;
                                     let new_channel = match new_client.open_shell(80, 24).await {
                                         Ok(ch) => ch,
                                         Err(e) => {
@@ -460,7 +514,7 @@ fn spawn_pty_read_loop(
                                             continue;
                                         }
                                     };
-                                    sm.insert_client(sid, new_client).await;
+                                    sm.insert_client(sid, Arc::new(new_client)).await;
                                     sm.remove_sftp_session(sid).await;
                                     sm.remove_home_dir(sid).await;
 
@@ -480,14 +534,17 @@ fn spawn_pty_read_loop(
                                     );
                                     reconnected = true;
 
+                                    // Bump the generation so the previous read/ping
+                                    // tasks observe it and exit.
+                                    let new_generation = sm.bump_pty_generation(sid).await;
                                     spawn_pty_read_loop(
                                         sm.clone(),
                                         sid,
                                         app_handle.clone(),
                                         new_pty,
-                                        pty_generation,
+                                        new_generation,
                                         reconnect_config.clone(),
-                                        keepalive_interval,
+                                        ka,
                                         pool.clone(),
                                         profile.clone(),
                                     );

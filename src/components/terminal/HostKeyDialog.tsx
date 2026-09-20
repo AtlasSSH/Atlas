@@ -14,7 +14,9 @@ import { useTerminalStore } from '@/stores/terminalStore';
 import { confirmHostKey } from '@/lib/ipc';
 
 export function HostKeyDialog() {
-    const hostKeyRequest = useTerminalStore((s) => s.hostKeyRequest);
+    const hostKeyRequest = useTerminalStore(
+        (s) => s.hostKeyRequests[0] ?? null,
+    );
     const clearHostKeyRequest = useTerminalStore((s) => s.clearHostKeyRequest);
     const [loading, setLoading] = useState(false);
     const actingRef = useRef(false);
@@ -118,7 +120,7 @@ export function HostKeyDialog() {
 
 export function HostKeyChangedDialog() {
     const hostKeyChangedRequest = useTerminalStore(
-        (s) => s.hostKeyChangedRequest,
+        (s) => s.hostKeyChangedRequests[0] ?? null,
     );
     const clearHostKeyChangedRequest = useTerminalStore(
         (s) => s.clearHostKeyChangedRequest,

@@ -16,7 +16,9 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { confirmPassphrase } from '@/lib/ipc';
 
 export function PassphraseDialog() {
-    const passphraseRequest = useTerminalStore((s) => s.passphraseRequest);
+    const passphraseRequest = useTerminalStore(
+        (s) => s.passphraseRequests[0] ?? null,
+    );
     const clearPassphraseRequest = useTerminalStore(
         (s) => s.clearPassphraseRequest,
     );
@@ -31,6 +33,7 @@ export function PassphraseDialog() {
 
     useEffect(() => {
         if (passphraseRequest) {
+            setPassphrase('');
             setRemember(savedRemember);
         }
     }, [passphraseRequest, savedRemember]);

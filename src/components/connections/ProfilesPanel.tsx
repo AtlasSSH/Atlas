@@ -138,7 +138,6 @@ export function ProfilesPanel() {
     const addSession = useConnectionStore((s) => s.addSession);
     const updateSessionState = useConnectionStore((s) => s.updateSessionState);
     const removeSession = useConnectionStore((s) => s.removeSession);
-    const setSessionError = useConnectionStore((s) => s.setSessionError);
     const disconnect = useConnectionStore((s) => s.disconnect);
     const createTab = useTabStore((s) => s.createTab);
     const setPaneLayout = useTabStore((s) => s.setPaneLayout);
@@ -175,7 +174,6 @@ export function ProfilesPanel() {
             setError(null);
 
             const tempId = crypto.randomUUID();
-            addSession(tempId, 'ssh', profile.id, profile.name);
 
             const tabId = createTab(profile.name, profile.iconColor);
             setPaneLayout(tabId, {
@@ -188,7 +186,7 @@ export function ProfilesPanel() {
                 new CustomEvent('sidebar-switch-tab', { detail: 'sftp' }),
             );
 
-            connect(profile.id, profile.name)
+            connect(profile.id, profile.name, undefined, undefined, tempId)
                 .then((sessionId) => {
                     const tabExists = useTabStore
                         .getState()
@@ -196,7 +194,6 @@ export function ProfilesPanel() {
                     if (!tabExists) {
                         void disconnect(sessionId).catch(() => {});
                         removeSession(sessionId);
-                        removeSession(tempId);
                         return;
                     }
                     setPaneLayout(tabId, {
@@ -205,21 +202,14 @@ export function ProfilesPanel() {
                         sessionId,
                         contentType: 'terminal',
                     });
-                    removeSession(tempId);
                 })
                 .catch((e) => {
-                    setSessionError(tempId, extractErrorMessage(e));
+                    // tempId session entry is already 'failed' — the tab
+                    // shows the error overlay
+                    console.error('[ProfilesPanel] Connect failed:', e);
                 });
         },
-        [
-            addSession,
-            connect,
-            createTab,
-            disconnect,
-            removeSession,
-            setPaneLayout,
-            setSessionError,
-        ],
+        [connect, createTab, disconnect, removeSession, setPaneLayout],
     );
 
     const handleDuplicate = useCallback(
