@@ -84,13 +84,21 @@ jobs:
                   Write-Host "Copied: Atlas_${{ github.ref_name }}_x64-setup.exe.sig"
                   Add-Content -Path $env:GITHUB_OUTPUT -Value "installer=Atlas_${{ github.ref_name }}_x64-setup.exe"
 
-            - name: Upload artifacts
-              uses: actions/upload-artifact@v4
+            - name: Setup Node
+              uses: actions/setup-node@v4
               with:
-                  name: windows-artifacts
-                  path: |
-                      Atlas_${{ github.ref_name }}_x64-setup.exe
-                      Atlas_${{ github.ref_name }}_x64-setup.exe.sig
+                  node-version: '24'
+
+            - name: Install wrangler
+              run: npm install -g wrangler
+
+            - name: Upload release files to R2
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+              run: |
+                  wrangler r2 object put "${{ env.R2_BUCKET }}/releases/Atlas_${{ github.ref_name }}_x64-setup.exe" --file="Atlas_${{ github.ref_name }}_x64-setup.exe" --remote
+                  wrangler r2 object put "${{ env.R2_BUCKET }}/releases/Atlas_${{ github.ref_name }}_x64-setup.exe.sig" --file="Atlas_${{ github.ref_name }}_x64-setup.exe.sig" --remote
 
     build-macos:
         runs-on: [self-hosted, macos, arm64]
@@ -187,14 +195,22 @@ jobs:
                   echo "Copied: Atlas_${{ github.ref_name }}_${ARCH}.app.tar.gz.sig"
                   echo "arch=$ARCH" >> "$GITHUB_OUTPUT"
 
-            - name: Upload artifacts
-              uses: actions/upload-artifact@v4
+            - name: Setup Node
+              uses: actions/setup-node@v4
               with:
-                  name: macos-${{ steps.find-artifacts.outputs.arch }}-artifacts
-                  path: |
-                      Atlas_${{ github.ref_name }}_${{ steps.find-artifacts.outputs.arch }}.dmg
-                      Atlas_${{ github.ref_name }}_${{ steps.find-artifacts.outputs.arch }}.app.tar.gz
-                      Atlas_${{ github.ref_name }}_${{ steps.find-artifacts.outputs.arch }}.app.tar.gz.sig
+                  node-version: '24'
+
+            - name: Install wrangler
+              run: npm install -g wrangler
+
+            - name: Upload release files to R2
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+              run: |
+                  wrangler r2 object put "${{ env.R2_BUCKET }}/releases/Atlas_${{ github.ref_name }}_${{ steps.find-artifacts.outputs.arch }}.dmg" --file="Atlas_${{ github.ref_name }}_${{ steps.find-artifacts.outputs.arch }}.dmg" --remote
+                  wrangler r2 object put "${{ env.R2_BUCKET }}/releases/Atlas_${{ github.ref_name }}_${{ steps.find-artifacts.outputs.arch }}.app.tar.gz" --file="Atlas_${{ github.ref_name }}_${{ steps.find-artifacts.outputs.arch }}.app.tar.gz" --remote
+                  wrangler r2 object put "${{ env.R2_BUCKET }}/releases/Atlas_${{ github.ref_name }}_${{ steps.find-artifacts.outputs.arch }}.app.tar.gz.sig" --file="Atlas_${{ github.ref_name }}_${{ steps.find-artifacts.outputs.arch }}.app.tar.gz.sig" --remote
 
     deploy:
         needs: [build-windows, build-macos]
@@ -211,43 +227,30 @@ jobs:
             - name: Install wrangler
               run: npm install -g wrangler
 
-            - name: Download all artifacts
-              uses: actions/download-artifact@v4
-              with:
-                  path: artifacts
-
-            - name: Prepare release files
+            - name: Download release files from R2
+              env:
+                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
               run: |
                   mkdir -p release-files
-                  echo "All downloaded artifacts:"
-                  find artifacts -type f | sort
-                  find artifacts \( -name "*.exe" -o -name "*.exe.sig" -o -name "*.dmg" -o -name "*.app.tar.gz" -o -name "*.app.tar.gz.sig" \) | while read f; do
-                    cp "$f" release-files/
+                  for f in \
+                    "Atlas_${GITHUB_REF_NAME}_x64-setup.exe" \
+                    "Atlas_${GITHUB_REF_NAME}_x64-setup.exe.sig" \
+                    "Atlas_${GITHUB_REF_NAME}_aarch64.dmg" \
+                    "Atlas_${GITHUB_REF_NAME}_aarch64.app.tar.gz" \
+                    "Atlas_${GITHUB_REF_NAME}_aarch64.app.tar.gz.sig"; do
+                    echo "Downloading releases/$f from R2..."
+                    wrangler r2 object get "${{ env.R2_BUCKET }}/releases/$f" --file="release-files/$f" --remote
                   done
                   echo "Release files:"
                   ls -la release-files/
                   # Verify .sig files are present
                   SIG_COUNT=$(find release-files -name "*.sig" | wc -l)
                   if [ "$SIG_COUNT" -eq 0 ]; then
-                    echo "::error::No .sig files found in release-files — signatures were not generated or lost in artifact transfer"
+                    echo "::error::No .sig files found in release-files — signatures were not generated or lost in R2 transfer"
                     exit 1
                   fi
                   echo "Found $SIG_COUNT signature files"
-
-            - name: Upload installers to R2
-              env:
-                  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-                  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-              run: |
-                  cd release-files
-                  UPLOADED=0
-                  for f in *.exe *.dmg *.app.tar.gz *.sig; do
-                    [ -f "$f" ] || continue
-                    echo "Uploading releases/$f to R2..."
-                    wrangler r2 object put "${{ env.R2_BUCKET }}/releases/$f" --file="$f" --remote
-                    UPLOADED=$((UPLOADED + 1))
-                  done
-                  echo "Uploaded $UPLOADED files to R2 releases/ prefix"
 
             - name: Generate and upload latest.json
               env:
