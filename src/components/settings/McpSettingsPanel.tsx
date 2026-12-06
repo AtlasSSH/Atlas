@@ -6,9 +6,11 @@ import {
     Field,
     FieldContent,
     FieldDescription,
+    FieldError,
     FieldGroup,
     FieldTitle,
 } from '@/components/ui/field';
+import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
     AlertDialog,
@@ -32,6 +34,7 @@ import {
     startMcpServer,
     stopMcpServer,
     setMcpYoloMode,
+    setMcpCommandAllowlist,
 } from '@/lib/ipc';
 import { useSettingsStore } from '@/stores/settingsStore';
 import type { McpStatus } from '@/types/ipc';
@@ -44,6 +47,14 @@ export function McpSettingsPanel() {
     const [error, setError] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
     const [showYoloConfirm, setShowYoloConfirm] = useState(false);
+    const [allowlistText, setAllowlistText] = useState(
+        settings.mcp.commandAllowlist.join('\n'),
+    );
+    const [allowlistError, setAllowlistError] = useState<string | null>(null);
+
+    useEffect(() => {
+        setAllowlistText(settings.mcp.commandAllowlist.join('\n'));
+    }, [settings.mcp.commandAllowlist]);
 
     const refreshStatus = useCallback(async () => {
         try {
@@ -122,6 +133,47 @@ export function McpSettingsPanel() {
         }
     }, [settings.mcp, updateSettings]);
 
+    const handleAllowlistBlur = useCallback(async () => {
+        const patterns = allowlistText
+            .split('\n')
+            .map((pattern) => pattern.trim())
+            .filter(Boolean);
+
+        setAllowlistError(null);
+
+        for (const pattern of patterns) {
+            try {
+                new RegExp(pattern);
+            } catch (e) {
+                setAllowlistError(
+                    `Invalid regex "${pattern}": ${
+                        e instanceof Error ? e.message : String(e)
+                    }`,
+                );
+                return;
+            }
+        }
+
+        const unchanged =
+            patterns.length === settings.mcp.commandAllowlist.length &&
+            patterns.every(
+                (pattern, i) => pattern === settings.mcp.commandAllowlist[i],
+            );
+        if (unchanged) return;
+
+        setBusy(true);
+        try {
+            await setMcpCommandAllowlist(patterns);
+            await updateSettings({
+                mcp: { ...settings.mcp, commandAllowlist: patterns },
+            });
+        } catch (e) {
+            setAllowlistError(extractErrorMessage(e));
+        } finally {
+            setBusy(false);
+        }
+    }, [allowlistText, settings.mcp, updateSettings]);
+
     const handleRestart = useCallback(async () => {
         setBusy(true);
         setError(null);
@@ -195,7 +247,8 @@ export function McpSettingsPanel() {
                         <FieldDescription>
                             Auto-approve all non-deletion operations. Deletion
                             commands (rm, rmdir, delete, etc.) still require
-                            explicit approval.
+                            explicit approval unless they match the allowlist
+                            below.
                         </FieldDescription>
                     </FieldContent>
                     <Switch
@@ -203,6 +256,29 @@ export function McpSettingsPanel() {
                         onCheckedChange={handleYoloToggle}
                         disabled={busy}
                     />
+                </Field>
+
+                <Field data-invalid={allowlistError ? true : undefined}>
+                    <FieldContent>
+                        <FieldTitle>Deletion Allowlist</FieldTitle>
+                        <FieldDescription>
+                            Regex patterns (Rust syntax) matched against the
+                            entire command. Deletion commands that match a
+                            pattern are auto-approved in YOLO mode. One pattern
+                            per line, for example <code>rm -rf /tmp/.*</code>.
+                        </FieldDescription>
+                    </FieldContent>
+                    <Textarea
+                        value={allowlistText}
+                        onChange={(e) => setAllowlistText(e.target.value)}
+                        onBlur={handleAllowlistBlur}
+                        placeholder={'rm -rf /tmp/.*\nrm -rf ~/.cache/.*'}
+                        disabled={busy}
+                        aria-invalid={allowlistError ? true : undefined}
+                    />
+                    {allowlistError && (
+                        <FieldError>{allowlistError}</FieldError>
+                    )}
                 </Field>
 
                 <Field orientation='horizontal'>
@@ -296,7 +372,7 @@ export function McpSettingsPanel() {
                                 </p>
                                 <p className='font-medium'>
                                     Deletion commands will still require
-                                    approval:
+                                    approval unless they match your allowlist:
                                 </p>
                                 <ul className='list-disc pl-4 text-sm'>
                                     <li>rm, rmdir, unlink, shred</li>

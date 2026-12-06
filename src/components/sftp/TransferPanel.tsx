@@ -410,7 +410,7 @@ const EditSessionItem = memo(function EditSessionItem({
                 <Button
                     variant='ghost'
                     size='icon'
-                    className='size-5 opacity-0 transition-opacity duration-150 group-hover:opacity-100'
+                    className='size-5'
                     onClick={() => onReopen(session.editId)}
                 >
                     <FolderOpenIcon className='size-3' />
@@ -418,7 +418,7 @@ const EditSessionItem = memo(function EditSessionItem({
                 <Button
                     variant='ghost'
                     size='icon'
-                    className='size-5 opacity-0 transition-opacity duration-150 group-hover:opacity-100'
+                    className='size-5'
                     onClick={() => onCancel(session.editId)}
                 >
                     <XIcon className='size-3' />

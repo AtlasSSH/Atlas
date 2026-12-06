@@ -45,6 +45,14 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
     const searchOptsRef = useRef({ caseSensitive: false, regex: false });
 
     const buffer = useTerminalStore((s) => s.buffers[sessionId]);
+    const promptOpen = useTerminalStore(
+        (s) =>
+            s.passphraseRequests.length > 0 ||
+            s.hostKeyRequests.length > 0 ||
+            s.hostKeyChangedRequests.length > 0,
+    );
+    const promptOpenRef = useRef(promptOpen);
+    promptOpenRef.current = promptOpen;
     const resetSession = useTerminalStore((s) => s.resetSession);
     const session = useConnectionStore((s) => s.sessions[sessionId]);
     const reconnect = useConnectionStore((s) => s.reconnect);
@@ -142,7 +150,7 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
                     // WebGL not available, fall back to canvas renderer
                 }
             }
-            if (isActiveRef.current) term.focus();
+            if (isActiveRef.current && !promptOpenRef.current) term.focus();
         };
 
         if (document.fonts?.ready) {
@@ -279,9 +287,9 @@ export function TerminalView({ sessionId, isActive }: TerminalViewProps) {
             void resizeTerminal(sessionId, term.cols, term.rows).catch(
                 () => {},
             );
-            if (!buffer?.exited) term.focus();
+            if (!buffer?.exited && !promptOpenRef.current) term.focus();
         });
-    }, [isActive, buffer?.exited]);
+    }, [isActive, buffer?.exited, promptOpen]);
 
     // Blur terminal when session exits so keyboard shortcuts reach the window handler
     useEffect(() => {

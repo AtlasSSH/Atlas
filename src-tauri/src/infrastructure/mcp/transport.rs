@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use std::time::Duration;
+
+use regex::Regex;
 
 use axum::{
     extract::{Query, State},
@@ -37,6 +39,7 @@ pub struct McpServerState {
     pub session_locks: Mutex<HashMap<String, Arc<Mutex<()>>>>,
     pub pool: SqlitePool,
     pub yolo_mode: Arc<AtomicBool>,
+    pub command_allowlist: Arc<RwLock<Vec<Regex>>>,
 }
 
 #[derive(Deserialize)]
@@ -199,6 +202,12 @@ async fn handle_request(
 
             tracing::info!(tool = %tool_name, "MCP tool call");
 
+            let command_allowlist = state
+                .command_allowlist
+                .read()
+                .map(|allowlist| allowlist.clone())
+                .unwrap_or_default();
+
             let session_id = args
                 .get("sessionId")
                 .and_then(|v| v.as_str())
@@ -220,6 +229,7 @@ async fn handle_request(
                     &state.consent_manager,
                     &state.pool,
                     state.yolo_mode.load(Ordering::Relaxed),
+                    &command_allowlist,
                     tool_name,
                     &args,
                 )
@@ -234,6 +244,7 @@ async fn handle_request(
                     &state.consent_manager,
                     &state.pool,
                     state.yolo_mode.load(Ordering::Relaxed),
+                    &command_allowlist,
                     tool_name,
                     &args,
                 )

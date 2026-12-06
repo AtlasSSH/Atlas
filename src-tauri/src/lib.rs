@@ -106,7 +106,17 @@ pub fn run() {
                                         .unwrap_or(false)
                                 });
 
-                                Some((s.session_manager.clone(), s.consent_manager.clone(), pool, port, yolo_mode))
+                                let pool4 = pool.clone();
+                                let command_allowlist = tauri::async_runtime::block_on(async {
+                                    crate::infrastructure::database::settings_repo::get_setting(&pool4, "mcp_command_allowlist")
+                                        .await
+                                        .ok()
+                                        .flatten()
+                                        .and_then(|v| serde_json::from_str::<Vec<String>>(&v).ok())
+                                        .unwrap_or_default()
+                                });
+
+                                Some((s.session_manager.clone(), s.consent_manager.clone(), pool, port, yolo_mode, command_allowlist))
                             } else {
                                 None
                             }
@@ -118,7 +128,7 @@ pub fn run() {
                     }
                 };
 
-                if let Some((session_manager, consent_manager, pool, port, yolo_mode)) = mcp_start_info {
+                if let Some((session_manager, consent_manager, pool, port, yolo_mode, command_allowlist)) = mcp_start_info {
                     if let Some(cm) = consent_manager {
                         let app_handle = app.handle().clone();
                         let server = crate::infrastructure::mcp::server::McpServer::start(
@@ -128,6 +138,7 @@ pub fn run() {
                             pool,
                             port,
                             yolo_mode,
+                            command_allowlist,
                         );
                         if let Ok(s) = state_ref.lock() {
                             if let Ok(mut mcp) = s.mcp_server.lock() {
@@ -305,6 +316,7 @@ pub fn run() {
             commands::mcp::stop_mcp_server,
             commands::mcp::respond_to_consent,
             commands::mcp::set_mcp_yolo_mode,
+            commands::mcp::set_mcp_command_allowlist,
             commands::mcp::set_session_mcp_access,
             commands::mcp::set_session_display_name,
             // Transfers

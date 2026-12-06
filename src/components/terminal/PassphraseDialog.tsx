@@ -28,6 +28,7 @@ export function PassphraseDialog() {
     const [remember, setRemember] = useState(false);
     const [loading, setLoading] = useState(false);
     const actingRef = useRef(false);
+    const inputRef = useRef<HTMLInputElement>(null);
 
     const savedRemember = settings.ssh.rememberPassphrase;
 
@@ -37,6 +38,14 @@ export function PassphraseDialog() {
             setRemember(savedRemember);
         }
     }, [passphraseRequest, savedRemember]);
+
+    // Keep focus on the passphrase field. A terminal finishing its own
+    // connection can otherwise steal focus while this dialog is open.
+    useEffect(() => {
+        if (!passphraseRequest) return;
+        const frame = requestAnimationFrame(() => inputRef.current?.focus());
+        return () => cancelAnimationFrame(frame);
+    }, [passphraseRequest]);
 
     const resetState = () => {
         setPassphrase('');
@@ -114,6 +123,7 @@ export function PassphraseDialog() {
                         <Label htmlFor='passphrase'>Passphrase</Label>
                         <Input
                             id='passphrase'
+                            ref={inputRef}
                             type='password'
                             value={passphrase}
                             onChange={(e) => setPassphrase(e.target.value)}

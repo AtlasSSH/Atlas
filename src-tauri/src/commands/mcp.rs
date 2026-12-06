@@ -72,6 +72,13 @@ pub async fn start_mcp_server(app: AppHandle) -> Result<(), IpcError> {
         .map(|v| v == "true")
         .unwrap_or(false);
 
+    let command_allowlist = settings_repo::get_setting(&pool, "mcp_command_allowlist")
+        .await
+        .ok()
+        .flatten()
+        .and_then(|v| serde_json::from_str::<Vec<String>>(&v).ok())
+        .unwrap_or_default();
+
     let state = app.state::<Mutex<AppState>>();
     let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
 
@@ -89,7 +96,7 @@ pub async fn start_mcp_server(app: AppHandle) -> Result<(), IpcError> {
         return Err(IpcError::new("ALREADY_RUNNING", "MCP server is already running"));
     }
 
-    let server = McpServer::start(app.clone(), session_manager, consent_manager, pool, port, yolo_mode);
+    let server = McpServer::start(app.clone(), session_manager, consent_manager, pool, port, yolo_mode, command_allowlist);
     *mcp_guard = Some(server);
 
     tracing::info!("MCP server started on port {}", port);
@@ -139,6 +146,29 @@ pub async fn set_mcp_yolo_mode(app: AppHandle, enabled: bool) -> Result<(), IpcE
 
     if let Some(server) = mcp_guard.as_ref() {
         server.set_yolo_mode(enabled);
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_mcp_command_allowlist(
+    app: AppHandle,
+    patterns: Vec<String>,
+) -> Result<(), IpcError> {
+    crate::infrastructure::mcp::server::validate_command_allowlist(&patterns)
+        .map_err(|e| IpcError::new("INVALID_INPUT", e))?;
+
+    let state = app.state::<Mutex<AppState>>();
+    let s = state.lock().map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+
+    let mcp_guard = s
+        .mcp_server
+        .lock()
+        .map_err(|e| IpcError::new("LOCK_ERROR", e.to_string()))?;
+
+    if let Some(server) = mcp_guard.as_ref() {
+        server.set_command_allowlist(&patterns);
     }
 
     Ok(())
