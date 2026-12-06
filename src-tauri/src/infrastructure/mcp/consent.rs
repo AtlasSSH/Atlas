@@ -51,6 +51,7 @@ impl ConsentManager {
         self.pending.lock().await.insert(request_id.clone(), tx);
 
         let _ = app.emit(MCP_CONSENT_REQUEST, request);
+        crate::infrastructure::platform::notify_pending_consent(app);
 
         match tokio::time::timeout(Duration::from_secs(60), rx).await {
             Ok(Ok(approved)) => Ok(approved),
