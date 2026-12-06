@@ -47,6 +47,7 @@ const DEFAULT_SETTINGS: AppSettings = {
         enabled: false,
         port: 23751,
         yoloMode: false,
+        commandAllowlist: [],
     },
 };
 

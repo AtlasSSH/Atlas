@@ -260,26 +260,34 @@ pub async fn handle_tool_call(
     consent_manager: &Arc<ConsentManager>,
     pool: &SqlitePool,
     yolo_mode: bool,
+    command_allowlist: &[regex::Regex],
     tool_name: &str,
     args: &Value,
 ) -> ToolCallResult {
     let sessions = session_manager.list_mcp_available_sessions().await;
 
+    let command = args
+        .get("command")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
+    let is_deletion_command = tool_name == "execute_command" && command_contains_deletion(command);
+    let is_allowlisted =
+        is_deletion_command && command_allowlist.iter().any(|pattern| pattern.is_match(command));
+
     let needs_consent = if yolo_mode {
-        if is_deletion_tool(tool_name) {
-            true
-        } else if tool_name == "execute_command" {
-            let command = args
-                .get("command")
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
-            command_contains_deletion(command)
-        } else {
-            false
-        }
+        is_deletion_tool(tool_name) || (is_deletion_command && !is_allowlisted)
     } else {
         is_destructive(tool_name)
     };
+
+    if yolo_mode && is_allowlisted {
+        tracing::info!(
+            tool = %tool_name,
+            command = %command,
+            "MCP deletion command auto-approved by allowlist (YOLO mode)"
+        );
+    }
 
     if needs_consent {
         let session_id = args

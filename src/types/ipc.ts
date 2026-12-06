@@ -118,6 +118,7 @@ export interface McpSettings {
     enabled: boolean;
     port: number;
     yoloMode: boolean;
+    commandAllowlist: string[];
 }
 
 export interface McpStatus {

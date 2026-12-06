@@ -138,6 +138,9 @@ pub async fn get_settings(app: AppHandle) -> Result<AppSettings, IpcError> {
     if let Ok(Some(val)) = settings_repo::get_setting(pool, "mcp_yolo_mode").await {
         settings.mcp.yolo_mode = val == "true";
     }
+    if let Ok(Some(val)) = settings_repo::get_setting(pool, "mcp_command_allowlist").await {
+        settings.mcp.command_allowlist = serde_json::from_str(&val).unwrap_or_default();
+    }
 
     Ok(settings)
 }
@@ -147,8 +150,16 @@ pub async fn update_settings(app: AppHandle, settings: serde_json::Value) -> Res
     let settings: AppSettings = serde_json::from_value(settings)
         .map_err(|e| IpcError::new("INVALID_INPUT", e.to_string()))?;
 
+    crate::infrastructure::mcp::server::validate_command_allowlist(
+        &settings.mcp.command_allowlist,
+    )
+    .map_err(|e| IpcError::new("INVALID_INPUT", e))?;
+
     let pool = get_pool(&app)?;
     let pool = &pool;
+
+    let command_allowlist_json =
+        serde_json::to_string(&settings.mcp.command_allowlist).unwrap_or_else(|_| "[]".to_string());
 
     let pairs = [
         ("terminal_font_family", settings.terminal.font_family.as_str()),
@@ -184,6 +195,7 @@ pub async fn update_settings(app: AppHandle, settings: serde_json::Value) -> Res
         ("mcp_enabled", if settings.mcp.enabled { "true" } else { "false" }),
         ("mcp_port", &settings.mcp.port.to_string()),
         ("mcp_yolo_mode", if settings.mcp.yolo_mode { "true" } else { "false" }),
+        ("mcp_command_allowlist", command_allowlist_json.as_str()),
     ];
 
     for (key, value) in &pairs {
@@ -360,6 +372,8 @@ pub struct McpSettings {
     pub enabled: bool,
     pub port: u16,
     pub yolo_mode: bool,
+    #[serde(default)]
+    pub command_allowlist: Vec<String>,
 }
 
 impl Default for McpSettings {
@@ -368,6 +382,7 @@ impl Default for McpSettings {
             enabled: false,
             port: 23751,
             yolo_mode: false,
+            command_allowlist: Vec::new(),
         }
     }
 }

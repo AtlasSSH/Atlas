@@ -180,6 +180,15 @@ function SortableTabTriggerImpl({ tab, onClose }: SortableTabTriggerProps) {
                         )}
                         {...attributes}
                         {...listeners}
+                        onAuxClick={(e) => {
+                            if (e.button !== 1) return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            onClose(tab.id);
+                        }}
+                        onMouseDownCapture={(e) => {
+                            if (e.button === 1) e.preventDefault();
+                        }}
                     >
                         <TerminalIcon
                             className='size-3.5'

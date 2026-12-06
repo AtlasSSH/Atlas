@@ -332,6 +332,7 @@ dependencies = [
  "objc2-uniform-type-identifiers",
  "portable-pty",
  "rand 0.10.2",
+ "regex",
  "russh",
  "russh-sftp",
  "s3",

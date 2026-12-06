@@ -465,6 +465,9 @@ export const respondToConsent = (
 export const setMcpYoloMode = (enabled: boolean): Promise<void> =>
     invoke<void>('set_mcp_yolo_mode', { enabled });
 
+export const setMcpCommandAllowlist = (patterns: string[]): Promise<void> =>
+    invoke<void>('set_mcp_command_allowlist', { patterns });
+
 export const setSessionMcpAccess = (
     sessionId: string,
     enabled: boolean,

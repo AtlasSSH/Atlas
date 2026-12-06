@@ -1,16 +1,30 @@
 use std::sync::Arc;
 use std::time::Duration;
 use sqlx::SqlitePool;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use uuid::Uuid;
 
-use crate::domain::connection::models::ServerProfile;
+use crate::domain::connection::models::{AuthType, ServerProfile};
+use crate::domain::credentials::store::CredentialStore;
 use crate::error::domain::DomainError;
 use crate::events;
 use crate::infrastructure::database::settings_repo;
 use crate::infrastructure::ssh::client::SshClient;
 use crate::infrastructure::ssh::pty::SshPtySession;
-use crate::state::{SessionInfo, SessionManager};
+use crate::state::{AppState, SessionInfo, SessionManager};
+
+async fn resolve_stored_password(app: &AppHandle, profile: &ServerProfile) -> Option<String> {
+    if profile.auth_type != AuthType::Password {
+        return None;
+    }
+    let credential_id = profile.credential_id.as_ref()?;
+    let store = {
+        let state = app.state::<std::sync::Mutex<AppState>>();
+        let s = state.lock().ok()?;
+        s.sync_credential_store.clone()
+    };
+    store.get_credential(credential_id).await.ok().flatten()
+}
 
 pub async fn build_reconnect_config(profile: &ServerProfile, pool: &SqlitePool) -> Option<ReconnectConfig> {
     let prefs = &profile.connection_prefs;
@@ -201,6 +215,18 @@ impl ConnectionService {
     ) -> Result<(), DomainError> {
         events::emit_connection_state(app, session_id, "reconnecting");
 
+        // Prefer an explicitly resolved password, then fall back to the one
+        // cached for this session, and finally to the stored credential.
+        // Password-based sessions otherwise lose their credentials on
+        // reconnect when the credential store lookup doesn't return anything.
+        let password = match password {
+            Some(pw) => Some(pw.to_string()),
+            None => match session_manager.get_cached_password(session_id).await {
+                Some(pw) => Some(pw),
+                None => resolve_stored_password(app, profile).await,
+            },
+        };
+
         session_manager.bump_pty_generation(session_id).await;
 
         if let Some(pty) = session_manager.remove_pty(session_id).await {
@@ -228,7 +254,7 @@ impl ConnectionService {
             &profile.username,
             &profile.auth_type,
             profile.private_key_path.as_deref(),
-            password,
+            password.as_deref(),
             host_key_handle,
             &passphrase_handle,
             &session_manager.credential_cache,
@@ -249,7 +275,7 @@ impl ConnectionService {
         session_manager.insert_client(session_id, Arc::new(client)).await;
         session_manager.set_session_active(session_id).await;
 
-        if let Some(pw) = password {
+        if let Some(pw) = password.as_deref() {
             session_manager.set_cached_password(session_id, pw.to_string()).await;
         }
 
@@ -277,7 +303,8 @@ async fn cleanup_session(sm: &SessionManager, sid: Uuid, code: i32, reason: &str
     sm.remove_sftp_session(sid).await;
     sm.remove_home_dir(sid).await;
     sm.remove_pty_generation(sid).await;
-    sm.remove_cached_password(sid).await;
+    // Keep the cached password: the user may still manually reconnect this
+    // session. It is removed on explicit disconnect or tab close.
     sm.set_session_exited(sid).await;
     tracing::warn!(
         session_id = %sid,
@@ -455,6 +482,18 @@ fn spawn_pty_read_loop(
                         let cfg = reconnect_config.as_ref().unwrap();
                         let mut reconnected = false;
 
+                        // Preserve a "Connect As" username override, matching
+                        // the manual reconnect path. Without it password auth
+                        // may use the wrong account and fail.
+                        let reconnect_username = sm
+                            .get_session_info(sid)
+                            .await
+                            .and_then(|info| info.username)
+                            .filter(|username| !username.is_empty())
+                            .unwrap_or_else(|| profile.username.clone());
+                        let mut reconnect_profile = profile.clone();
+                        reconnect_profile.username = reconnect_username;
+
                         for attempt in 1..=cfg.max_attempts {
                             let delay = std::cmp::min(
                                 cfg.backoff_initial_ms.saturating_mul(1 << (attempt - 1)),
@@ -481,14 +520,22 @@ fn spawn_pty_read_loop(
                             let passphrase_handle = sm.passphrase_handle();
 
                             let ka = resolve_keepalive(&profile, &pool).await;
-                            let cached_password = sm.get_cached_password(sid).await;
+                            let cached_password = match sm.get_cached_password(sid).await {
+                                Some(pw) => Some(pw),
+                                None => {
+                                    resolve_stored_password(&app_handle, &reconnect_profile).await
+                                }
+                            };
+                            if let Some(pw) = cached_password.as_deref() {
+                                sm.set_cached_password(sid, pw.to_string()).await;
+                            }
                             let reconnect_result = SshClient::connect(
                                 app_handle.clone(),
                                 pool.clone(),
                                 sid,
                                 &profile.hostname,
                                 profile.port,
-                                &profile.username,
+                                &reconnect_profile.username,
                                 &profile.auth_type,
                                 profile.private_key_path.as_deref(),
                                 cached_password.as_deref(),
@@ -546,7 +593,7 @@ fn spawn_pty_read_loop(
                                         reconnect_config.clone(),
                                         ka,
                                         pool.clone(),
-                                        profile.clone(),
+                                        reconnect_profile.clone(),
                                     );
                                     break;
                                 }
